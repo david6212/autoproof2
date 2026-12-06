@@ -37,12 +37,15 @@ void main() {
   group('the masked form', () {
     test('keeps the shape of a plate and none of its digits', () {
       final masked = PlateFormatter.masked('11111111');
-      expect(masked, '46-592-550'.replaceAll(RegExp(r'\d'), '*'));
+      // Eight digits print 3-2-3 on the plate itself (123-45-678).
+      expect(masked, '465-92-550'.replaceAll(RegExp(r'\d'), '*'));
       expect(RegExp(r'\d').hasMatch(masked), isFalse);
     });
 
     test('works for the seven-digit grouping too', () {
-      expect(PlateFormatter.masked('9999999'), '***-**-**');
+      // Seven digits print 2-3-2 (12-345-67). Until 12/2026 the two
+      // groupings were swapped here and in the formatter.
+      expect(PlateFormatter.masked('9999999'), '**-***-**');
     });
 
     test('an empty plate produces nothing rather than a row of stars', () {
@@ -58,8 +61,8 @@ void main() {
       ));
       await tester.pump();
 
-      expect(find.text('46-592-550'), findsNothing);
-      expect(find.text('**-***-***'), findsOneWidget);
+      expect(find.text('465-92-550'), findsNothing);
+      expect(find.text('***-**-***'), findsOneWidget);
     });
 
     testWidgets('has no way to print the digits at all', (tester) async {
@@ -75,7 +78,7 @@ void main() {
       ));
       await tester.pump();
 
-      expect(find.text('46-592-550'), findsNothing);
+      expect(find.text('465-92-550'), findsNothing);
     });
   });
 

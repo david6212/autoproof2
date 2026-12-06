@@ -24,8 +24,14 @@ class CarListView extends StatelessWidget {
     required this.cars,
     required this.cardBuilder,
     this.header,
+    this.leading = const [],
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 16),
   });
+
+  /// Slivers above everything else, full width and unpadded — Home's plate
+  /// check and its search, which scroll away with the list rather than
+  /// holding the top of the screen.
+  final List<Widget> leading;
 
   final List<CarModel> cars;
 
@@ -47,6 +53,7 @@ class CarListView extends StatelessWidget {
         final isGrid = constraints.maxWidth > AppBreakpoint.carGrid;
         return CustomScrollView(
           slivers: [
+            ...leading,
             if (header != null)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(

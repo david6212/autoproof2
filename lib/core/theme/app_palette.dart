@@ -40,6 +40,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.warnText,
     required this.starColor,
     required this.mintAccent,
+    required this.plateYellow,
+    required this.plateInk,
+    required this.plateBand,
   });
 
   final Color teal;
@@ -86,6 +89,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color starColor;
   final Color mintAccent;
 
+  /// An Israeli number plate, drawn as the plate it is: the yellow, the black
+  /// digits and the blue band. IDENTICAL in both themes on purpose — it is a
+  /// picture of a physical object, like a photo, and a dark-mode plate would be
+  /// a plate nobody has seen. Black on this yellow measures above 13:1.
+  final Color plateYellow;
+  final Color plateInk;
+  final Color plateBand;
+
   static const light = AppPalette(
     teal: AppColors.teal,
     tealFill: AppColors.tealFill,
@@ -112,6 +123,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     warnText: AppColors.warnText,
     starColor: AppColors.starColor,
     mintAccent: AppColors.mintAccent,
+    plateYellow: Color(0xFFF7C600),
+    plateInk: Color(0xFF15171A),
+    plateBand: Color(0xFF1C3F94),
   );
 
   /// The dark set.
@@ -155,6 +169,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     warnText: Color(0xFFE5B07A),
     starColor: Color(0xFFE0A94A),
     mintAccent: AppColors.mintAccent,
+    plateYellow: Color(0xFFF7C600),
+    plateInk: Color(0xFF15171A),
+    plateBand: Color(0xFF1C3F94),
   );
 
   @override
@@ -184,6 +201,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? warnText,
     Color? starColor,
     Color? mintAccent,
+    Color? plateYellow,
+    Color? plateInk,
+    Color? plateBand,
   }) {
     return AppPalette(
       teal: teal ?? this.teal,
@@ -211,6 +231,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       warnText: warnText ?? this.warnText,
       starColor: starColor ?? this.starColor,
       mintAccent: mintAccent ?? this.mintAccent,
+      plateYellow: plateYellow ?? this.plateYellow,
+      plateInk: plateInk ?? this.plateInk,
+      plateBand: plateBand ?? this.plateBand,
     );
   }
 
@@ -244,6 +267,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       warnText: c(warnText, other.warnText),
       starColor: c(starColor, other.starColor),
       mintAccent: c(mintAccent, other.mintAccent),
+      plateYellow: c(plateYellow, other.plateYellow),
+      plateInk: c(plateInk, other.plateInk),
+      plateBand: c(plateBand, other.plateBand),
     );
   }
 }

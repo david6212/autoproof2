@@ -151,15 +151,23 @@ void main() {
         reason: '/check must not be listed among the routes needing an account');
   });
 
-  test('Home offers it above the feed', () {
+  test('Home leads with it, above the listings', () {
     // The feed is what the app hopes to have; the registry is what it has.
+    // Since 12/2026 the check is Home's first block, not a row above the feed
+    // (measured on screen in home_header_test.dart).
     final home = File('lib/presentation/screens/buyer/home_screen.dart')
         .readAsStringSync();
-    expect(home, contains('_CheckPlateRow'));
-    // Where it is RENDERED, not where the class happens to be declared: the
-    // row is built inside the header, which is above the list in the tree.
-    final built = home.indexOf('const _CheckPlateRow(),');
-    expect(built, greaterThan(-1));
-    expect(built, lessThan(home.indexOf('class _CheckPlateRow')));
+    final hero = home.indexOf('const SliverToBoxAdapter(child: _PlateHero())');
+    expect(hero, greaterThan(-1));
+    expect(hero, lessThan(home.indexOf("title: 'מודעות למכירה'")));
+  });
+
+  test('a plate typed on Home travels in extra, never in the address', () {
+    // On the web the address is browser history, and the screen promises the
+    // number is kept nowhere, the device included.
+    final home = File('lib/presentation/screens/buyer/home_screen.dart')
+        .readAsStringSync();
+    expect(home, contains("context.push('/check', extra: digits)"));
+    expect(home, isNot(contains("'/check?plate=")));
   });
 }

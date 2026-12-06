@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,12 +6,14 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/utils/plate_formatter.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/sources/remote/gov_api_service.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/gov_api_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/gov_data_card_widget.dart';
+import '../../widgets/plate_field.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/share_check_result.dart';
 
@@ -34,19 +35,34 @@ import '../../widgets/share_check_result.dart';
 /// any document — a list of plates somebody checked is exactly the kind of
 /// record this app has refused to keep.
 class CheckPlateScreen extends ConsumerStatefulWidget {
-  const CheckPlateScreen({super.key, this.initialPlate});
+  const CheckPlateScreen({super.key, this.initialPlate, this.autoCheck = false});
 
   /// Prefilled when the reader arrives from somewhere that already has a
-  /// number — the passport's "check another car", for instance.
+  /// number — the plate typed on Home, for instance.
   final String? initialPlate;
+
+  /// Ask the registry straight away. Home's plate is the question already
+  /// asked; making the reader press "בדקו" a second time would be a step that
+  /// does nothing.
+  final bool autoCheck;
 
   @override
   ConsumerState<CheckPlateScreen> createState() => _CheckPlateScreenState();
 }
 
 class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
-  late final TextEditingController _plate =
-      TextEditingController(text: widget.initialPlate ?? '');
+  late final TextEditingController _plate = TextEditingController(
+      text: PlateFormatter.asTyped(widget.initialPlate ?? ''));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoCheck && (widget.initialPlate ?? '').isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _check();
+      });
+    }
+  }
 
   /// The plate actually submitted, which is what the result is keyed on. Kept
   /// apart from the field so editing the number does not silently change what
@@ -62,10 +78,13 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
 
   void _check() {
     FocusScope.of(context).unfocus();
-    final error = Validators.plate(_plate.text);
+    // The field holds the plate as printed, dashes and all; the registry is
+    // asked about the digits.
+    final digits = PlateFormatter.digitsOnly(_plate.text);
+    final error = Validators.plate(digits);
     setState(() {
       _error = error;
-      _asked = error == null ? _plate.text.trim() : null;
+      _asked = error == null ? digits : null;
     });
     if (error == null) ref.read(analyticsHelperProvider).vehicleLookup();
   }
@@ -86,24 +105,12 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
               style: context.text.bodyMuted,
             ),
             const SizedBox(height: AppSpace.lg),
-            TextField(
+            PlateField(
               controller: _plate,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              textDirection: TextDirection.ltr,
               autofocus: widget.initialPlate == null,
-              decoration: const InputDecoration(
-                labelText: 'מספר רישוי',
-                hintText: '12345678',
-              ),
+              errorText: _error,
               onSubmitted: (_) => _check(),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpace.sm),
-              Text(_error!,
-                  style: context.text.micro
-                      .copyWith(color: context.colors.errorRed)),
-            ],
             const SizedBox(height: AppSpace.lg),
             PrimaryButton(label: 'בדקו', onPressed: _check),
             const SizedBox(height: AppSpace.sm),

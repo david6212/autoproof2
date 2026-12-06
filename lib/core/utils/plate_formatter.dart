@@ -10,17 +10,40 @@ class PlateFormatter {
   /// Strips everything except digits — use before calling the API.
   static String digitsOnly(String raw) => raw.replaceAll(RegExp(r'\D'), '');
 
-  /// Formats a digits-only plate for display with dashes.
+  /// Formats a digits-only plate for display with dashes, the way it is
+  /// printed on the plate itself.
+  ///
+  /// Eight digits are grouped 3-2-3 (`123-45-678`, the format since 2017) and
+  /// seven are grouped 2-3-2 (`12-345-67`). Until 12/2026 the two were
+  /// swapped, so every plate this app printed was grouped the way no real
+  /// plate is.
   static String withDashes(String raw) {
     final d = digitsOnly(raw);
     if (d.length == 8) {
-      return '${d.substring(0, 2)}-${d.substring(2, 5)}-${d.substring(5)}';
+      return '${d.substring(0, 3)}-${d.substring(3, 5)}-${d.substring(5)}';
     }
     if (d.length == 7) {
-      return '${d.substring(0, 3)}-${d.substring(3, 5)}-${d.substring(5)}';
+      return '${d.substring(0, 2)}-${d.substring(2, 5)}-${d.substring(5)}';
     }
     // Unknown length — return as-is.
     return d;
+  }
+
+  /// A plate being typed, grouped as far as it goes.
+  ///
+  /// Up to seven digits it follows the 7-digit grouping (`12-345-6`); the
+  /// eighth digit is what tells a new plate from an old one, so the moment it
+  /// arrives the whole number re-groups as 3-2-3. Never more than eight digits.
+  static String asTyped(String raw) {
+    var d = digitsOnly(raw);
+    if (d.length > 8) d = d.substring(0, 8);
+    if (d.length == 8) return withDashes(d);
+    final b = StringBuffer();
+    for (var i = 0; i < d.length; i++) {
+      if (i == 2 || i == 5) b.write('-');
+      b.write(d[i]);
+    }
+    return b.toString();
   }
 
   /// The same plate with every digit replaced by an asterisk.

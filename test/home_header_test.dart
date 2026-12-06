@@ -7,6 +7,7 @@ import 'package:bonnetcheck/core/theme/app_palette.dart';
 import 'package:bonnetcheck/data/models/car_model.dart';
 import 'package:bonnetcheck/presentation/providers/cars_provider.dart';
 import 'package:bonnetcheck/presentation/screens/buyer/home_screen.dart';
+import 'package:bonnetcheck/presentation/widgets/plate_field.dart';
 
 /// Home's header is now the tallest fixed block in the app: brand row, search
 /// card, three filter shortcuts. Everything below it — the cars, which are the
@@ -156,24 +157,50 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('the header leaves the cars most of the screen', (t) async {
-    // The reference design's home is a search FORM, which is fine when the
-    // results are a page away. This one is browse-first: if the header takes
-    // half the screen the listings stop being the subject.
-    //
-    // Measured with filters ACTIVE, which is the tallest the header ever gets.
-    await t.pumpWidget(host(
-      filters: const CarFilters(area: 'חיפה', maxPrice: 150000),
-    ));
+  testWidgets('the plate check leads, and fits above the fold', (t) async {
+    // Until 12/2026 Home was browse-first and this test held the header to
+    // the top half of the screen. David reversed that: the registry answers
+    // about every car on the road, the listings are what the app hopes to
+    // have, so the plate check is the first thing — and the whole of it,
+    // field and button, must be on screen without scrolling, on the smallest
+    // phone we support.
+    await t.pumpWidget(host(size: const Size(320, 640)));
     await t.pump();
 
     final screen = t.getRect(find.byType(HomeScreen));
-    expect(t.getRect(find.text('חיפוש רכב')).top, lessThan(200),
-        reason: 'the search card is near the top');
+    final button = t.getRect(find.text('בדקו את הרכב'));
+    expect(button.bottom, lessThan(screen.height),
+        reason: 'the button ends at ${button.bottom} of ${screen.height}');
+    expect(t.getRect(find.byType(PlateField)).top,
+        lessThan(t.getRect(find.text('חיפוש רכב')).top),
+        reason: 'the plate comes before the listings search');
+  });
 
-    final headerBottom = t.getRect(find.text('חיפה')).bottom;
-    expect(headerBottom, lessThan(screen.height * 0.5),
-        reason: 'header ends at $headerBottom of ${screen.height}');
+  testWidgets('the listings are still there, below it', (t) async {
+    await t.pumpWidget(host());
+    await t.pump();
+    expect(find.text('מודעות למכירה'), findsOneWidget);
+    expect(find.text('מודעה אחת'), findsOneWidget, reason: 'the count');
+    // The page, not the horizontal row of type filters inside it.
+    await t.scrollUntilVisible(
+      find.textContaining('CX-5', skipOffstage: false),
+      300,
+      scrollable: find
+          .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable))
+          .first,
+    );
+    expect(find.textContaining('CX-5'), findsWidgets);
+  });
+
+  testWidgets('a bad plate is answered on Home, without leaving it', (t) async {
+    await t.pumpWidget(host());
+    await t.pump();
+    await t.enterText(find.byType(TextField).first, '123');
+    await t.tap(find.text('בדקו את הרכב'));
+    await t.pump();
+    expect(find.text('מספר רישוי חייב להיות 7 או 8 ספרות'), findsOneWidget);
   });
 
   testWidgets('it survives the largest text scale', (t) async {

@@ -227,10 +227,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Check any car by its plate. Open to guests on purpose: it is the one
       // thing this app can do for somebody who has not signed up, has no
       // listing in front of them, and is standing next to a stranger's car.
+      //
+      // A plate arriving from inside the app travels as `extra`, never in the
+      // address: on the web the address is browser history, and the screen
+      // promises the number is kept nowhere, the device included.
       GoRoute(
         path: '/check',
-        builder: (c, s) =>
-            CheckPlateScreen(initialPlate: s.uri.queryParameters['plate']),
+        builder: (c, s) => s.extra is String
+            ? CheckPlateScreen(initialPlate: s.extra as String, autoCheck: true)
+            : CheckPlateScreen(initialPlate: s.uri.queryParameters['plate']),
       ),
 
       // Passport screens (no TabBar — pushed, with a back arrow)

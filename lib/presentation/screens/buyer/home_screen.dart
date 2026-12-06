@@ -8,6 +8,8 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/utils/money_formatter.dart';
+import '../../../core/utils/plate_formatter.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/models/car_model.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/alert_prefs_provider.dart';
@@ -24,6 +26,8 @@ import '../../widgets/search_filter_sheet.dart';
 import '../../widgets/saved_check_icon.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/plate_field.dart';
+import '../../widgets/primary_button_widget.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -58,6 +62,45 @@ class HomeScreen extends ConsumerWidget {
           filters.copyWith(types: types);
     }
 
+    // Everything above the cards, in every state of the list: the plate check
+    // first, then the listings' own heading, search and type filters. They
+    // scroll away together — the plate check is the reason most people open
+    // the app, and the listings are what they find below it.
+    List<Widget> leading(int? count) => [
+          const SliverToBoxAdapter(child: _PlateHero()),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionHeader(
+                    title: 'מודעות למכירה',
+                    actionLabel: count == null
+                        ? null
+                        : count == 1
+                            ? 'מודעה אחת'
+                            : '$count מודעות',
+                    onAction: null,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  const _SearchCard(),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: _FilterPills(
+                filters: _filters,
+                selectedTypes: filters.types,
+                onToggle: toggleType,
+              ),
+            ),
+          ),
+        ];
+
     return Scaffold(
       // Lifted by hand: under a shell that extends its body behind the nav
       // bar, a nested Scaffold places its button at the very bottom — behind
@@ -74,33 +117,37 @@ class HomeScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Header(),
-            _FilterPills(
-              filters: _filters,
-              selectedTypes: filters.types,
-              onToggle: toggleType,
-            ),
             Expanded(
               child: carsAsync.when(
-                loading: () => const CarListSkeleton(),
-                error: (e, _) => Padding(
-                  padding: EdgeInsets.only(bottom: navClearance(context)),
+                loading: () => _Scroll(
+                  leading: leading(null),
+                  child: const _LoadingCards(),
+                ),
+                error: (e, _) => _Scroll(
+                  leading: leading(null),
+                  fill: true,
                   child: _ErrorState(
                     onRetry: () => ref.invalidate(activeCarsProvider),
                   ),
                 ),
                 data: (cars) => cars.isEmpty
-                    ? Padding(
-                        padding: EdgeInsets.only(bottom: navClearance(context)),
+                    ? _Scroll(
+                        leading: leading(0),
+                        fill: true,
                         child: _EmptyState(
-                        filtering: filtering,
-                        onClear: () {
-                          ref.read(carFiltersProvider.notifier).state =
-                              const CarFilters();
-                          ref.read(carSearchProvider.notifier).state = '';
-                        },
-                      ),
+                          filtering: filtering,
+                          onClear: () {
+                            ref.read(carFiltersProvider.notifier).state =
+                                const CarFilters();
+                            ref.read(carSearchProvider.notifier).state = '';
+                          },
+                        ),
                       )
-                    : _CarList(cars: cars, savedIds: savedIds),
+                    : _CarList(
+                        cars: cars,
+                        savedIds: savedIds,
+                        leading: leading(cars.length),
+                      ),
               ),
             ),
           ],
@@ -110,7 +157,8 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The top of Home: the mark, the two utility actions, and search.
+/// The top of Home: the mark and the utility actions. Fixed; everything below
+/// it scrolls.
 ///
 /// This used to be a solid teal band carrying a slogan in large white bold.
 /// It was the loudest thing on the screen and it competed with the listings,
@@ -124,7 +172,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       // A faint wash, now that the app bar is no longer a green band. It gives
       // the top of Home an edge without shouting, and the search pill sitting
       // on it reads as a control rather than dissolving into the page.
@@ -158,51 +206,164 @@ class _Header extends StatelessWidget {
               const _NotificationBell(),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
-          const _SearchCard(),
-          const SizedBox(height: AppSpace.sm + 2),
-          const _CheckPlateRow(),
         ],
       ),
     );
   }
 }
 
-/// The way in for somebody who already has a car in front of them.
+/// The plate check — the first thing on Home, and the reason it exists.
 ///
-/// **It sits on Home, above the feed, because the feed is not the point.** The
-/// listings are what this app hopes to have; the registry is what it has. A
-/// buyer looking at a car on another site, or standing in a car park, can get
-/// an answer here without an account and without the car being listed with us.
-class _CheckPlateRow extends StatelessWidget {
-  const _CheckPlateRow();
+/// **The listings are what this app hopes to have; the registry is what it
+/// has.** Until 12/2026 this was a one-line row above the feed. It is the one
+/// capability that works for every car on the road, for somebody with no
+/// account, looking at a car on another site or standing next to it in a car
+/// park — so it leads, and the listings follow below.
+///
+/// The number is typed here and asked on [CheckPlateScreen], handed over in
+/// the route's `extra` rather than the address, which on the web is browser
+/// history: the screen promises the number is kept nowhere.
+class _PlateHero extends ConsumerStatefulWidget {
+  const _PlateHero();
+
+  @override
+  ConsumerState<_PlateHero> createState() => _PlateHeroState();
+}
+
+class _PlateHeroState extends ConsumerState<_PlateHero> {
+  final _plate = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _plate.dispose();
+    super.dispose();
+  }
+
+  void _check() {
+    final digits = PlateFormatter.digitsOnly(_plate.text);
+    final error = Validators.plate(digits);
+    setState(() => _error = error);
+    if (error != null) return;
+    FocusScope.of(context).unfocus();
+    context.push('/check', extra: digits);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return AppCard(
-      onTap: () => context.push('/check'),
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Row(
+    return Container(
+      color: context.colors.headerTint,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.pin_outlined, size: 22, color: colors.teal),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('בדקו רכב לפי מספר רישוי', style: AppText.subtitle),
-                const SizedBox(height: 2),
-                Text(
-                  'גם רכב שראיתם במקום אחר. בלי חשבון, בלי להוסיף אותו אליכם.',
-                  style: context.text.micro,
-                ),
-              ],
-            ),
+          const Text('ראיתם רכב? בדקו מה רשום עליו', style: AppText.h1),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            'שנת ייצור, בעלות, הטסט האחרון והקילומטראז\' שנרשם בו — ממאגרי '
+            'משרד התחבורה. גם לרכב שראיתם באתר אחר או ברחוב.',
+            style: context.text.bodySmMuted,
           ),
-          Icon(Icons.chevron_left, size: 20, color: colors.textSubtle),
+          const SizedBox(height: AppSpace.lg),
+          PlateField(
+            controller: _plate,
+            errorText: _error,
+            onSubmitted: (_) => _check(),
+          ),
+          const SizedBox(height: AppSpace.md),
+          PrimaryButton(label: 'בדקו את הרכב', onPressed: _check),
+          const SizedBox(height: AppSpace.md),
+          // What the reader is not asked for, said where they decide.
+          const Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpace.lg,
+            runSpacing: AppSpace.xs,
+            children: [
+              _Assurance(icon: Icons.person_off_outlined, text: 'בלי חשבון'),
+              _Assurance(
+                  icon: Icons.visibility_off_outlined,
+                  text: 'המספר לא נשמר'),
+              _Assurance(
+                  icon: Icons.account_balance_outlined,
+                  text: 'מקור: data.gov.il'),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _Assurance extends StatelessWidget {
+  const _Assurance({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: context.colors.tealText2),
+        const SizedBox(width: 4),
+        Text(text, style: context.text.micro),
+      ],
+    );
+  }
+}
+
+/// One scrolling page for the states with no cards — loading, nothing found,
+/// an error — so the plate check stays on top whatever the listings are doing.
+/// A registry lookup does not need the feed to have loaded.
+class _Scroll extends StatelessWidget {
+  const _Scroll({required this.leading, required this.child, this.fill = false});
+
+  final List<Widget> leading;
+  final Widget child;
+
+  /// Centre [child] in whatever height is left, rather than stacking it.
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = EdgeInsets.only(bottom: navClearance(context));
+    return CustomScrollView(
+      slivers: [
+        ...leading,
+        if (fill)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: bottom + const EdgeInsets.symmetric(vertical: 24),
+              child: child,
+            ),
+          )
+        else
+          SliverPadding(
+            padding: bottom,
+            sliver: SliverToBoxAdapter(child: child),
+          ),
+      ],
+    );
+  }
+}
+
+class _LoadingCards extends StatelessWidget {
+  const _LoadingCards();
+
+  @override
+  Widget build(BuildContext context) {
+    return const IgnorePointer(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          children: [
+            CarCardSkeleton(),
+            SizedBox(height: 14),
+            CarCardSkeleton(),
+          ],
+        ),
       ),
     );
   }
@@ -668,25 +829,23 @@ class _FilterPills extends StatelessWidget {
 }
 
 class _CarList extends StatelessWidget {
-  const _CarList({required this.cars, required this.savedIds});
+  const _CarList({
+    required this.cars,
+    required this.savedIds,
+    required this.leading,
+  });
 
   final List<CarModel> cars;
   final Set<String> savedIds;
+  final List<Widget> leading;
 
   @override
   Widget build(BuildContext context) {
     return CarListView(
       cars: cars,
-      // A section heading rather than a grey count line: the list is the
-      // subject of the screen, and a heading says so. The count moves to the
-      // end of the row, where it reads as a fact about the section instead of
-      // as the section's name.
-      header: SectionHeader(
-        title: 'רכבים בקרבתכם',
-        actionLabel:
-            cars.length == 1 ? 'תוצאה אחת' : '${cars.length} תוצאות',
-        onAction: null,
-      ),
+      // The section heading, with its count, is in [leading] — above the
+      // search, so it names the whole section and not just the cards.
+      leading: leading,
       cardBuilder: (car) => Consumer(builder: (context, ref, _) {
         return CarCard(
           car: car,
