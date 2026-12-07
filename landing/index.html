@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>BonnetCheck — נתוני מרשם הרכב על כל מודעה יד שנייה</title>
+<title>BonnetCheck — בדיקת רכב לפי מספר רישוי, בחינם</title>
 <meta name="description" content="BonnetCheck מצליב כל מודעת רכב יד שנייה מול מאגרי משרד התחבורה: קילומטראז' מהטסט האחרון, שינוי מבנה, ריקולים פתוחים ובעלות. בחינם, לפני שנוסעים לראות את הרכב.">
 <link rel="canonical" href="https://bonnetcheck.web.app/">
 <meta name="theme-color" content="#558B6E">
@@ -13,8 +13,8 @@
 <meta property="og:site_name" content="BonnetCheck">
 <meta property="og:locale" content="he_IL">
 <meta property="og:url" content="https://bonnetcheck.web.app/">
-<meta property="og:title" content="BonnetCheck — נתוני מרשם הרכב על כל מודעה יד שנייה">
-<meta property="og:description" content="לדעת מה כתוב על הרכב לפני שנוסעים לראות אותו. נתוני משרד התחבורה על כל מודעה, בחינם.">
+<meta property="og:title" content="BonnetCheck — בדיקת רכב לפי מספר רישוי, בחינם">
+<meta property="og:description" content="הקלידו מספר רישוי ותראו מה רשום עליו במאגרי משרד התחבורה: טסט אחרון, קילומטראז' בטסט, ריקולים פתוחים ושינויי מבנה. בלי הרשמה.">
 <meta name="twitter:card" content="summary">
 
 <link rel="icon" href="/app/favicon.png">
@@ -35,6 +35,7 @@
 </script>
 
 <script src="/hash-redirect.js"></script>
+<script src="/plate-check.js" defer></script>
 
 
 <style>
@@ -100,7 +101,9 @@
   .head{text-align:center;max-width:58ch;margin:0 auto clamp(2rem,4vw,3.2rem)}
   .head h2{font-size:clamp(1.55rem,1.1rem + 1.8vw,2.35rem);font-weight:800}
   .head p{color:var(--muted);margin-top:.85rem}
-  .eyebrow{font-size:.74rem;font-weight:800;letter-spacing:.12em;color:var(--brand);display:block;margin-bottom:.7rem}
+  /* Hebrew has no capitals to space out; wide tracking only pulled the
+     letters of each word apart. */
+  .eyebrow{font-size:.8rem;font-weight:800;letter-spacing:.02em;color:var(--brand);display:block;margin-bottom:.7rem}
 
   .nav{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
   .nav__in{display:flex;align-items:center;gap:1.5rem;height:4.1rem}
@@ -280,6 +283,96 @@
   .foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
   .foot a:hover{color:#fff}
   .foot__src{margin-top:2rem;padding-top:1.2rem;border-top:1px solid rgb(255 255 255/.12);font-size:.78rem;color:rgb(255 255 255/.5);display:flex;flex-wrap:wrap;gap:.5rem 1.4rem}
+
+  /* ---- The plate check in the hero ------------------------------------
+     The one thing on the page a visitor can do in five seconds and get a
+     real answer from. Drawn as the Israeli plate it is copied from; the
+     colours are the plate's own, identical in light and dark. */
+  .hero .hero__copy > p{margin-bottom:1.6rem}
+  .plate{display:flex;gap:.7rem;align-items:stretch;max-width:34rem}
+  @media (max-width:900px){.plate{margin-inline:auto}}
+  @media (max-width:520px){.plate{flex-direction:column}}
+  .plate__box{
+    flex:1;display:flex;height:4.1rem;direction:ltr;cursor:text;
+    background:#F7C600;border:2.5px solid #15171A;border-radius:9px;overflow:hidden;
+    box-shadow:0 14px 34px -14px rgb(0 0 0/.55);
+  }
+  .plate__box:focus-within{box-shadow:0 0 0 4px rgb(255 255 255/.55),0 14px 34px -14px rgb(0 0 0/.55)}
+  .plate--bad .plate__box{border-color:#B3261E;border-width:3px}
+  .plate__band{flex:none;width:2.4rem;background:#1C3F94;color:#fff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:.45rem;font:800 .8rem/1 var(--mark);letter-spacing:.04em}
+  .plate__in{
+    flex:1;min-width:0;border:0;background:transparent;outline:none;text-align:center;
+    color:#15171A;font:800 clamp(1.55rem,1.2rem + 1.4vw,1.95rem)/1 var(--sans);letter-spacing:.06em;
+    font-variant-numeric:tabular-nums;padding-inline-end:2.4rem;
+  }
+  .plate__in::placeholder{color:rgb(21 23 26/.3)}
+  .plate__go{min-height:4.1rem;padding-inline:1.6rem;font-size:1rem;white-space:nowrap}
+  .plate__go[disabled]{opacity:.75;cursor:progress}
+  .plate__err{color:#FFD7D3;font-weight:700;font-size:.9rem;margin:.6rem 0 0}
+  .assure{list-style:none;margin:1rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.45rem .9rem;font-size:.84rem;color:rgb(255 255 255/.85)}
+  @media (max-width:900px){.assure{justify-content:center}}
+  .assure li{display:flex;align-items:center;gap:.35rem}
+  .assure li::before{content:"";width:.95rem;height:.95rem;flex:none;border-radius:50%;
+    background:rgb(255 255 255/.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+  .hero__alt{font-size:.82rem!important;color:rgb(255 255 255/.66)!important;margin:1.6rem 0 0!important;max-width:none!important}
+  .hero__alt a{text-decoration:underline;text-underline-offset:3px;color:rgb(255 255 255/.9)}
+
+  /* Once there is an answer, it is the page: the phone mock-ups step aside. */
+  .hero.has-result .phones{display:none}
+  .hero.has-result .hero__grid{grid-template-columns:1fr}
+  .hero.has-result .hero__copy{max-width:52rem;margin-inline:auto;width:100%}
+
+  /* ---- The answer -------------------------------------------------- */
+  .result{margin-top:1.6rem;text-align:start}
+  .steps{list-style:none;margin:0;padding:1.1rem 1.25rem;display:grid;gap:.55rem;background:rgb(0 0 0/.18);border-radius:var(--r);font-size:.92rem;max-width:34rem}
+  @media (max-width:900px){.steps{margin-inline:auto}}
+  .steps li{display:flex;align-items:center;gap:.6rem;color:rgb(255 255 255/.7)}
+  .steps li::before{content:"";width:1.05rem;height:1.05rem;flex:none;border-radius:50%;border:2px solid rgb(255 255 255/.35);border-top-color:#fff;animation:spin .8s linear infinite}
+  .steps li.done{color:#fff}
+  .steps li.done::before{animation:none;border:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%233C614C' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/72% no-repeat}
+  .steps li.skip::before{animation:none;border-color:rgb(255 255 255/.5)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .rc{background:var(--surface);color:var(--ink);border-radius:20px;overflow:hidden;box-shadow:0 30px 70px -30px rgb(0 0 0/.65);animation:rise .4s ease-out both}
+  .rc__head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;padding:1.4rem 1.5rem 1.1rem;border-bottom:1px solid var(--line)}
+  .rc__kicker{display:block;font-size:.8rem;font-weight:800;letter-spacing:.02em;color:var(--brand);margin-bottom:.35rem}
+  .rc__title{font-size:clamp(1.35rem,1.1rem + 1vw,1.75rem);font-weight:800;line-height:1.2}
+  .rc__sub{color:var(--muted);font-size:.92rem;margin-top:.3rem}
+  .rc__plate{flex:none;direction:ltr;background:#F7C600;color:#15171A;border:2px solid #15171A;border-radius:6px;font:800 1rem/1 var(--sans);letter-spacing:.05em;padding:.4rem .6rem .4rem 1.6rem;position:relative;font-variant-numeric:tabular-nums}
+  .rc__plate::before{content:"";position:absolute;inset:0 auto 0 0;width:1.05rem;background:#1C3F94}
+  @media (max-width:520px){.rc__head{flex-direction:column-reverse}}
+  .facts{list-style:none;margin:0;padding:.5rem 1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:0 2rem}
+  @media (max-width:640px){.facts{grid-template-columns:1fr}}
+  .fact{display:flex;gap:.8rem;align-items:flex-start;padding:.9rem 0;border-bottom:1px solid var(--line);animation:rise .45s ease-out both;animation-delay:calc(var(--i,0) * 90ms)}
+  .fact__ico{flex:none;width:2.1rem;height:2.1rem;border-radius:10px;display:grid;place-items:center;background:var(--brand-wash);color:var(--brand)}
+  .fact__ico svg{width:1.15rem;height:1.15rem}
+  .fact--warn .fact__ico{background:var(--community-wash);color:var(--community)}
+  .fact__k{display:block;font-size:.8rem;color:var(--muted)}
+  .fact__v{display:block;font-weight:800;font-size:1.02rem;font-variant-numeric:tabular-nums}
+  .fact__n{display:block;font-size:.82rem;color:var(--muted);margin-top:.15rem}
+  .rc__src{padding:1rem 1.5rem;font-size:.76rem;color:var(--subtle);background:var(--ground)}
+  .next{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding:1.25rem 1.5rem 1.5rem}
+  @media (max-width:640px){.next{grid-template-columns:1fr}}
+  .next__c{border:1px solid var(--line);border-radius:var(--r);padding:1.15rem 1.2rem;display:flex;flex-direction:column;gap:.5rem;animation:rise .45s ease-out both;animation-delay:.6s}
+  .next__c--own{border-color:var(--brand);background:var(--brand-wash)}
+  .next__c h3{font-size:1.02rem;font-weight:800}
+  .next__c p{font-size:.88rem;color:var(--muted);flex:1}
+  .next__c .btn{align-self:flex-start;margin-top:.4rem}
+  .rc__again{display:block;width:100%;padding:.9rem;border:0;border-top:1px solid var(--line);background:var(--surface);color:var(--brand);font:700 .9rem var(--sans);cursor:pointer}
+  .rc__again:hover{background:var(--ground)}
+  .miss{background:var(--surface);color:var(--ink);border-radius:var(--r);padding:1.2rem 1.4rem;max-width:34rem;animation:rise .3s ease-out both}
+  @media (max-width:900px){.miss{margin-inline:auto}}
+  .miss h3{font-size:1.05rem;font-weight:800;margin-bottom:.3rem}
+  .miss p{color:var(--muted);font-size:.9rem;margin:0!important}
+  /* The hero's own paragraph rule is white and narrow; inside the white card
+     it would print white on white. */
+  .hero .rc p,.hero .miss p{max-width:none;margin:0;font-size:inherit;color:var(--muted)}
+  .hero .rc p.rc__sub{margin-top:.3rem;font-size:.92rem}
+  .hero .rc p.rc__src{color:var(--subtle);font-size:.76rem;line-height:1.55}
+  .hero .next__c p{font-size:.88rem}
+  .hero .miss p{font-size:.9rem}
+  .hero .rc a:focus-visible,.hero .rc button:focus-visible{outline-color:var(--brand)}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -307,18 +400,38 @@
 <section class="hero">
   <div class="inner">
     <div class="hero__grid">
-      <div>
-        <span class="eyebrow">רכב יד שנייה · ישראל</span>
-        <h1>לדעת מה כתוב על הרכב, לפני שנוסעים לראות אותו.</h1>
-        <p>BonnetCheck מצליב כל מודעה מול מאגרי משרד התחבורה ומראה לכם את מה שהמרשם יודע — קילומטראז' בטסט האחרון, שינוי מבנה, ריקולים פתוחים ובעלות. בחינם.</p>
-        <div class="ctas">
-          <a class="btn btn--onDark" href="https://github.com/david6212/autoproof2/releases/latest/download/app-arm64-v8a-release.apk">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            הורדה ל‑Android
-          </a>
-          <a class="btn btn--wireDark" href="/app/">פתחו בדפדפן</a>
-          <span class="fine">קובץ APK, כ-23MB · הטלפון יבקש לאשר התקנה — <a href="/install/">כך עושים את זה</a></span>
-        </div>
+      <div class="hero__copy">
+        <span class="eyebrow">בדיקת רכב לפי מספר רישוי · בחינם</span>
+        <h1>הקלידו מספר רישוי.<br>תראו מה רשום עליו.</h1>
+        <p>שנת ייצור, בעלות, הטסט האחרון והקילומטראז' שנמדד בו, ריקולים פתוחים ושינויי מבנה — ממאגרי משרד התחבורה, תוך שניות. לרכב שלכם, או לרכב שאתם שוקלים לקנות.</p>
+
+        <!-- The plate never goes into the address: the form is handled in
+             plate-check.js and the page URL does not change. On the web the
+             address is browser history, and the line below promises the
+             number is kept nowhere. -->
+        <form class="plate" id="plate-form" novalidate autocomplete="off">
+          <label class="plate__box">
+            <span class="plate__band" aria-hidden="true">IL</span>
+            <input class="plate__in" id="plate-in" type="text" inputmode="numeric" maxlength="10"
+                   placeholder="12-345-67" aria-label="מספר רישוי" aria-describedby="plate-err" dir="ltr">
+          </label>
+          <button class="btn btn--onDark plate__go" id="plate-go" type="submit">בדקו את הרכב</button>
+        </form>
+        <p class="plate__err" id="plate-err" role="alert" hidden></p>
+        <ul class="assure">
+          <li>בלי הרשמה</li>
+          <li>בלי הורדה</li>
+          <li>המספר לא נשמר</li>
+          <li>מקור: data.gov.il</li>
+        </ul>
+
+        <div class="result" id="result" aria-live="polite" hidden></div>
+
+        <p class="hero__alt">
+          יותר מ-4 מיליון רכבים רשומים במאגר ·
+          <a href="https://github.com/david6212/autoproof2/releases/latest/download/app-arm64-v8a-release.apk">הורדה ל‑Android</a> ·
+          <a href="/app/">פתחו את האפליקציה בדפדפן</a>
+        </p>
       </div>
 
       <div class="phones" aria-hidden="true">
