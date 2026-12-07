@@ -260,7 +260,7 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
           const Text('ראיתם רכב? בדקו מה רשום עליו', style: AppText.h1),
           const SizedBox(height: AppSpace.xs),
           Text(
-            'שנת ייצור, בעלות, הטסט האחרון והקילומטראז\' שנרשם בו — ממאגרי '
+            'שנת ייצור, בעלות, הטסט האחרון והקילומטראז\' שנרשם בו, כשהוא במאגר — ממאגרי '
             'משרד התחבורה. גם לרכב שראיתם באתר אחר או ברחוב.',
             style: context.text.bodySmMuted,
           ),

@@ -191,7 +191,7 @@ class _GuestGarageIntroState extends ConsumerState<GuestGarageIntro> {
                   label: 'תוקף טסט',
                   value: car.licenseExpiryDisplay,
                 ),
-              if (car.lastTestKm != null)
+              if ((car.lastTestKm ?? 0) > 0)
                 SpecTile(
                   icon: Icons.speed_outlined,
                   label: 'ק"מ בטסט האחרון',

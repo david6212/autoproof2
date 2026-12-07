@@ -42,7 +42,7 @@ String checkShareText(
     if (data.ownershipType.isNotEmpty) 'בעלות: ${data.ownershipType}',
     if (data.lastTestDate != null)
       'טסט אחרון: ${DateFormatter.format(data.lastTestDate!)}'
-          '${data.lastTestKm == null ? '' : ' · ${_kmFmt.format(data.lastTestKm)} ק"מ'}',
+          '${(data.lastTestKm ?? 0) <= 0 ? '' : ' · ${_kmFmt.format(data.lastTestKm)} ק"מ'}',
     if (data.licenseExpiry != null)
       'רישיון בתוקף עד: ${DateFormatter.format(data.licenseExpiry!)}',
   ];

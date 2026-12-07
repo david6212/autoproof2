@@ -50,10 +50,11 @@ class GovDataCard extends StatelessWidget {
             text: 'בוצע שינוי מבנה ברכב (מדווח למשרד התחבורה)',
           ),
         ],
-        if (data.lastTestKm != null) ...[
-          const SizedBox(height: 12),
-          _OdometerCard(km: data.lastTestKm!),
-        ],
+        // Always present, saying which of four answers the registry gave.
+        // It used to vanish when there was no reading, which read as the app
+        // failing; and it printed "0 ק"מ" for a car never tested yet.
+        const SizedBox(height: 12),
+        _OdometerCard(data: data),
         const SizedBox(height: 12),
         _StatsGrid(data: data),
         const SizedBox(height: 12),
@@ -86,34 +87,69 @@ class GovDataCard extends StatelessWidget {
 
 /// Official odometer reading from the last annual test — a key anti-fraud
 /// signal for used-car buyers.
+///
+/// The reading lives in a separate dataset ("ק"מ בטסט אחרון") that does not
+/// cover every car: in a sample of the registry (07/12/2026) no seven-digit
+/// plate had a record at all. So the card has four states, and only one of
+/// them is a number:
+/// - a reading above zero: the number;
+/// - zero: the dataset's way of saying the car has not been tested yet;
+/// - no record: the public dataset has no reading for this car;
+/// - the dataset did not answer: we could not ask, which is not "no record".
 class _OdometerCard extends StatelessWidget {
-  const _OdometerCard({required this.km});
-  final int km;
+  const _OdometerCard({required this.data});
+  final GovData data;
 
   static final _fmt = NumberFormat('#,###', 'en');
 
+  static const notTestedYet = 'עדיין לא נרשמה קריאה — הרכב טרם עבר טסט';
+  static const noRecord =
+      'במאגר הציבורי של משרד התחבורה אין קריאת מד אוץ לרכב הזה';
+  static const notAnswered = 'לא הצלחנו לקבל כרגע את קריאת מד האוץ מהמאגר';
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final km = data.lastTestKm;
+    final reading = km != null && km > 0;
+    final String? note = reading
+        ? null
+        : km == 0
+            ? notTestedYet
+            : data.answered(GovDataset.history)
+                ? noRecord
+                : notAnswered;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: context.colors.tealLight,
+        color: c.tealLight,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Icon(Icons.speed, color: context.colors.teal),
+          Icon(Icons.speed, color: c.teal),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('מד אוץ רשמי (בטסט האחרון)',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold, color: context.colors.tealText)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('מד אוץ רשמי (בטסט האחרון)',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, color: c.tealText)),
+                if (note != null) ...[
+                  const SizedBox(height: 2),
+                  Text(note, style: TextStyle(fontSize: 12.5, color: c.tealText)),
+                ],
+              ],
+            ),
           ),
-          Text('${_fmt.format(km)} ק"מ',
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: context.colors.tealText)),
+          if (reading)
+            Text('${_fmt.format(km)} ק"מ',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: c.tealText)),
         ],
       ),
     );

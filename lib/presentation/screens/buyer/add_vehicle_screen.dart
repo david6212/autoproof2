@@ -55,7 +55,8 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
     // and it saves the owner walking out to the car to read the dash.
     final found = ref.read(addVehicleControllerProvider).found;
     final testKm = found?.lastTestKm;
-    if (testKm != null && _km.text.isEmpty) _km.text = '$testKm';
+    // Zero is the dataset saying "never tested", not a reading.
+    if (testKm != null && testKm > 0 && _km.text.isEmpty) _km.text = '$testKm';
   }
 
   Future<void> _save() async {
