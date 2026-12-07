@@ -10,6 +10,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import '../../../app/router.dart' show popOrHome;
 import '../../../core/constants/app_config.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/utils/listing_photo.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/car_model.dart';
 import '../../../data/models/gov_data_model.dart';
@@ -368,7 +369,12 @@ class _StepPhotos extends ConsumerWidget {
 
   Future<void> _pick(WidgetRef ref) async {
     final picker = ImagePicker();
-    final picked = await picker.pickMultiImage(imageQuality: 70);
+    // Shrunk at the source; `ListingPhoto.prepare` makes sure of it on upload.
+    final picked = await picker.pickMultiImage(
+      maxWidth: ListingPhoto.maxDimension.toDouble(),
+      maxHeight: ListingPhoto.maxDimension.toDouble(),
+      imageQuality: ListingPhoto.quality,
+    );
     if (picked.isNotEmpty) {
       ref.read(createListingControllerProvider.notifier).addPhotos(picked);
     }

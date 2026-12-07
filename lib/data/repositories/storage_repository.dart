@@ -2,12 +2,16 @@
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/utils/listing_photo.dart';
+
 /// Uploads listing photos to Firebase Storage and returns their download URLs.
 class StorageRepository {
   StorageRepository({FirebaseStorage? storage})
       : _storage = storage ?? FirebaseStorage.instance;
 
   final FirebaseStorage _storage;
+
+  static const photoCacheControl = 'public, max-age=604800';
 
   Future<List<String>> uploadCarPhotos({
     required String uid,
@@ -16,11 +20,18 @@ class StorageRepository {
   }) async {
     final urls = <String>[];
     for (var i = 0; i < photos.length; i++) {
-      final bytes = await photos[i].readAsBytes();
+      // Shrunk and stripped of its GPS position before it leaves the phone;
+      // see [ListingPhoto].
+      final bytes = ListingPhoto.prepare(await photos[i].readAsBytes());
       final ref = _storage.ref('cars/$uid/$listingId/$i.jpg');
       await ref.putData(
         bytes,
-        SettableMetadata(contentType: 'image/jpeg'),
+        SettableMetadata(
+          contentType: 'image/jpeg',
+          // A browser that has the photo keeps it for a week instead of
+          // downloading it again on every visit — traffic is what is billed.
+          cacheControl: photoCacheControl,
+        ),
       );
       urls.add(await ref.getDownloadURL());
     }
