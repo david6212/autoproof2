@@ -52,4 +52,20 @@ void main() {
       expect(page, contains('id="$id"'), reason: id);
     }
   });
+
+  test('the sample answer says it is a sample, twice', () {
+    // Made-up figures in a card styled exactly like a real answer. It must
+    // never be mistaken for one.
+    final sample = page.substring(page.indexOf('<figure class="sample"'),
+        page.indexOf('</figure>', page.indexOf('<figure class="sample"')));
+    expect(sample, contains('דוגמה · כך נראית תשובה'));
+    expect(sample, contains('להמחשה בלבד'));
+  });
+
+  test('the numbers strip says only what is true', () {
+    // 4.2M vehicles in the registry dataset; five per-vehicle datasets
+    // (dataset_count_test pins five); free.
+    expect(page, contains('<b>4 מיליון+</b>'));
+    expect(page, contains('<b>5</b><span>מאגרים של משרד התחבורה'));
+  });
 }
