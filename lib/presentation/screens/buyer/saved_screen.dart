@@ -61,7 +61,7 @@ class SavedScreen extends ConsumerWidget {
             ? GuestPromptView(
                 icon: Icons.check_rounded,
                 iconWidget:
-                    SavedCheckIcon(size: 40, color: context.colors.teal),
+                    SavedCheckIcon(size: 36, color: context.colors.onBrand),
                 title: 'שמרו רכבים שאהבתם',
                 body: 'התחברו כדי לשמור רכבים ולחזור אליהם בקלות.',
               )

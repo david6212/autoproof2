@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 // `show`, because intl exports a TextDirection of its own that shadows
@@ -15,6 +14,8 @@ import '../providers/vehicle_provider.dart';
 import 'app_card.dart';
 import 'primary_button_widget.dart';
 import 'spec_tile.dart';
+import 'icon_tile.dart';
+import 'plate_field.dart';
 
 /// What a signed-out visitor meets in "הרכב שלי".
 ///
@@ -91,28 +92,17 @@ class _GuestGarageIntroState extends ConsumerState<GuestGarageIntro> {
 
   List<Widget> _askStep() {
     final state = ref.watch(addVehicleControllerProvider);
-    final colors = context.colors;
-
     return [
-      const SizedBox(height: AppSpace.xl),
-      Center(
-        child: Container(
-          width: 88,
-          height: 88,
-          decoration:
-              BoxDecoration(color: colors.tealLight, shape: BoxShape.circle),
-          child: Icon(Icons.directions_car_outlined,
-              size: 40, color: colors.teal),
-        ),
-      ),
+      const SizedBox(height: AppSpace.lg),
+      const Center(child: HeroIcon(icon: Icons.directions_car_rounded)),
       const SizedBox(height: AppSpace.xl),
       // Plural, like every other line on this screen and like the empty
       // garage. The screen this replaced mixed the two registers in adjacent
       // sentences, which is the sort of seam a reader feels without naming.
-      const Text(
+      Text(
         'מה רשום על הרכב שלכם?',
         textAlign: TextAlign.center,
-        style: AppText.h2,
+        style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: AppSpace.sm),
       Text(
@@ -122,24 +112,9 @@ class _GuestGarageIntroState extends ConsumerState<GuestGarageIntro> {
         style: context.text.bodyMuted,
       ),
       const SizedBox(height: AppSpace.xl),
-      TextField(
-        controller: _plate,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 3,
-        ),
-        decoration: const InputDecoration(
-          labelText: 'מספר רישוי',
-          hintText: '12345678',
-          hintTextDirection: TextDirection.ltr,
-        ),
-        onSubmitted: (_) => _search(),
-      ),
+      // The same yellow plate the home screen asks with. A grey text box
+      // labelled "מספר רישוי" asked for the same thing in a second dialect.
+      PlateField(controller: _plate, onSubmitted: (_) => _search()),
       if (state.error != null) ...[
         const SizedBox(height: AppSpace.md),
         _ErrorNote(message: state.error!),
@@ -149,6 +124,24 @@ class _GuestGarageIntroState extends ConsumerState<GuestGarageIntro> {
         label: 'הציגו את הרכב שלי',
         loading: _searching,
         onPressed: _search,
+      ),
+      const SizedBox(height: AppSpace.xxl),
+      // What the file is for, said once and plainly, below the action rather
+      // than in front of it. Each line is something the app does today.
+      const _Benefit(
+        icon: Icons.build_outlined,
+        title: 'טיפולים וקבלות במקום אחד',
+        body: 'מה נעשה, מתי, באיזה קילומטראז\' ובאיזה מוסך.',
+      ),
+      const _Benefit(
+        icon: Icons.notifications_none_rounded,
+        title: 'תזכורות לטסט, לביטוח ולטיפול הבא',
+        body: 'לפני שהתאריך עובר, לא אחריו.',
+      ),
+      const _Benefit(
+        icon: Icons.ios_share_rounded,
+        title: 'היסטוריה שעוברת עם הרכב',
+        body: 'כשתמכרו, הקונה יראה את מה שתיעדתם.',
       ),
     ];
   }
@@ -258,6 +251,39 @@ class _ErrorNote extends StatelessWidget {
             child: Text(
               message,
               style: AppText.bodySm.copyWith(color: colors.errorRed),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Benefit extends StatelessWidget {
+  const _Benefit({required this.icon, required this.title, required this.body});
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconTile(icon: icon, size: 40),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(body, style: context.text.bodySmMuted),
+              ],
             ),
           ),
         ],

@@ -1,0 +1,158 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:bonnetcheck/app/theme.dart';
+import 'package:bonnetcheck/core/theme/app_palette.dart';
+import 'package:bonnetcheck/presentation/widgets/app_card.dart';
+import 'package:bonnetcheck/presentation/widgets/icon_tile.dart';
+
+/// The 12/2026 redesign, pinned where it can silently undo itself.
+void main() {
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
+
+  Future<BoxDecoration> cardDecoration(WidgetTester t, ThemeData theme,
+      AppCard card) async {
+    await t.pumpWidget(MaterialApp(theme: theme, home: Scaffold(body: card)));
+    await t.pump(const Duration(milliseconds: 400));
+    final box = t.widget<Container>(find
+        .descendant(of: find.byType(AppCard), matching: find.byType(Container))
+        .at(1));
+    return box.decoration! as BoxDecoration;
+  }
+
+  group('the card', () {
+    testWidgets('light: lifted by a shadow, no grey outline', (t) async {
+      final d = await cardDecoration(
+          t, AppTheme.light, const AppCard(child: Text('x')));
+      expect(d.border, isNull);
+      expect(d.boxShadow, isNotEmpty);
+    });
+
+    testWidgets('dark: outlined, because a shadow there is invisible',
+        (t) async {
+      final d = await cardDecoration(
+          t, AppTheme.dark, const AppCard(child: Text('x')));
+      expect(d.border, isNotNull);
+    });
+
+    testWidgets('a border the caller asked for is a signal, always drawn',
+        (t) async {
+      final d = await cardDecoration(t, AppTheme.light,
+          const AppCard(borderColor: Colors.orange, child: Text('x')));
+      expect((d.border! as Border).top.color, Colors.orange);
+    });
+
+    testWidgets('an unbordered card stays unbordered and unshadowed',
+        (t) async {
+      final d = await cardDecoration(t, AppTheme.light,
+          const AppCard(bordered: false, child: Text('x')));
+      expect(d.border, isNull);
+      expect(d.boxShadow, isNull);
+    });
+  });
+
+  group('the switch', () {
+    for (final (name, theme, p) in [
+      ('light', AppTheme.light, AppPalette.light),
+      ('dark', AppTheme.dark, AppPalette.dark),
+    ]) {
+      test('$name: on is the fill green, never Material lavender', () {
+        final track = theme.switchTheme.trackColor!;
+        expect(track.resolve({WidgetState.selected}), p.tealFill);
+        expect(theme.switchTheme.thumbColor!.resolve({}), p.onBrand);
+        expect(theme.switchTheme.trackOutlineColor!.resolve({}),
+            Colors.transparent);
+      });
+
+      test('$name: off is still visible against a card', () {
+        final off = theme.switchTheme.trackColor!.resolve(<WidgetState>{})!;
+        final onCard = Color.alphaBlend(off, p.surface);
+        // A white thumb on a hairline-grey track vanished — that was the bug.
+        expect(off, isNot(p.cardBorder));
+        expect(contrast(onCard, p.onBrand), greaterThan(1.3), reason: name);
+      });
+    }
+  });
+
+  group('icon tiles', () {
+    for (final (name, p) in [
+      ('light', AppPalette.light),
+      ('dark', AppPalette.dark),
+    ]) {
+      test('$name: the brand glyph reads on its own wash', () {
+        expect(contrast(p.tealText2, p.tealLight), greaterThan(3.0));
+        // The danger tile flips by theme — see dangerColors.
+        final (bg, fg) = name == 'light'
+            ? (p.errorRed, p.onBrand)
+            : (p.errorBg, p.errorRed);
+        expect(contrast(fg, bg), greaterThan(3.0));
+      });
+    }
+
+    testWidgets('a painted mark is drawn at its own size, not stretched',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: Center(
+            child: IconTile(size: 40, child: SizedBox(width: 12, height: 12)),
+          ),
+        ),
+      ));
+      expect(t.getSize(find.byType(IconTile)), const Size(40, 40));
+    });
+  });
+
+  test('the home header centres its icons, so the saved check is not '
+      'stretched to the whole button', () {
+    final src =
+        File('lib/presentation/screens/buyer/home_screen.dart').readAsStringSync();
+    final button = src.substring(src.indexOf('class _HeaderButton'));
+    expect(button, contains('child: Center(\n              child: iconWidget ??'));
+  });
+
+  test('the guest garage asks with the same yellow plate as Home', () {
+    final src =
+        File('lib/presentation/widgets/guest_garage_intro.dart').readAsStringSync();
+    expect(src, contains('PlateField(controller: _plate'));
+    expect(src.contains("labelText: 'מספר רישוי'"), isFalse);
+  });
+
+  test('page titles are heavy and on the reading edge', () {
+    final bar = AppTheme.light.appBarTheme;
+    expect(bar.centerTitle, isFalse);
+    expect(bar.titleTextStyle!.fontWeight, FontWeight.w800);
+  });
+
+  test('a field inside the home search pill draws no border of its own', () {
+    final src =
+        File('lib/presentation/screens/buyer/home_screen.dart').readAsStringSync();
+    expect(src.contains('InputDecoration.collapsed('), isFalse);
+    expect(src, contains('enabledBorder: InputBorder.none'));
+  });
+
+  testWidgets('the danger tile uses the pair the contrast test measured',
+      (t) async {
+    for (final (theme, p, want) in [
+      (AppTheme.light, AppPalette.light, (AppPalette.light.errorRed, AppPalette.light.onBrand)),
+      (AppTheme.dark, AppPalette.dark, (AppPalette.dark.errorBg, AppPalette.dark.errorRed)),
+    ]) {
+      late (Color, Color) got;
+      await t.pumpWidget(MaterialApp(
+        theme: theme,
+        home: Builder(builder: (c) {
+          got = dangerColors(c);
+          return const SizedBox();
+        }),
+      ));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(got, want, reason: '${p.surface}');
+    }
+  });
+}

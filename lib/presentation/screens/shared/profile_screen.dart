@@ -18,6 +18,7 @@ import '../../widgets/saved_check_icon.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/support_contact.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/icon_tile.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -53,9 +54,10 @@ class ProfileScreen extends ConsumerWidget {
                 body: 'התחברו כדי לנהל מודעות, שמורים והתכתבויות.',
                 fillHeight: false,
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
+              const OperatorInboxCard(),
+              const _GroupLabel('הגדרות ומידע'),
               _MenuGroup(rows: [
-                const OperatorInboxCard(),
                 const AnalyticsConsentTile(),
                 _MenuRow(
                   icon: Icons.info_outline,
@@ -178,13 +180,19 @@ class _Content extends StatelessWidget {
         Center(
           child: Column(
             children: [
-              CircleAvatar(
-                radius: 38,
-                backgroundColor: context.colors.tealLight,
-                child: Icon(Icons.person, size: 34, color: context.colors.teal),
+              HeroIcon(
+                size: 80,
+                child: Text(
+                  _initial(name),
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    color: context.colors.onBrand,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpace.md),
-              Text(name, style: AppText.title),
+              Text(name, style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: AppSpace.sm),
               // Completed comparison is a STATE, so it reads as a badge. When
               // it hasn't been done it is a task instead, and appears as a row
@@ -217,6 +225,7 @@ class _Content extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpace.xl),
+        const _GroupLabel('החשבון שלי'),
         _MenuGroup(rows: [
           // Not a car glyph any more: the garage tab took that meaning, and
           // two rows apart showing the same icon for "my listings" and "my
@@ -229,7 +238,7 @@ class _Content extends StatelessWidget {
           _MenuRow(
             icon: Icons.check_rounded,
             iconWidget:
-                SavedCheckIcon(size: 18, color: context.colors.textMuted),
+                SavedCheckIcon(size: 18, color: context.colors.tealText2),
             label: 'רכבים שמורים',
             onTap: () => context.push('/saved'),
           ),
@@ -238,17 +247,16 @@ class _Content extends StatelessWidget {
             label: 'רכבים שהיו בבעלותי',
             onTap: () => context.push('/profile/past-vehicles'),
           ),
-          const AnalyticsConsentTile(),
-          // The comparison against the registry is no longer a thing you do
-          // on its own — it is the first step of publishing, where it has a
-          // purpose. This row leads there rather than to a verification flow
-          // that ended in a screen congratulating you for finishing it.
           if (!verified)
             _MenuRow(
               icon: Icons.verified_user_outlined,
               label: 'פרסום מודעה והשוואה למרשם',
               onTap: () => context.push('/seller/create'),
             ),
+        ]),
+        const _GroupLabel('הגדרות ומידע'),
+        _MenuGroup(rows: [
+          const AnalyticsConsentTile(),
           _MenuRow(
             icon: Icons.info_outline,
             label: 'אודות BonnetCheck',
@@ -272,7 +280,13 @@ class _Content extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         const _ThemeToggle(),
         const _VersionLine(),
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: AppSpace.xl),
+        // The comparison against the registry is no longer a thing you do on
+        // its own — it is the first step of publishing, where it has a
+        // purpose. Its row (in the account group above) leads there rather
+        // than to a verification flow that ended in a screen congratulating
+        // you for finishing it.
+        //
         // The two actions you cannot simply undo, kept apart from navigation
         // and marked. The reference design put the terms-of-use link in this
         // group and coloured it red too — that would flag a page of text as
@@ -357,10 +371,11 @@ class _ThemeToggle extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                size: 18,
-                color: context.colors.textMuted,
+              IconTile(
+                icon: isDark
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+                tone: IconTileTone.neutral,
               ),
               const SizedBox(width: AppSpace.md),
               Expanded(
@@ -432,22 +447,27 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label_ = color ?? context.colors.textPrimary;
-    final iconColor = color ?? context.colors.textMuted;
+    final danger = color != null;
 
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.lg, vertical: AppSpace.md + 2),
+            horizontal: AppSpace.lg, vertical: AppSpace.md),
         child: Row(
           children: [
-            iconWidget ?? Icon(icon, size: 18, color: iconColor),
+            IconTile(
+              icon: icon,
+              tone: danger ? IconTileTone.danger : IconTileTone.brand,
+              child: iconWidget,
+            ),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.bodySm.copyWith(color: label_)),
+                  style: AppText.body.copyWith(
+                      color: label_, fontWeight: FontWeight.w600)),
             ),
             if (showChevron)
               Icon(Icons.chevron_left,
@@ -482,6 +502,30 @@ class _VersionLine extends StatelessWidget {
           style: context.text.micro,
         ),
       ),
+    );
+  }
+}
+
+/// The first letter of the name, for the avatar. The fallback name starts
+/// with a Latin B, which is fine: it is the app's own name.
+String _initial(String name) {
+  final t = name.trim();
+  return t.isEmpty ? 'B' : t.characters.first;
+}
+
+/// A small heading above a menu group, so the profile reads as sections
+/// rather than one long list.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+          start: AppSpace.xs, top: AppSpace.md, bottom: AppSpace.sm),
+      child: Text(text, style: context.text.captionBold),
     );
   }
 }

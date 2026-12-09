@@ -55,7 +55,18 @@ class AppTheme {
         // put the colour shift straight back, halfway down every scroll.
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: true,
+        // 12/2026 redesign: a heavy title on the reading edge, the way current
+        // Israeli apps name a page. A light centred title was the single thing
+        // that made every screen read like a settings page.
+        centerTitle: false,
+        titleSpacing: AppSpace.lg,
+        titleTextStyle: TextStyle(
+          fontFamily: 'Heebo',
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          height: 1.2,
+          color: p.textPrimary,
+        ),
         // What separates the bar from the page now that they share a colour.
         shape: Border(bottom: BorderSide(color: p.cardBorder)),
         // Icons in the OS status bar have to invert with the bar underneath
@@ -70,14 +81,15 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: p.tealFill,
           foregroundColor: p.onBrand,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(54),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Heebo',
             fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
@@ -89,14 +101,14 @@ class AppTheme {
           foregroundColor: p.onBrand,
           // Height only — `Size.fromHeight` would set an INFINITE minimum
           // width and stretch every button, including dialog actions.
-          minimumSize: const Size(64, 48),
+          minimumSize: const Size(64, 50),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Heebo',
             fontSize: 15,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
@@ -106,15 +118,15 @@ class AppTheme {
           // light / 8.09:1 dark). The border stays [teal] — an outline is a
           // graphic, and 3:1 is its floor.
           foregroundColor: p.tealText2,
-          side: BorderSide(color: p.teal),
-          minimumSize: const Size(64, 46),
+          side: BorderSide(color: p.teal, width: 1.5),
+          minimumSize: const Size(64, 50),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Heebo',
             fontSize: 15,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
@@ -122,26 +134,110 @@ class AppTheme {
         color: p.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           side: BorderSide(color: p.cardBorder),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: p.surface,
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg, vertical: AppSpace.lg),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: p.cardBorder),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: BorderSide(color: p.cardBorder, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: p.cardBorder),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: BorderSide(color: p.cardBorder, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(color: p.teal, width: 2),
         ),
       ),
+
+      // Material's default switch is a lavender-grey thumb in an outlined
+      // track — the most dated-looking control on every settings screen. On:
+      // the fill green with a white thumb. Off: a plain grey track.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStatePropertyAll(p.onBrand),
+        // Off is textSubtle at half strength, not cardBorder: a white thumb
+        // on a hairline-grey track all but disappeared on a white card.
+        trackColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? p.tealFill
+                : p.textSubtle.withValues(alpha: 0.5)),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        side: BorderSide(color: p.cardBorder),
+        backgroundColor: p.surface,
+        selectedColor: p.tealFill,
+        checkmarkColor: p.onBrand,
+        labelStyle: TextStyle(
+          fontFamily: 'Heebo',
+          fontWeight: FontWeight.w600,
+          color: p.textPrimary,
+        ),
+      ),
+
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xxl),
+        ),
+        titleTextStyle: TextStyle(
+          fontFamily: 'Heebo',
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: p.textPrimary,
+        ),
+      ),
+
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+        ),
+      ),
+
+      // Floating and rounded, in the page's ink: a message that sits above
+      // the content rather than a grey strip welded to the bottom edge.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: p.textPrimary,
+        contentTextStyle: TextStyle(
+          fontFamily: 'Heebo',
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: p.background,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+      ),
+
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.tealFill,
+        foregroundColor: p.onBrand,
+        elevation: 2,
+        extendedTextStyle: const TextStyle(
+          fontFamily: 'Heebo',
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+      ),
+
+      dividerTheme: DividerThemeData(color: p.cardBorder, space: 1),
     );
   }
 }

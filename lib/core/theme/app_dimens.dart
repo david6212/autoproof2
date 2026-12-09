@@ -19,6 +19,9 @@ class AppRadius {
   /// Bottom sheets and large surfaces.
   static const xl = 20.0;
 
+  /// Dialogs and bottom sheets — the largest surfaces, the softest corner.
+  static const xxl = 28.0;
+
   /// Fully rounded pills and avatars.
   static const pill = 999.0;
 }

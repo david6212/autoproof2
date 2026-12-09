@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_palette.dart';
+import 'icon_tile.dart';
+
+import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_text.dart';
 
 /// A full-screen, centered "sign in to continue" prompt shown on tabs that
@@ -39,45 +41,33 @@ class GuestPromptView extends StatelessWidget {
   Widget _content(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpace.xxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: context.colors.tealLight,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: iconWidget ??
-                    Icon(icon, size: 40, color: context.colors.teal),
-              ),
-            ),
-            const SizedBox(height: 20),
+            HeroIcon(icon: icon, child: iconWidget),
+            const SizedBox(height: AppSpace.xl),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppText.h2,
+              style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             Text(
               body,
               textAlign: TextAlign.center,
-              style: TextStyle(color: context.colors.textMuted),
+              style: context.text.bodyMuted,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpace.xl),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: context.colors.tealFill,
-                  minimumSize: const Size.fromHeight(50),
+                  minimumSize: const Size.fromHeight(54),
                 ),
                 onPressed: () => context.push('/login'),
-                child: const Text('התחברות',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.login_rounded, size: 20),
+                label: const Text('התחברות'),
               ),
             ),
           ],

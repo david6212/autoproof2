@@ -410,8 +410,14 @@ class _HeaderButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(color: context.colors.cardBorder),
             ),
-            child: iconWidget ??
-                Icon(icon, size: 19, color: context.colors.textMuted),
+            // Centred, not a bare child: a fixed-size Container hands its
+            // child TIGHT constraints, so the painted check (which asks for
+            // 19px) was stretched to the full 40 and read as a giant tick
+            // beside two normal icons.
+            child: Center(
+              child: iconWidget ??
+                  Icon(icon, size: 19, color: context.colors.textMuted),
+            ),
           ),
         ),
       ),
@@ -678,7 +684,15 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
               textInputAction: TextInputAction.search,
               onChanged: _set,
               style: AppText.body,
-              decoration: InputDecoration.collapsed(
+              // Not `.collapsed`: that sets `border` only, so the theme's
+              // enabled/focused outline was drawn INSIDE this pill — a field
+              // in a field. Every border is switched off explicitly.
+              decoration: InputDecoration(
+                isCollapsed: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 // Not "או מספר רכב" any more. The plate left the search
                 // haystack when it stopped being shown, and a placeholder
                 // that offers a search nobody can perform is a promise the

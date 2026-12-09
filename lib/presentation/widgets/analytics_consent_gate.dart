@@ -4,10 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart' show rootNavigatorKey, routerProvider;
 import '../../core/theme/app_dimens.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../providers/analytics_consent_provider.dart';
-import 'app_card.dart';
+import 'icon_tile.dart';
 
 /// Asks about measurement once, before any of it happens.
 ///
@@ -284,17 +283,21 @@ class AnalyticsConsentTile extends ConsumerWidget {
     final consent = ref.watch(analyticsConsentProvider).valueOrNull;
     final on = consent == AnalyticsConsent.granted;
 
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.md),
+    // A row, not a card: it only ever sits inside the profile's menu group,
+    // and as a card it drew a box inside that box.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
       child: Row(
         children: [
-          Icon(Icons.query_stats_outlined, color: context.colors.textMuted),
+          const IconTile(
+              icon: Icons.query_stats_outlined, tone: IconTileTone.neutral),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('מדידת שימוש', style: AppText.subtitle),
+                const Text('מדידת שימוש', style: AppText.bodySm),
                 const SizedBox(height: AppSpace.xxs),
                 Text(
                   on

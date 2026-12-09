@@ -19,6 +19,7 @@ import '../../widgets/guest_garage_intro.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/icon_tile.dart';
 
 /// "הרכב שלי" — the owner's garage.
 ///
@@ -149,27 +150,45 @@ class _VehicleCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: AppText.title)),
+              const IconTile(icon: Icons.directions_car_rounded, size: 44),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: AppSpace.xxs),
+                    PlateText(vehicle.plate),
+                  ],
+                ),
+              ),
               if (vehicle.hasDocumentedHistory) const _DocumentedBadge(),
+              Icon(Icons.chevron_left, color: context.colors.textSubtle),
             ],
           ),
-          const SizedBox(height: AppSpace.xs),
-          PlateText(vehicle.plate),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.lg),
+          // Two figures in tiles rather than a run of grey text: the count
+          // and the odometer are what an owner opens this tab to see.
           Row(
             children: [
-              _Stat(
-                icon: Icons.build_outlined,
-                label: vehicle.serviceCount == 1
-                    ? 'טיפול אחד'
-                    : '${vehicle.serviceCount} טיפולים',
-              ),
-              const SizedBox(width: AppSpace.lg),
-              if (vehicle.currentKm > 0)
-                _Stat(
-                  icon: Icons.speed_outlined,
-                  label: '${_thousands(vehicle.currentKm)} ק"מ',
+              Expanded(
+                child: _Stat(
+                  icon: Icons.build_outlined,
+                  value: '${vehicle.serviceCount}',
+                  label: vehicle.serviceCount == 1 ? 'טיפול מתועד' : 'טיפולים מתועדים',
                 ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: _Stat(
+                  icon: Icons.speed_outlined,
+                  value: vehicle.currentKm > 0
+                      ? _thousands(vehicle.currentKm)
+                      : '—',
+                  label: 'ק"מ אחרון שנרשם',
+                ),
+              ),
             ],
           ),
           // Sits directly under the stats, so an owner who has started logging
@@ -313,20 +332,41 @@ class _DocumentedBadge extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.label});
+  const _Stat({required this.icon, required this.value, required this.label});
 
   final IconData icon;
+  final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: context.colors.textMuted),
-        const SizedBox(width: AppSpace.xs),
-        Text(label, style: context.text.bodySmMuted),
-      ],
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md, vertical: AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.background,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c.tealText2),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value,
+                    style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.micro),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -336,16 +376,16 @@ class _EmptyGarage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.directions_car_outlined, size: 56, color: colors.teal),
-            const SizedBox(height: AppSpace.lg),
-            const Text('אין כאן רכב עדיין', style: AppText.h3),
+            const HeroIcon(icon: Icons.directions_car_rounded),
+            const SizedBox(height: AppSpace.xl),
+            Text('אין כאן רכב עדיין',
+                style: AppText.h1.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: AppSpace.sm),
             Text(
               'הוסיפו את הרכב שלכם ותוכלו לתעד טיפולים, לעקוב אחרי ההוצאות '

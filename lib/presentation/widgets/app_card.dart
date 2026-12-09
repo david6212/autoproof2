@@ -5,7 +5,8 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_text.dart';
 
-/// The app's standard surface: white, hairline border, [AppRadius.lg] corners.
+/// The app's standard surface: white, [AppRadius.xl] corners, lifted by a soft
+/// shadow in light mode and outlined in dark mode (see [build]).
 ///
 /// This exact decoration was hand-written 24 times across 20 files before this
 /// widget existed. Use it for any panel; pass [elevated] for floating overlays.
@@ -16,7 +17,7 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpace.lg),
     this.margin,
     this.color,
-    this.radius = AppRadius.lg,
+    this.radius = AppRadius.xl,
     this.bordered = true,
     this.borderColor,
     this.borderWidth = 1,
@@ -57,19 +58,47 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 12/2026 redesign. On the light page a plain card no longer draws a grey
+    // outline: a soft two-layer shadow lifts it instead, which is what made
+    // the app read as current rather than as a form. A border the CALLER
+    // asked for (a warning, a correction) is a signal and is always drawn.
+    // Dark mode keeps the outline: a shadow on a near-black page is invisible,
+    // and the card would dissolve into it.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final signal = borderColor != null;
+    final outline = bordered && (signal || !light);
+    final soft = bordered && light && !signal && !elevated && color == null;
+
     final decorated = Container(
       padding: padding,
       clipBehavior: clipBehavior,
       decoration: BoxDecoration(
         color: color ?? context.colors.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: bordered
+        border: outline
             ? Border.all(
                 color: borderColor ?? context.colors.cardBorder,
                 width: borderWidth,
               )
-            : null,
-        boxShadow: elevated
+            : (bordered && light && !signal && color != null)
+                // A tinted card has no shadow to separate it, so it keeps a
+                // hairline in its own tint family.
+                ? Border.all(color: context.colors.cardBorder, width: borderWidth)
+                : null,
+        boxShadow: soft
+            ? const [
+                BoxShadow(
+                  color: Color(0x0A10241A),
+                  blurRadius: 2,
+                  offset: Offset(0, 1),
+                ),
+                BoxShadow(
+                  color: Color(0x1410241A),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ]
+            : elevated
             ? [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.12),
