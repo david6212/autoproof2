@@ -29,11 +29,28 @@ void main() {
       expect(services, contains('isListed == true'));
     });
 
-    test('the file under it is owner-only, with no listed branch', () {
+    test('the original under it is owner-only, with no listed branch', () {
+      // Until 12/2026 the whole `file` subcollection had no listed branch.
+      // Since then ONE file has one: `shared`, the copy the owner redacted
+      // and chose to show. The original — `blob`, with the name and address
+      // on it — must still have none, and that is what this pins.
       final file = slice('match /services/{serviceId}/file/{blobId} {', '}');
-      expect(file, contains('ownerId == request.auth.uid'));
-      expect(file.contains('isListed'), isFalse,
+      final branches = file.split('allow ').skip(1).toList();
+
+      final owner = branches.where((b) => !b.contains('isListed')).toList();
+      expect(owner, hasLength(1));
+      expect(owner.single, contains('ownerId == request.auth.uid'));
+
+      final listed = branches.where((b) => b.contains('isListed')).toList();
+      expect(listed, hasLength(1),
+          reason: 'exactly one way in for a buyer, and it is read-only');
+      expect(listed.single, startsWith('read:'));
+      expect(listed.single, contains("blobId == 'shared'"),
           reason: 'a listed car must not publish the invoice behind the record');
+      expect(listed.single, contains("get('receiptShared', false) == true"),
+          reason: 'and the redacted copy only while its owner shows it');
+      expect(listed.single, contains('isSignedIn()'));
+      expect(listed.single.contains("'blob'"), isFalse);
     });
 
     test('nothing writes a download URL into a public document any more', () {

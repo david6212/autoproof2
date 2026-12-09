@@ -586,9 +586,19 @@ service cloud.firestore {
       // address, and until 26/09 it was a tokenised Storage URL sitting in
       // that world-readable record — public, and not revoked by closing the
       // listing. The bytes live here now, beside the licence scans.
+      //
+      // ...with ONE exception, added 12/2026: `file/shared`, the copy the
+      // owner painted over in the redaction screen and chose to show. A
+      // signed-in buyer may read that one file, only while the car is listed
+      // and only while the record's switch is on. `file/blob` — the original,
+      // with the name and address on it — has no such branch and never will.
       match /services/{serviceId}/file/{blobId} {
         allow read, write: if isSignedIn()
                            && vehicleData(vehicleId).ownerId == request.auth.uid;
+        allow read: if blobId == 'shared'
+                    && isSignedIn()
+                    && vehicleData(vehicleId).isListed == true
+                    && get(/databases/$(database)/documents/vehicles/$(vehicleId)/services/$(serviceId)).data.get('receiptShared', false) == true;
       }
 
       match /services/{serviceId} {
@@ -625,7 +635,15 @@ service cloud.firestore {
                           // (SEC-30). Only the flag, and only switched on.
                           || (request.resource.data.diff(resource.data).affectedKeys()
                                 .hasOnly(['hasReceipt'])
-                              && request.resource.data.hasReceipt == true));
+                              && request.resource.data.hasReceipt == true)
+                          // Showing or hiding the receipt is not an edit of
+                          // what the record says either. On only for a record
+                          // that has a receipt to show.
+                          || (request.resource.data.diff(resource.data).affectedKeys()
+                                .hasOnly(['receiptShared'])
+                              && request.resource.data.receiptShared is bool
+                              && (request.resource.data.receiptShared == false
+                                  || resource.data.get('hasReceipt', false) == true)));
         // Never while the account exists — see `isErasingAccount()`. A record
         // that could vanish while a buyer was reading it would make the whole
         // history worthless; a record that outlives the person who wrote it

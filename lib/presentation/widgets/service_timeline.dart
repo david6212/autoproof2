@@ -32,6 +32,8 @@ class ServiceTimeline extends StatelessWidget {
     this.onEdit,
     this.showFooter = true,
     this.onOpenReceipt,
+    this.onToggleReceiptShare,
+    this.onOpenSharedReceipt,
   });
 
   final List<ServiceRecord> records;
@@ -44,6 +46,14 @@ class ServiceTimeline extends StatelessWidget {
   /// error. The record itself stays readable — the history is the point of a
   /// passport; the invoice, with a name and often an address on it, is not.
   final void Function(ServiceRecord record)? onOpenReceipt;
+
+  /// The owner's switch for showing a receipt to buyers. Owner only.
+  final void Function(ServiceRecord record, bool share)? onToggleReceiptShare;
+
+  /// The buyer's way in to a receipt the owner chose to show — the redacted
+  /// copy, the only receipt file the rules let a buyer read. Offered on a
+  /// record only when [ServiceRecord.buyerCanSeeReceipt].
+  final void Function(ServiceRecord record)? onOpenSharedReceipt;
 
   /// The line explaining why nothing here can be edited. Shown to owners and
   /// to buyers alike — for the buyer it is the whole reason to trust the list.
@@ -69,6 +79,8 @@ class ServiceTimeline extends StatelessWidget {
             onCorrect: onCorrect,
             onEdit: onEdit,
             onOpenReceipt: onOpenReceipt,
+            onToggleReceiptShare: onToggleReceiptShare,
+            onOpenSharedReceipt: onOpenSharedReceipt,
           ),
         if (showFooter) ...[
           const SizedBox(height: AppSpace.md),
@@ -90,6 +102,8 @@ class _ServiceRow extends StatelessWidget {
     this.onCorrect,
     this.onEdit,
     this.onOpenReceipt,
+    this.onToggleReceiptShare,
+    this.onOpenSharedReceipt,
   });
 
   final ServiceRecord record;
@@ -97,10 +111,16 @@ class _ServiceRow extends StatelessWidget {
   final void Function(ServiceRecord record)? onCorrect;
   final void Function(ServiceRecord record)? onEdit;
   final void Function(ServiceRecord record)? onOpenReceipt;
+  final void Function(ServiceRecord record, bool share)? onToggleReceiptShare;
+  final void Function(ServiceRecord record)? onOpenSharedReceipt;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final ownReceipt = record.hasReceipt && onOpenReceipt != null;
+    final canShare = record.hasReceipt && onToggleReceiptShare != null;
+    final buyerReceipt =
+        record.buyerCanSeeReceipt && onOpenSharedReceipt != null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md),
@@ -200,17 +220,21 @@ class _ServiceRow extends StatelessWidget {
                 background: colors.background,
               ),
             ],
-            if ((record.hasReceipt && onOpenReceipt != null) ||
-                onCorrect != null ||
-                onEdit != null) ...[
+            if (ownReceipt || buyerReceipt || onCorrect != null || onEdit != null) ...[
               const SizedBox(height: AppSpace.sm),
               Row(
                 children: [
-                  if (record.hasReceipt && onOpenReceipt != null)
+                  if (ownReceipt)
                     TextButton.icon(
                       icon: const Icon(Icons.receipt_long_outlined, size: 18),
                       label: const Text('קבלה'),
                       onPressed: () => onOpenReceipt!(record),
+                    ),
+                  if (buyerReceipt)
+                    TextButton.icon(
+                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                      label: const Text('תמונת החשבונית'),
+                      onPressed: () => onOpenSharedReceipt!(record),
                     ),
                   const Spacer(),
                   if (onEdit != null)
@@ -222,6 +246,29 @@ class _ServiceRow extends StatelessWidget {
                 ],
               ),
             ],
+            // The owner's switch, on its own line so its state is read as a
+            // sentence: this receipt is private / is shown to buyers.
+            if (canShare)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      record.receiptShared
+                          ? 'החשבונית מוצגת לקונים, בעותק שבו הסתרתם פרטים'
+                          : 'החשבונית פרטית',
+                      style: AppText.bodySm.copyWith(
+                        color: record.receiptShared
+                            ? colors.tealText
+                            : colors.textMuted,
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    value: record.receiptShared,
+                    onChanged: (v) => onToggleReceiptShare!(record, v),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

@@ -77,6 +77,55 @@ class ServiceRepository {
     await batch.commit();
   }
 
+  /// The redacted copy a buyer is allowed to read, beside the original.
+  DocumentReference<Map<String, dynamic>> _sharedReceipt(
+          String vehicleId, String serviceId) =>
+      _services(vehicleId).doc(serviceId).collection('file').doc('shared');
+
+  /// Shows a receipt to buyers: stores the copy the owner redacted and turns
+  /// the record's switch on, in one batch.
+  ///
+  /// [redacted] must come out of the redaction screen — it is the only thing
+  /// that ever lands at `file/shared`, and the rules give buyers that path
+  /// and no other. The original is not touched.
+  Future<void> shareReceipt({
+    required String vehicleId,
+    required String serviceId,
+    required RedactedDocument redacted,
+  }) async {
+    final batch = _db.batch();
+    batch.set(_sharedReceipt(vehicleId, serviceId), {
+      'bytes': Blob(redacted.bytes),
+      'width': redacted.width,
+      'height': redacted.height,
+      'boxCount': redacted.boxCount,
+    });
+    batch.update(
+        _services(vehicleId).doc(serviceId), {'receiptShared': true});
+    await batch.commit();
+  }
+
+  /// Hides it again. The shared copy is deleted, not just flagged, so a
+  /// buyer who still has the listing open loses it on the next read.
+  Future<void> unshareReceipt({
+    required String vehicleId,
+    required String serviceId,
+  }) async {
+    final batch = _db.batch();
+    batch.update(
+        _services(vehicleId).doc(serviceId), {'receiptShared': false});
+    batch.delete(_sharedReceipt(vehicleId, serviceId));
+    await batch.commit();
+  }
+
+  /// The redacted copy, for a buyer who opens it.
+  Future<Uint8List?> sharedReceiptBytes(
+      String vehicleId, String serviceId) async {
+    final snap = await _sharedReceipt(vehicleId, serviceId).get();
+    final blob = snap.data()?['bytes'];
+    return blob is Blob ? blob.bytes : null;
+  }
+
   /// The receipt itself, fetched only when the owner opens it.
   Future<Uint8List?> receiptBytes(String vehicleId, String serviceId) async {
     final snap = await _receipt(vehicleId, serviceId).get();

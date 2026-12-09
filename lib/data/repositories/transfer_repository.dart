@@ -52,7 +52,20 @@ class TransferRepository {
       vehicleTitle: vehicleTitle,
     );
 
+    // Receipts this owner chose to show buyers stop being shown. Their name
+    // may be on them, and the next owner decides afresh what of the history
+    // to put in front of their own buyers. The shared copy is deleted, not
+    // just flagged; the original stays with the record, as it always did.
+    final shared = await _vehicle(vehicle.id)
+        .collection('services')
+        .where('receiptShared', isEqualTo: true)
+        .get();
+
     final batch = _db.batch();
+    for (final s in shared.docs) {
+      batch.update(s.reference, {'receiptShared': false});
+      batch.delete(s.reference.collection('file').doc('shared'));
+    }
     batch.set(_transfers.doc(code), transfer.toFirestore());
     batch.update(_vehicle(vehicle.id), {
       'isListed': false,

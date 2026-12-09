@@ -211,6 +211,77 @@ class _ServicesTab extends ConsumerWidget {
     );
   }
 
+  /// Showing a receipt goes through the redaction screen every time — the
+  /// owner can save it with nothing marked, but cannot get past seeing it.
+  /// What lands at `file/shared` is only ever that screen's output; the
+  /// original is read here and never written anywhere else.
+  Future<void> _toggleReceiptShare(BuildContext context, WidgetRef ref,
+      ServiceRecord record, bool share) async {
+    final repo = ref.read(serviceRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!share) {
+      try {
+        await repo.unshareReceipt(vehicleId: vehicle.id, serviceId: record.id);
+      } catch (_) {
+        messenger.showSnackBar(
+            const SnackBar(content: Text('לא הצלחנו להסתיר את החשבונית')));
+      }
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('להציג את החשבונית לקונים?'),
+        content: const Text(
+          'במסך הבא תסמנו מה להסתיר — שם, טלפון, כתובת. מה שלא תסמנו, כל מי '
+          'שמחובר ויצפה במודעה יוכל לראות, כל עוד היא פעילה.\n\n'
+          'המקור נשאר אצלכם. הסתרה מחדש מוחקת את העותק מיד; מה שאי אפשר '
+          'לבטל הוא עותק שמישהו כבר שמר אצלו.',
+          style: AppText.body,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('ביטול'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('המשיכו לסימון'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+
+    final original = await repo.receiptBytes(vehicle.id, record.id);
+    if (!context.mounted) return;
+    if (original == null) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('לא הצלחנו לפתוח את החשבונית')));
+      return;
+    }
+
+    final redacted = await Navigator.of(context).push<RedactedDocument>(
+      MaterialPageRoute(
+        builder: (_) => RedactDocumentScreen(
+            bytes: original, type: DocumentType.receipt),
+      ),
+    );
+    if (redacted == null) return;
+
+    try {
+      await repo.shareReceipt(
+        vehicleId: vehicle.id,
+        serviceId: record.id,
+        redacted: redacted,
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('לא הצלחנו לשתף את החשבונית')));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final servicesAsync = ref.watch(vehicleServicesProvider(vehicle.id));
@@ -260,6 +331,8 @@ class _ServicesTab extends ConsumerWidget {
                     // stays in the model and the repository for the entries
                     // written while it was the only way to fix one.
                     onEdit: (r) => _add(context, editing: r),
+                    onToggleReceiptShare: (r, share) =>
+                        _toggleReceiptShare(context, ref, r, share),
                   ),
                 ],
               ),

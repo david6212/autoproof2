@@ -53,6 +53,17 @@ class ServiceRecord {
   /// open.
   final bool hasReceipt;
 
+  /// Whether a buyer may see the receipt — a redacted copy of it, never the
+  /// original.
+  ///
+  /// **Off until the owner turns it on, per receipt**, the same contract the
+  /// passport's documents keep. Turning it on stores a second image, the one
+  /// the owner painted over in the redaction screen, at `file/shared`; the
+  /// rules let a signed-in buyer read that one file and only while the car
+  /// is listed. The original at `file/blob` stays the owner's alone. Turning
+  /// it off deletes the shared copy, so it genuinely revokes.
+  final bool receiptShared;
+
   /// Who entered it. Kept across ownership transfer so a buyer can tell which
   /// records came from which owner, and so a past owner keeps read access to
   /// what they themselves wrote.
@@ -96,6 +107,7 @@ class ServiceRecord {
     this.garageName,
     this.notes,
     this.hasReceipt = false,
+    this.receiptShared = false,
     required this.addedByOwnerId,
     required this.createdAt,
     this.correctsServiceId,
@@ -106,6 +118,10 @@ class ServiceRecord {
   bool get isCorrection => correctsServiceId != null;
 
   bool get wasEdited => editedAt != null;
+
+  /// What a buyer can open: there is a receipt, and its owner chose to show
+  /// the redacted copy. A flag without the image behind it shows nothing.
+  bool get buyerCanSeeReceipt => hasReceipt && receiptShared;
 
   /// The same record with the caller's changes and a fresh edit stamp. The
   /// three fields it refuses to take are the ones that decide whose record
@@ -135,6 +151,7 @@ class ServiceRecord {
         placeId: placeId,
         notes: notes,
         hasReceipt: hasReceipt,
+        receiptShared: receiptShared,
         addedByOwnerId: addedByOwnerId,
         createdAt: createdAt,
         correctsServiceId: correctsServiceId,
@@ -159,6 +176,7 @@ class ServiceRecord {
       garageName: data['garageName'],
       notes: data['notes'],
       hasReceipt: data['hasReceipt'] == true,
+      receiptShared: data['receiptShared'] == true,
       addedByOwnerId: data['addedByOwnerId'] ?? '',
       createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
       correctsServiceId: data['correctsServiceId'],
@@ -184,5 +202,8 @@ class ServiceRecord {
         // presence, and the security rule reads the same field.
         if (editedAt != null) 'editedAt': editedAt,
         if (placeId != null) 'placeId': placeId,
+        // Only when on. Off is the absence of the key, as on every record
+        // written before sharing existed.
+        if (receiptShared) 'receiptShared': true,
       };
 }

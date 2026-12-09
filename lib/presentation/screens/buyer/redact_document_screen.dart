@@ -40,6 +40,20 @@ class RedactDocumentScreen extends StatefulWidget {
 
   final DocumentType type;
 
+  /// The instruction above the picture. A receipt gets its own: it is shown
+  /// to buyers only through this screen, and what is on an invoice is a
+  /// name, a phone number and an address, not an ID number.
+  static String hintFor(DocumentType type) {
+    if (type == DocumentType.receipt) {
+      return 'בחשבונית מופיעים לרוב שם, טלפון וכתובת. גררו אצבע מעליהם כדי '
+          'להשחיר אותם — מה שלא תסמנו, הקונה יראה.';
+    }
+    return type.carriesPersonalData
+        ? 'ב${type.label} מופיעים לרוב מספר תעודת זהות '
+            'וכתובת מגורים. גררו אצבע מעליהם כדי להשחיר אותם.'
+        : 'גררו אצבע מעל כל פרט שלא תרצו שיישמר.';
+  }
+
   @override
   State<RedactDocumentScreen> createState() => _RedactDocumentScreenState();
 }
@@ -120,7 +134,6 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final sensitive = widget.type.carriesPersonalData;
 
     return Scaffold(
       appBar: AppBar(title: const Text('סימון פרטים להסתרה')),
@@ -134,10 +147,7 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    sensitive
-                        ? 'ב${widget.type.label} מופיעים לרוב מספר תעודת זהות '
-                            'וכתובת מגורים. גררו אצבע מעליהם כדי להשחיר אותם.'
-                        : 'גררו אצבע מעל כל פרט שלא תרצו שיישמר.',
+                    RedactDocumentScreen.hintFor(widget.type),
                     style: AppText.body,
                   ),
                   const SizedBox(height: AppSpace.xs),

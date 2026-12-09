@@ -5,10 +5,12 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models/car_model.dart';
+import '../../data/models/service_record.dart';
 import '../../data/models/vehicle.dart';
 import '../providers/vehicle_provider.dart';
 import 'app_card.dart';
 import 'document_list.dart';
+import 'receipt_viewer.dart';
 import 'service_timeline.dart';
 
 /// The seller's service history and shared documents, on the listing.
@@ -84,9 +86,26 @@ class DocumentedHistoryCard extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpace.md),
 
+        if (receiptSummary(services) case final line?) ...[
+          Text(line, style: context.text.caption),
+          const SizedBox(height: AppSpace.sm),
+        ],
+
         // Read-only: no onCorrect, so no way for a visitor to write into
-        // someone else's history.
-        ServiceTimeline(records: services),
+        // someone else's history. The one thing a buyer can open is a
+        // receipt the seller chose to show, in the copy they redacted.
+        ServiceTimeline(
+          records: services,
+          onOpenSharedReceipt: (r) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ReceiptViewerScreen(
+                vehicleId: vehicleId,
+                record: r,
+                buyerCopy: true,
+              ),
+            ),
+          ),
+        ),
 
         if (documents.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
@@ -109,4 +128,17 @@ class DocumentedHistoryCard extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "2 מתוך 5 טיפולים עם תמונת חשבונית · המוכר בחר אילו להציג", or null when
+/// the seller shows none.
+///
+/// The second half is not decoration. Counting only what was shown, without
+/// saying it was chosen, would read as "the other three had no invoice" —
+/// and the owner may simply have kept those private.
+String? receiptSummary(List<ServiceRecord> services) {
+  final shown = services.where((s) => s.buyerCanSeeReceipt).length;
+  if (shown == 0) return null;
+  return '$shown מתוך ${services.length} טיפולים עם תמונת חשבונית · '
+      'המוכר בחר אילו להציג';
 }
