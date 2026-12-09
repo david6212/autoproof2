@@ -464,6 +464,12 @@
   @keyframes dS3{0%,45%{opacity:0;transform:translateY(4px)}48%,94%{opacity:1;transform:none}100%{opacity:0}}
   @keyframes dS4{0%,51%{opacity:0;transform:translateY(4px)}54%,94%{opacity:1;transform:none}100%{opacity:0}}
   @keyframes dCard{0%,58%{opacity:0;transform:translateY(10px) scale(.98)}63%,94%{opacity:1;transform:none}100%{opacity:0}}
+  /* photos (Unsplash, self-hosted — no third party sees the visitor) */
+  .photo{display:block;width:100%;height:auto;border-radius:20px;object-fit:cover;background:var(--line)}
+  .photo--join{aspect-ratio:16/10;margin-bottom:1.6rem;box-shadow:0 24px 50px -30px rgb(20 40 30/.55)}
+  .photo--garage{aspect-ratio:21/8;max-width:920px;margin:0 auto 1.4rem;object-position:50% 35%}
+  @media (max-width:640px){.photo--garage{aspect-ratio:16/10}}
+  .close{background:linear-gradient(200deg,rgb(74 124 97/.8) 0,rgb(44 74 57/.88) 100%),url("/img/drive-sunset.webp") center 40%/cover no-repeat}
   /* design pass, 12/2026 */
   .stats{background:var(--surface);border-bottom:1px solid var(--line)}
   .stats__in{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding-block:clamp(1.4rem,3vw,2rem)}
@@ -696,6 +702,7 @@
       <h2>הרכב שלכם, בתיק אחד</h2>
       <p>מקלידים את מספר הרישוי, והאפליקציה פותחת תיק לרכב עם מה שהמרשם כבר יודע עליו. מכאן מוסיפים את מה שרק אתם יודעים.</p>
     </div>
+    <img class="photo photo--garage" src="/img/garage-mechanic.webp" width="1400" height="933" loading="lazy" decoding="async" alt="מכונאי מחייך ליד מכסה מנוע פתוח של רכב צהוב">
     <div class="props props--4">
       <div class="prop">
         <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.9"/><path d="M12 9.2V13l2.6 1.7M9.5 2.8h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
@@ -735,6 +742,7 @@
 <section class="join" id="join" aria-labelledby="join-h">
   <div class="inner join__grid">
     <div class="join__copy">
+      <img class="photo photo--join" src="/img/sell-key.webp" width="1400" height="933" loading="lazy" decoding="async" alt="יד מחזיקה מפתח של רכב, מול רכב כסוף">
       <span class="eyebrow">רשימת המוכרים הראשונים</span>
       <h2 id="join-h">מוכרים רכב בקרוב?<br>תהיו ראשונים.</h2>
       <p>אנחנו אוספים מוכרים לפני שהאפליקציה נפתחת לקונים. השאירו פרטים, ונשלח לכם הודעה אחת ביום הפתיחה — כדי שהמודעה שלכם תהיה שם לפני כולם.</p>
@@ -910,6 +918,7 @@
       <span>© BonnetCheck</span>
       <span>מקור הנתונים: data.gov.il — משרד התחבורה. המידע ניתן כפי שהוא.</span>
       <span>אין ל‑BonnetCheck קשר, חסות או גושפנקא מטעם המדינה.</span>
+      <span>תמונות: Swansway Motor Group, ‏Quilia ו‑Darwin Vegher ב‑Unsplash.</span>
     </div>
   </div>
 </footer>

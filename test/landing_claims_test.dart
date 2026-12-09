@@ -80,4 +80,20 @@ void main() {
     // every animation off, and the resting styles are the final frame.
     expect(page, contains('@media (prefers-reduced-motion:reduce){*{animation:none!important'));
   });
+
+  test('photos are served from our own host, credited, and described', () {
+    // Hotlinking images.unsplash.com would hand every visitor's IP to a
+    // third party the privacy policy does not name.
+    expect(page.contains('images.unsplash.com'), isFalse);
+    final imgs = RegExp(r'<img class="photo[^>]*>').allMatches(page).toList();
+    expect(imgs, isNotEmpty);
+    for (final m in imgs) {
+      final tag = m.group(0)!;
+      final src = RegExp(r'src="(/img/[^"]+)"').firstMatch(tag)!.group(1)!;
+      expect(File('landing$src').existsSync(), isTrue, reason: src);
+      expect(RegExp(r'alt="[^"]{8,}"').hasMatch(tag), isTrue, reason: src);
+    }
+    expect(File('landing/img/drive-sunset.webp').existsSync(), isTrue);
+    expect(page, contains('ב‑Unsplash'));
+  });
 }
