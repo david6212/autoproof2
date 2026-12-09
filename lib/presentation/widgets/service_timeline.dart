@@ -8,6 +8,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models/service_record.dart';
 import 'app_card.dart';
+import 'icon_tile.dart';
 
 /// A vehicle's service history, newest first.
 ///
@@ -131,8 +132,8 @@ class _ServiceRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(_iconFor(record.type), size: 20, color: colors.teal),
-                const SizedBox(width: AppSpace.sm),
+                IconTile(icon: _iconFor(record.type), size: 36),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Text(
                     record.title.isEmpty ? record.type.label : record.title,

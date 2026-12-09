@@ -8,6 +8,7 @@ import 'package:bonnetcheck/app/theme.dart';
 import 'package:bonnetcheck/core/theme/app_palette.dart';
 import 'package:bonnetcheck/presentation/widgets/app_card.dart';
 import 'package:bonnetcheck/presentation/widgets/icon_tile.dart';
+import 'package:bonnetcheck/presentation/widgets/spec_tile.dart';
 
 /// The 12/2026 redesign, pinned where it can silently undo itself.
 void main() {
@@ -154,5 +155,59 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       expect(got, want, reason: '${p.surface}');
     }
+  });
+
+  group('pass 2 — the vehicle and listing pages', () {
+    testWidgets('a spec tile leads with the value, beside a tinted icon',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: SpecTile(
+              icon: Icons.settings_outlined,
+              label: 'תיבת הילוכים',
+              value: 'אוטומטית'),
+        ),
+      ));
+      expect(find.byType(IconTile), findsOneWidget);
+      final value = t.widget<Text>(find.text('אוטומטית'));
+      final label = t.widget<Text>(find.text('תיבת הילוכים'));
+      expect(value.style!.fontWeight, FontWeight.w700);
+      expect(label.style!.fontWeight, isNot(FontWeight.w700));
+    });
+
+    test('tabs: a heavy label over a short bar, no full-width grey rule', () {
+      final tabs = AppTheme.light.tabBarTheme;
+      expect(tabs.indicatorSize, TabBarIndicatorSize.label);
+      expect(tabs.dividerColor, Colors.transparent);
+      expect(tabs.labelStyle!.fontWeight, FontWeight.w800);
+    });
+
+    final listing = File('lib/presentation/screens/buyer/car_detail_screen.dart')
+        .readAsStringSync();
+
+    test('the listing\'s icon buttons are named and do not stretch the check',
+        () {
+      final round = listing.substring(listing.indexOf('class _RoundAction'));
+      expect(round, contains('required this.tooltip'));
+      expect(round, contains('Semantics('));
+      expect(round, contains('child: Center(\n              child: iconWidget ??'));
+      expect(listing, contains("tooltip: 'מכוני בדיקה לרכב הזה'"));
+    });
+
+    test('the price has its own line, so a long name cannot squeeze it', () {
+      final title = listing.indexOf('Text(car.title,');
+      final price = listing.indexOf('MoneyFormatter.format(car.price)', title);
+      expect(title, greaterThan(0));
+      expect(price, greaterThan(title));
+      expect(listing.substring(title, price).contains('Row('), isFalse);
+    });
+
+    test('the findings still come before the photo', () {
+      // Deliberate since the levels rewrite: the redesign restyled the page
+      // and did not reorder it.
+      expect(listing.indexOf('CarActiveWarnings('),
+          lessThan(listing.indexOf('CarPhotoGallery(')));
+    });
   });
 }

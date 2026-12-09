@@ -33,6 +33,7 @@ import '../../widgets/spec_tile.dart';
 import '../../widgets/receipt_viewer.dart';
 import 'add_expense_screen.dart';
 import 'add_service_screen.dart';
+import '../../widgets/icon_tile.dart';
 
 /// The passport itself — one car, everything known about it.
 ///
@@ -732,32 +733,41 @@ class _Overview extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpace.lg),
       children: [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                [make, model].where((s) => s.isNotEmpty).join(' '),
-                style: AppText.h3,
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (year != null) ...[
-                    Text('$year', style: context.text.caption),
-                    Text(' · ', style: context.text.caption),
+              const HeroIcon(icon: Icons.directions_car_rounded, size: 56),
+              const SizedBox(width: AppSpace.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [make, model].where((s) => s.isNotEmpty).join(' '),
+                      style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (year != null) ...[
+                          Text('$year', style: context.text.caption),
+                          Text(' · ', style: context.text.caption),
+                        ],
+                        // Revealable here and nowhere else: it is the owner's
+                        // own car, and they need the number for an insurer or
+                        // a transfer. It returns to stars when the screen
+                        // closes.
+                        PlateText(vehicle.plate, revealable: true),
+                      ],
+                    ),
                   ],
-                  // Revealable here and nowhere else: it is the owner's own
-                  // car, and they need the number for an insurer or a
-                  // transfer. It returns to stars when the screen closes.
-                  PlateText(vehicle.plate, revealable: true),
-                ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
-        const Text('מפרט רשמי', style: AppText.subtitle),
+        const SizedBox(height: AppSpace.xl),
+        const _SectionTitle('מפרט רשמי'),
         const SizedBox(height: AppSpace.md),
         // SpecTileGrid, not a Wrap of fixed-width boxes: it pairs the
         // tiles, keeps each row's heights equal, and refuses to stretch a
@@ -781,7 +791,7 @@ class _Overview extends ConsumerWidget {
         const SizedBox(height: AppSpace.xl),
         Row(
           children: [
-            const Expanded(child: Text('תזכורות', style: AppText.subtitle)),
+            const Expanded(child: _SectionTitle('תזכורות')),
             TextButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('הוסיפו'),
@@ -1009,4 +1019,15 @@ String _thousands(int n) {
     buf.write(s[i]);
   }
   return buf.toString();
+}
+
+/// A heading inside a tab: heavier than the body, lighter than the page name.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: AppText.h3.copyWith(fontWeight: FontWeight.w800));
 }

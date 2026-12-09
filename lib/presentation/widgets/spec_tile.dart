@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
+import 'icon_tile.dart';
 
 /// One specification, as a bordered tile: an icon, what the field is, and what
 /// this car's value for it is.
@@ -30,33 +31,49 @@ class SpecTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 12/2026 redesign: a white tile with a soft lift instead of an
+    // outlined box, the icon in a tinted square beside the words, and the
+    // VALUE as the heavy line — "אוטומטית" is what the reader came for; the
+    // field name only says where they are looking. Dark mode keeps a hairline
+    // for the same reason AppCard does.
+    final light = Theme.of(context).brightness == Brightness.light;
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: context.colors.cardBorder),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: light ? null : Border.all(color: context.colors.cardBorder),
+        boxShadow: light
+            ? const [
+                BoxShadow(
+                  color: Color(0x0F10241A),
+                  blurRadius: 12,
+                  offset: Offset(0, 3),
+                ),
+              ]
+            : null,
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The icon sits at the far end, away from the text, so the two
-          // columns of tiles read as two columns of words rather than a grid
-          // of icons.
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Icon(icon, size: 17, color: context.colors.teal),
+          IconTile(icon: icon, size: 32),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.caption),
+                const SizedBox(height: AppSpace.xxs),
+                Text(value,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodySm.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpace.sm),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.bodySm.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: AppSpace.xxs),
-          Text(value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.caption),
         ],
       ),
     );

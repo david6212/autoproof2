@@ -113,7 +113,9 @@ class SectionHeader extends StatelessWidget {
       padding: padding,
       child: Row(
         children: [
-          Expanded(child: Text(title, style: AppText.title)),
+          Expanded(
+              child: Text(title,
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w800))),
           // Without an action the label is a fact about the section (a result
           // count), not a control — so it must not look tappable.
           if (actionLabel != null && onAction == null)

@@ -56,8 +56,9 @@ class DocumentedHistoryCard extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text('היסטוריית טיפולים', style: AppText.h3),
+            Expanded(
+              child: Text('היסטוריית טיפולים',
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
             ),
             if (car.hasDocumentedHistory)
               Container(

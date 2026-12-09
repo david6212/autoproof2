@@ -38,6 +38,7 @@ import '../../widgets/market_price_band.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/escort_invite_card.dart';
+import '../../widgets/icon_tile.dart';
 
 class CarDetailScreen extends ConsumerWidget {
   const CarDetailScreen({super.key, required this.carId});
@@ -175,20 +176,21 @@ class _ContentState extends ConsumerState<_Content> {
               car: car,
               onShowOdometerSource: _scrollToOdometer,
             ),
-            Row(
-              children: [
-                Expanded(child: Text(car.title, style: AppText.h1)),
-                Text(
-                  MoneyFormatter.format(car.price),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: context.colors.tealText2,
-                  ),
-                ),
-              ],
+            // Name, then price on its own line, large. Side by side they
+            // fought for one row and a long model name squeezed the price.
+            Text(car.title,
+                style: AppText.h1.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              MoneyFormatter.format(car.price),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+                color: context.colors.tealText2,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             _StatsRow(car: car),
             const SizedBox(height: 14),
             _SellerCard(sellerType: car.sellerType),
@@ -299,19 +301,24 @@ class _StatsRow extends StatelessWidget {
       (Icons.place_outlined, car.area),
     ];
     return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(
+          vertical: AppSpace.lg, horizontal: AppSpace.sm),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           for (final it in items)
-            Column(
-              children: [
-                Icon(it.$1, color: context.colors.teal, size: 22),
-                const SizedBox(height: 4),
-                Text(it.$2,
-                    style: TextStyle(
-                        fontSize: 13, color: context.colors.textPrimary)),
-              ],
+            Expanded(
+              child: Column(
+                children: [
+                  IconTile(icon: it.$1, size: 36),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(it.$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppText.bodySm
+                          .copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
         ],
       ),
@@ -707,13 +714,15 @@ class _ActionBar extends ConsumerWidget {
             const SizedBox(width: 10),
             _RoundAction(
               icon: Icons.build_outlined,
+              tooltip: 'מכוני בדיקה לרכב הזה',
               onTap: () => context.push('/inspectors/${car.id}'),
             ),
             const SizedBox(width: 8),
             _RoundAction(
               icon: Icons.check_rounded,
+              tooltip: isSaved ? 'הסרה מהשמורים' : 'שמירת הרכב',
               iconWidget: SavedCheckIcon(
-                size: 24,
+                size: 22,
                 filled: isSaved,
                 color:
                     isSaved ? context.colors.teal : context.colors.textMuted,
@@ -740,29 +749,50 @@ class _ActionBar extends ConsumerWidget {
 }
 
 class _RoundAction extends StatelessWidget {
-  const _RoundAction(
-      {required this.icon, required this.onTap, this.iconWidget});
+  const _RoundAction({
+    required this.icon,
+    required this.onTap,
+    required this.tooltip,
+    this.iconWidget,
+  });
   final IconData icon;
   final VoidCallback onTap;
+
+  /// Both buttons are icons alone, so without this a screen reader announced
+  /// two unnamed buttons beside "שלחו הודעה".
+  final String tooltip;
 
   /// Drawn instead of [icon] when the mark isn't a Material glyph.
   final Widget? iconWidget;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          color: context.colors.background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: context.colors.cardBorder),
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: context.colors.cardBorder),
+            ),
+            // Centred: a fixed-size Container gives its child TIGHT
+            // constraints, which stretched the painted check to all 50px —
+            // the same bug the home header had.
+            child: Center(
+              child: iconWidget ??
+                  Icon(icon, color: context.colors.textPrimary),
+            ),
+          ),
         ),
-        child: iconWidget ??
-            Icon(icon, color: context.colors.textPrimary),
       ),
     );
   }

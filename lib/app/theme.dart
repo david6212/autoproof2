@@ -238,6 +238,24 @@ class AppTheme {
       ),
 
       dividerTheme: DividerThemeData(color: p.cardBorder, space: 1),
+
+      // Tabs as a heavy label over a short rounded bar, not Material's thin
+      // full-width underline with a grey rule under the whole row.
+      tabBarTheme: TabBarThemeData(
+        labelColor: p.textPrimary,
+        unselectedLabelColor: p.textMuted,
+        labelStyle: const TextStyle(
+            fontFamily: 'Heebo', fontSize: 15, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: const TextStyle(
+            fontFamily: 'Heebo', fontSize: 15, fontWeight: FontWeight.w600),
+        indicatorSize: TabBarIndicatorSize.label,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: p.tealFill, width: 3),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+        ),
+        dividerColor: Colors.transparent,
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
     );
   }
 }
