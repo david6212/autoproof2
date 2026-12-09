@@ -36,6 +36,7 @@
 
 <script src="/hash-redirect.js"></script>
 <script src="/plate-check.js" defer></script>
+<script src="/join.js" defer></script>
 
 
 <style>
@@ -359,6 +360,8 @@
   .next__c h3{font-size:1.02rem;font-weight:800}
   .next__c p{font-size:.88rem;color:var(--muted);flex:1}
   .next__c .btn{align-self:flex-start;margin-top:.4rem}
+  .next__alt{font-size:.82rem;color:var(--brand-deep);text-decoration:underline;text-underline-offset:2px}
+  @media (prefers-color-scheme:dark){.next__alt{color:#9CC9AE}}
   .rc__again{display:block;width:100%;padding:.9rem;border:0;border-top:1px solid var(--line);background:var(--surface);color:var(--brand);font:700 .9rem var(--sans);cursor:pointer}
   .rc__again:hover{background:var(--ground)}
   .miss{background:var(--surface);color:var(--ink);border-radius:var(--r);padding:1.2rem 1.4rem;max-width:34rem;animation:rise .3s ease-out both}
@@ -373,6 +376,44 @@
   .hero .next__c p{font-size:.88rem}
   .hero .miss p{font-size:.9rem}
   .hero .rc a:focus-visible,.hero .rc button:focus-visible{outline-color:var(--brand)}
+  /* The early sellers list. */
+  .join{background:var(--ground);padding-block:var(--gap)}
+  .join__grid{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(1.5rem,4vw,3.5rem);align-items:start}
+  @media (max-width:860px){.join__grid{grid-template-columns:1fr}}
+  .join__copy h2{font-size:clamp(1.55rem,1.1rem + 1.8vw,2.35rem);font-weight:800}
+  .join__copy>p{color:var(--muted);margin-top:.85rem;max-width:42ch}
+  .join__why{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.85rem}
+  .join__why li{display:flex;gap:.7rem;align-items:flex-start}
+  .join__why li::before{content:"";flex:none;width:1.35rem;height:1.35rem;margin-top:.15rem;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+  .join__why b{display:block}
+  .join__why span{color:var(--muted);font-size:.9rem}
+  .jf{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(1.2rem,3vw,1.8rem);box-shadow:0 20px 50px -35px rgb(0 0 0/.4);display:grid;grid-template-columns:1fr 1fr;gap:1rem 1rem}
+  .jf[hidden]{display:none}
+  .jf .wide{grid-column:1/-1}
+  @media (max-width:520px){.jf{grid-template-columns:1fr}}
+  .jf label,.jf legend{display:block;font-size:.85rem;font-weight:700;margin-bottom:.35rem}
+  .jf .opt{font-weight:400;color:var(--subtle)}
+  .jf input[type=text],.jf input[type=tel],.jf select{width:100%;font:500 1rem var(--sans);color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:.7rem .8rem;min-height:2.9rem}
+  .jf input:focus-visible,.jf select:focus-visible{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+  .jf input[type=tel],.jf #j-year,.jf #j-price{direction:ltr;text-align:right}
+  .jf fieldset{border:0;margin:0;padding:0;min-width:0}
+  .when{display:flex;flex-wrap:wrap;gap:.5rem}
+  .when label{margin:0;font-weight:600;font-size:.9rem;display:flex;align-items:center;gap:.4rem;border:1.5px solid var(--line);border-radius:var(--pill);padding:.5rem .95rem;cursor:pointer}
+  .when input{accent-color:var(--brand);margin:0}
+  .when label:has(input:checked){border-color:var(--brand);background:var(--brand-wash)}
+  .jf .consent{display:flex;gap:.6rem;align-items:flex-start;font-weight:400;font-size:.86rem;color:var(--muted);margin:0;cursor:pointer}
+  .jf .consent input{accent-color:var(--brand);width:1.15rem;height:1.15rem;margin-top:.2rem;flex:none}
+  .jf .fine{font-size:.76rem;color:var(--subtle);line-height:1.55}
+  .jf .fine a{text-decoration:underline}
+  .jf .btn{width:100%;justify-content:center;font-size:1rem;padding-block:.9rem}
+  .jf .btn:disabled{opacity:.7;cursor:progress}
+  .join__err{color:#B3261E;font-weight:700;font-size:.88rem}
+  @media (prefers-color-scheme:dark){.join__err{color:#F2B8B5}}
+  .join__done{background:var(--surface);border:1.5px solid var(--brand);border-radius:20px;padding:clamp(1.4rem,3vw,2rem);text-align:center;animation:rise .4s ease-out both}
+  .join__done:focus{outline:none}
+  .join__done h3{font-size:1.3rem;font-weight:800;margin-bottom:.4rem}
+  .join__done p{color:var(--muted)}
+  .hero__sell{display:inline-block;margin-top:.9rem;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -432,6 +473,7 @@
           <a href="https://github.com/david6212/autoproof2/releases/latest/download/app-arm64-v8a-release.apk">הורדה ל‑Android</a> ·
           <a href="/app/">פתחו את האפליקציה בדפדפן</a>
         </p>
+        <a class="hero__sell" href="#join">מוכרים רכב בקרוב? הצטרפו לרשימת המוכרים הראשונים</a>
       </div>
 
       <div class="phones" aria-hidden="true">
@@ -501,6 +543,66 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="join" id="join" aria-labelledby="join-h">
+  <div class="inner join__grid">
+    <div class="join__copy">
+      <span class="eyebrow">רשימת המוכרים הראשונים</span>
+      <h2 id="join-h">מוכרים רכב בקרוב?<br>תהיו ראשונים.</h2>
+      <p>אנחנו אוספים מוכרים לפני שהאפליקציה נפתחת לקונים. השאירו פרטים, ונשלח לכם הודעה אחת ביום הפתיחה — כדי שהמודעה שלכם תהיה שם לפני כולם.</p>
+      <ul class="join__why">
+        <li><div><b>המודעה שלכם בין הראשונות</b><span>קונים שייכנסו ביום הראשון יראו קודם את מי שחיכה.</span></div></li>
+        <li><div><b>נתוני המרשם מדברים בשבילכם</b><span>הטסט, הקילומטראז' והריקולים מוצגים לקונה ליד המחיר, בלי שתצטרכו להסביר.</span></div></li>
+        <li><div><b>בלי עלות ובלי התחייבות</b><span>ההצטרפות לרשימה לא מחייבת אתכם למכור או לפרסם.</span></div></li>
+      </ul>
+    </div>
+
+    <div>
+      <form class="jf" id="join-form" novalidate>
+        <div>
+          <label for="j-name">שם</label>
+          <input type="text" id="j-name" autocomplete="given-name" maxlength="40" required>
+        </div>
+        <div>
+          <label for="j-phone">טלפון נייד</label>
+          <input type="tel" id="j-phone" inputmode="tel" autocomplete="tel" placeholder="050-1234567" maxlength="20" required>
+        </div>
+        <div class="wide">
+          <label for="j-area">אזור</label>
+          <select id="j-area" required><option value="">בחרו אזור</option></select>
+        </div>
+        <fieldset class="wide">
+          <legend>מתי אתם מתכננים למכור?</legend>
+          <div class="when">
+            <label><input type="radio" name="j-when" value="now">בחודש הקרוב</label>
+            <label><input type="radio" name="j-when" value="soon">בעוד חודש עד שלושה</label>
+            <label><input type="radio" name="j-when" value="later">עוד לא החלטתי</label>
+          </div>
+        </fieldset>
+        <div class="wide">
+          <label for="j-car">יצרן ודגם <span class="opt">(לא חובה)</span></label>
+          <input type="text" id="j-car" maxlength="60" placeholder="למשל: מאזדה 3">
+        </div>
+        <div>
+          <label for="j-year">שנת ייצור <span class="opt">(לא חובה)</span></label>
+          <input type="text" id="j-year" inputmode="numeric" maxlength="4">
+        </div>
+        <div>
+          <label for="j-price">מחיר משוער בשקלים <span class="opt">(לא חובה)</span></label>
+          <input type="text" id="j-price" inputmode="numeric" maxlength="9">
+        </div>
+        <label class="consent wide"><input type="checkbox" id="j-consent">אני מסכים/ה שתשלחו לי הודעה אחת, ב-SMS או בוואטסאפ, כשהאפליקציה נפתחת למכירת רכבים.</label>
+        <p class="join__err wide" id="join-err" role="alert" hidden></p>
+        <button class="btn btn--go wide" id="join-send" type="submit">הצטרפו לרשימה</button>
+        <p class="fine wide">נשמרים רק הפרטים שבטופס — לא מספר הרישוי. הם משמשים רק להודעה על הפתיחה, לא יועברו לאף אחד, ויימחקו אחרי שנשלח אותה. להסרה מהרשימה לפני כן: <a href="mailto:support@bonnetcheck.com">support@bonnetcheck.com</a>. <a href="/legal/privacy/">מדיניות הפרטיות</a></p>
+      </form>
+      <div class="join__done" id="join-done" tabindex="-1" hidden>
+        <h3>נרשמתם. תודה!</h3>
+        <p>נשלח לכם הודעה אחת ביום שהאפליקציה תיפתח למכירת רכבים. עד אז אפשר כבר לשמור את הרכב באפליקציה, ולעקוב בה אחרי טסטים וטיפולים.</p>
       </div>
     </div>
   </div>

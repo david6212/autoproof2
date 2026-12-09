@@ -263,9 +263,20 @@
     next.appendChild(nextCard('קונים את הרכב?',
       'באפליקציה: מודעות קודמות של אותו רכב, השוואה מול רכבים אחרים, ומכוני בדיקה מורשים לפי מרחק.',
       'להמשך הבדיקה', false));
-    next.appendChild(nextCard('זה הרכב שלכם?',
-      'מודעה ב-BonnetCheck מציגה לקונים את הנתונים האלה ליד המחיר, בלי שתצטרכו להסביר. ואפשר לשמור את הרכב ולתעד בו טיפולים.',
-      'פרסמו או שמרו את הרכב', true));
+    // Before launch the owner's path is the early sellers list (join.js).
+    // It is handed what the registry said — make, model, year — and never
+    // the plate, so the plate cannot end up in what that form sends.
+    var own = nextCard('זה הרכב שלכם?',
+      'מתכננים למכור? הצטרפו לרשימת המוכרים הראשונים. ביום שהאפליקציה תיפתח לקונים נשלח לכם הודעה, והמודעה שלכם תהיה שם לפני כולם.',
+      'הצטרפו לרשימת המוכרים', true, function () {
+        document.dispatchEvent(new CustomEvent('bc:join', {
+          detail: { car: name, year: year || null },
+        }));
+      });
+    var keep = el('a', 'next__alt', 'או שמרו את הרכב באפליקציה ועקבו אחרי טיפולים');
+    keep.href = '/app/';
+    own.appendChild(keep);
+    next.appendChild(own);
     card.appendChild(next);
 
     var again = el('button', 'rc__again', 'בדיקת רכב אחר');
@@ -282,12 +293,19 @@
     out.appendChild(card);
   }
 
-  function nextCard(title, body, cta, own) {
+  function nextCard(title, body, cta, own, onTap) {
     var c = el('div', 'next__c' + (own ? ' next__c--own' : ''));
     c.appendChild(el('h3', null, title));
     c.appendChild(el('p', null, body));
-    var a = el('a', 'btn btn--sm btn--go', cta);
-    a.href = '/app/';
+    var a;
+    if (onTap) {
+      a = el('button', 'btn btn--sm btn--go', cta);
+      a.type = 'button';
+      a.addEventListener('click', onTap);
+    } else {
+      a = el('a', 'btn btn--sm btn--go', cta);
+      a.href = '/app/';
+    }
     c.appendChild(a);
     return c;
   }

@@ -29,7 +29,7 @@ class LegalInfo {
   static const registrationNumber = '';
 
   /// Shown at the head of every document.
-  static const lastUpdated = 'אוגוסט 2026';
+  static const lastUpdated = 'דצמבר 2026';
 
   /// Whether the documents may be shown at all.
   static bool get isPublished =>

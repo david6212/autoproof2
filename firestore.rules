@@ -1115,6 +1115,47 @@ service cloud.firestore {
       allow delete: if isErasingAccount() && request.auth.uid == reporterUid;
     }
 
+    // ---- Early sellers list (pre-launch) ----
+    //
+    // Written from the landing page, by visitors with no account, so the
+    // shape is the only defence: exactly these fields, each bounded, a real
+    // Israeli mobile number, a timestamp the server set, and consent that
+    // was given. **No plate** — the page promises the plate is not kept, and
+    // `hasOnly` is what makes that true for a client that tries.
+    // Nobody but the operator reads it; nobody edits it. The operator
+    // deletes the list after the launch message, as the form promises.
+    // The area and timing lists must match landing/join.js exactly
+    // (test/landing_waitlist_test.dart).
+    function waitlistShape() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'phone', 'area', 'car', 'year',
+                               'price', 'when', 'source', 'consent',
+                               'createdAt'])
+             && d.keys().hasAll(['name', 'phone', 'area', 'when', 'source',
+                                 'consent', 'createdAt'])
+             && d.name is string && d.name.size() >= 2 && d.name.size() <= 40
+             && d.phone is string && d.phone.matches('05[0-9]{8}')
+             && d.area in ['צפון', 'חיפה והקריות', 'השרון', 'מרכז',
+                           'תל אביב והסביבה', 'ירושלים והסביבה', 'שפלה',
+                           'דרום']
+             && d.when in ['now', 'soon', 'later']
+             && d.source in ['check', 'page']
+             && d.consent == true
+             && d.createdAt == request.time
+             && (!('car' in d) || (d.car is string && d.car.size() <= 60))
+             && (!('year' in d)
+                 || (d.year is int && d.year >= 1950 && d.year <= 2030))
+             && (!('price' in d)
+                 || (d.price is int && d.price >= 1000
+                     && d.price <= 5000000));
+    }
+    match /waitlist/{entryId} {
+      allow read: if isOperator();
+      allow create: if waitlistShape();
+      allow update: if false;
+      allow delete: if isOperator();
+    }
+
     // ---- Retired collections ----
     // `reviews` collected anonymous feedback that no client could ever read,
     // so it gathered personal data with no purpose — the feature is gone and
