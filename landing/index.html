@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <title>BonnetCheck — בדיקת רכב לפי מספר רישוי, בחינם</title>
-<meta name="description" content="BonnetCheck מצליב כל מודעת רכב יד שנייה מול מאגרי משרד התחבורה: קילומטראז' מהטסט האחרון, שינוי מבנה, ריקולים פתוחים ובעלות. בחינם, לפני שנוסעים לראות את הרכב.">
+<meta name="description" content="בדיקת רכב לפי מספר רישוי מול מאגרי משרד התחבורה — טסט, קילומטראז' בטסט, ריקולים ושינויי מבנה — ותיק רכב דיגיטלי לטסט, לביטוח ולטיפולים. בחינם, בלי הרשמה לבדיקה.">
 <link rel="canonical" href="https://bonnetcheck.web.app/">
 <meta name="theme-color" content="#558B6E">
 
@@ -29,7 +29,7 @@
   "operatingSystem": "Android, Web",
   "url": "https://bonnetcheck.web.app/",
   "inLanguage": "he-IL",
-  "description": "פלטפורמה לרכב יד שנייה בישראל שמצליבה כל מודעה מול מאגרי משרד התחבורה.",
+  "description": "בדיקת רכב לפי מספר רישוי מול מאגרי משרד התחבורה, ותיק רכב דיגיטלי לטסט, לביטוח ולטיפולים.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "ILS" }
 }
 </script>
@@ -205,7 +205,22 @@
   .splash__word svg{width:.86em;height:.86em;margin-bottom:.03em}
   .splash__tag{font-size:13px;color:#558B6E;font-weight:600;letter-spacing:.02em}
 
-  /* screen 2 — the listings */
+  /* screen 2 — the vehicle passport ("הרכב שלי") */
+  .pp__car{margin-top:11px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .pp__name{font-size:15px;font-weight:800}
+  .pp__plate{direction:ltr;background:#F7C600;color:#15171A;border-radius:4px;font-size:10px;font-weight:800;padding:3px 6px;font-variant-numeric:tabular-nums}
+  .pp__row{display:flex;gap:9px;align-items:center;background:#fff;border:1px solid #E6EAE8;border-radius:12px;padding:10px 11px}
+  .pp__row b{display:block;font-size:12.5px;color:#1A202C}
+  .pp__row div span{display:block;font-size:10.5px;color:#5A6169;font-variant-numeric:tabular-nums}
+  .pp__row--soon{border-color:#E0B37A;background:#FDF6EC}
+  .pp__row>span{flex:none;width:26px;height:26px;border-radius:8px;background:#E7EFEA center/60% no-repeat}
+  .pp__ok{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7' fill='none' stroke='%23558B6E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  .pp__row--soon>span{background-color:#FBEFE0}
+  .pp__due{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8' fill='none' stroke='%23B4671C' stroke-width='2.4'/%3E%3Cpath d='M12 7.5V12l3 2' fill='none' stroke='%23B4671C' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")}
+  .pp__tool{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3 2.5-2.5Z' fill='none' stroke='%23558B6E' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  .pp__doc{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h7l4 4v14H7V3Z M14 3v4h4' fill='none' stroke='%23558B6E' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  .pp__add{justify-self:start;font-size:11.5px;font-weight:800;color:#fff;background:#558B6E;border-radius:999px;padding:7px 13px}
+  /* the list chrome the passport screen reuses */
   .list{height:100%;display:flex;flex-direction:column;background:#F8FAF9}
   .list__top{background:#558B6E;padding:14px 12px 15px;color:#fff;flex:none}
   .list__brand{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
@@ -414,6 +429,17 @@
   .join__done h3{font-size:1.3rem;font-weight:800;margin-bottom:.4rem}
   .join__done p{color:var(--muted)}
   .hero__sell{display:inline-block;margin-top:.9rem;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
+  /* the rewrite, 12/2026 */
+  .props--4{grid-template-columns:repeat(4,1fr)}
+  @media (max-width:1000px){.props--4{grid-template-columns:1fr 1fr}}
+  @media (max-width:560px){.props--4{grid-template-columns:1fr}}
+  .more{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5rem;margin-top:clamp(2rem,4vw,2.8rem)}
+  .more__k{font-weight:800;font-size:.9rem;margin-inline-end:.3rem}
+  .more span:not(.more__k){font-size:.86rem;font-weight:600;background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:.35rem .85rem;color:var(--muted)}
+  .ctas--center{justify-content:center;flex-direction:column;align-items:center;margin-top:2rem;text-align:center}
+  .fine--muted{color:var(--subtle);font-size:.82rem}
+  .eyebrow--soon{display:inline-block;background:var(--community-wash);color:var(--community);padding:.25rem .75rem;border-radius:var(--pill)}
+  .honest--gap{margin-top:clamp(2.4rem,5vw,3.4rem)}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -429,9 +455,9 @@
       <span class="mark__word">Bonnet<svg class="mark__v" viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M10 30l14 14 26-30" stroke="#558B6E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </a>
     <nav class="nav__links">
-      <a href="#what">מה תקבלו</a>
-      <a href="#data">הנתונים</a>
-      <a href="#checked">מה נבדק</a>
+      <a href="#data">מה בודקים</a>
+      <a href="#garage">הרכב שלי</a>
+      <a href="#join">מוכרים</a>
       <a href="#faq">שאלות</a>
     </nav>
     <a class="btn btn--go btn--sm" href="#get">הורדה</a>
@@ -504,46 +530,102 @@
               <div class="list__top">
                 <div class="list__brand">
                   <svg width="14" height="16" viewBox="0 0 100 115" fill="none"><path d="M50 5C75 5 95 18 95 28L95 65C95 92 65 108 50 112C35 108 5 92 5 65L5 28C5 18 25 5 50 5Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></svg>
-                  מוכרים מסווגים · נתוני משרד התחבורה
+                  הרכב שלי
                 </div>
-                <div class="list__search">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#767C81" stroke-width="2.6"/><path d="M16.5 16.5 21 21" stroke="#767C81" stroke-width="2.6" stroke-linecap="round"/></svg>
-                  חפש יצרן, דגם או אזור
-                </div>
-              </div>
-              <div class="list__pills">
-                <span class="pill pill--on">הכל</span><span class="pill">משפחתי</span><span class="pill">קרוסאובר</span><span class="pill">היברידי</span>
+                <div class="pp__car"><span class="pp__name">מאזדה 3 · 2019</span><span class="pp__plate">12-345-67</span></div>
               </div>
               <div class="list__body">
-                <div class="lc">
-                  <div class="lc__img"><span class="lc__badge">בעלים פרטי</span>
-                    <svg width="86" height="45" viewBox="0 0 100 52" fill="none" opacity=".5"><path d="M8 40 10 30l16-2 10-10h32l10 10 16 2 2 10H8Z" fill="#558B6E"/><circle cx="28" cy="42" r="7" fill="#3C614C"/><circle cx="74" cy="42" r="7" fill="#3C614C"/></svg>
-                  </div>
-                  <div class="lc__body">
-                    <div class="lc__row"><span class="lc__name">מאזדה 3</span><span class="lc__price">₪78,000</span></div>
-                    <div class="lc__meta">84,000 ק"מ · יד 2 · חיפה · 2019</div>
-                    <span class="lc__gov">נתונים ממרשם הרכב</span>
-                  </div>
-                </div>
-                <div class="lc">
-                  <div class="lc__img"><span class="lc__badge lc__badge--agent">סוכן</span>
-                    <svg width="86" height="45" viewBox="0 0 100 52" fill="none" opacity=".5"><path d="M6 40 8 26l14-2 8-12h40l8 12 14 2 2 14H6Z" fill="#558B6E"/><circle cx="27" cy="42" r="7" fill="#3C614C"/><circle cx="75" cy="42" r="7" fill="#3C614C"/></svg>
-                  </div>
-                  <div class="lc__body">
-                    <div class="lc__row"><span class="lc__name">יונדאי טוסון</span><span class="lc__price">₪112,000</span></div>
-                    <div class="lc__meta">61,500 ק"מ · יד 1 · תל אביב · 2021</div>
-                    <span class="lc__gov">נתונים ממרשם הרכב</span>
-                  </div>
-                </div>
+                <div class="pp__row"><span class="pp__ok"></span><div><b>טסט בתוקף</b><span>עד 04/2027 · מהמרשם</span></div></div>
+                <div class="pp__row pp__row--soon"><span class="pp__due"></span><div><b>ביטוח מתחדש בעוד 23 יום</b><span>תזכורת</span></div></div>
+                <div class="pp__row"><span class="pp__tool"></span><div><b>טיפול 80,000</b><span>03/2026 · 82,400 ק"מ</span></div></div>
+                <div class="pp__row"><span class="pp__doc"></span><div><b>3 מסמכים</b><span>פרטיים · לא משותפים</span></div></div>
+                <span class="pp__add">+ הוספת טיפול</span>
               </div>
               <div class="list__nav">
-                <span class="nav-pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1v-8Z" fill="#fff"/></svg>בית</span>
+                <span class="nav-pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16v3h-2.2v-1.6H7.2V19H5v-3Z" fill="#fff"/></svg>הרכב שלי</span>
                 <span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span>
               </div>
             </div>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+
+
+
+
+
+
+
+
+<section class="sec sec--tint" id="data">
+  <div class="inner">
+    <div class="head">
+      <span class="eyebrow">מה בודקים</span>
+      <h2>מה המרשם יודע על כל רכב</h2>
+      <p>חמישה מאגרים של משרד התחבורה, בבדיקה אחת. זה מה שעולה כשמקלידים מספר רישוי — כאן למעלה, או באפליקציה.</p>
+    </div>
+
+    <h3 class="group"><span class="group__tag group__tag--off">מידע רשמי</span>ממאגרי משרד התחבורה</h3>
+    <div class="nine">
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 17h16M6 17V9l6-4 6 4v8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><h4>קילומטראז' בטסט האחרון</h4><p>הקריאה שנרשמה בטסט, כשהיא קיימת במאגר. לרכבים ותיקים עם מספר של 7 ספרות המאגר לא מחזיק קריאה.</p></div></div>
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3l9.5 17h-19L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.4M12 17.3v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+        <div><h4>שינוי מבנה</h4><p>האינדיקציה הרשמית הקרובה ביותר לתאונה משמעותית.</p></div></div>
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v5M12 15.6v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+        <div><h4>ריקולים פתוחים</h4><p>קריאות שירות שהיצרן פרסם ועדיין לא בוצעו ברכב.</p></div></div>
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6l14 12M19 6L5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <div><h4>ירידה מהכביש</h4><p>רכב שרישומו בוטל או שהורד מהכביש — נדיר, וקריטי לדעת.</p></div></div>
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="6" width="17" height="12" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17" stroke="currentColor" stroke-width="2"/></svg></div>
+        <div><h4>סוג הבעלות</h4><p>מה רשום היום — למשל פרטי, ליסינג או השכרה. המרשם הציבורי לא מפרט כמה בעלים היו לרכב.</p></div></div>
+      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12h16M4 7h16M4 17h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <div><h4>מפרט הדגם המלא</h4><p>נפח מנוע, כוח סוס, מושבים, הנעה ומרכב — מהמאגר הרשמי של הדגמים.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="garage">
+  <div class="inner">
+    <div class="head">
+      <span class="eyebrow">לבעלי רכב · זמין עכשיו</span>
+      <h2>הרכב שלכם, בתיק אחד</h2>
+      <p>מקלידים את מספר הרישוי, והאפליקציה פותחת תיק לרכב עם מה שהמרשם כבר יודע עליו. מכאן מוסיפים את מה שרק אתם יודעים.</p>
+    </div>
+    <div class="props props--4">
+      <div class="prop">
+        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.9"/><path d="M12 9.2V13l2.6 1.7M9.5 2.8h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+        <h3>טסט וביטוח, בלי לשכוח</h3>
+        <p>תוקף הטסט נמשך מהמרשם. מוסיפים תזכורות לביטוח, לטיפול לפי קילומטראז' ולרצועת התזמון, ורואים באפליקציה מה מתקרב.</p>
+      </div>
+      <div class="prop">
+        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3 2.5-2.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></div>
+        <h3>היסטוריית טיפולים שנשמרת</h3>
+        <p>כל טיפול נרשם עם תאריך, קילומטראז' ומוסך. רשומה לא נמחקת ולא משתנה בדיעבד: תיקון נרשם כרשומה חדשה, ושתיהן נשארות.</p>
+      </div>
+      <div class="prop">
+        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l4 4v14H7V3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+        <h3>הוצאות ומסמכים</h3>
+        <p>דלק, חניה ושטיפה בנפרד מהטיפולים. רישיון, ביטוח וחוזה נשמרים פרטיים, ואפשר לטשטש בהם פרטים לפני השמירה.</p>
+      </div>
+      <div class="prop">
+        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 8h13l-3-3M20 16H7l3 3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>וכשמוכרים — התיק עובד בשבילכם</h3>
+        <p>היסטוריית הטיפולים מוצגת לקונה במודעה. ואת התיק כולו אפשר להעביר לבעלים הבאים, בקוד מסירה.</p>
+      </div>
+    </div>
+    <div class="more">
+      <span class="more__k">ועוד באפליקציה:</span>
+      <span>השוואה בין רכבים</span>
+      <span>מכוני בדיקה מורשים לפי מרחק</span>
+      <span>מוסכים ושטיפות, עם ביקורות</span>
+      <span>תחנות דלק</span>
+    </div>
+    <div class="ctas ctas--center">
+      <a class="btn btn--go" href="/app/">פתחו את הרכב שלי</a>
+      <span class="fine fine--muted">הבדיקה פתוחה לכולם. כדי לשמור את התיק — התחברות עם Google.</span>
     </div>
   </div>
 </section>
@@ -608,88 +690,34 @@
   </div>
 </section>
 
-<section class="sec" id="what">
+<section class="sec" id="market">
   <div class="inner">
     <div class="head">
-      <span class="eyebrow">מה תקבלו</span>
-      <h2>שלוש דקות עכשיו, במקום נסיעה מיותרת</h2>
-      <p>כל מה שאפשר לדעת על הרכב לפני שיוצאים מהבית — בחינם, בלי הרשמה, ובלי לשלם על דוח.</p>
+      <span class="eyebrow eyebrow--soon">בקרוב · קנייה ומכירה</span>
+      <h2>מודעות שמגיעות עם הנתונים</h2>
+      <p>כשהשוק ייפתח, כל מודעה תוצג לצד מה שהמרשם אומר על הרכב — ולצד מה שמצאו קונים שכבר היו לראות אותו. בלי אותיות קטנות, זה מה שנבדק וזה מה שלא.</p>
     </div>
-    <div class="props">
-      <div class="prop">
-        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6l8-3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 12.2l2.1 2.1L15.2 10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <h3>המידע הרשמי, בלי לחפש אותו</h3>
-        <p>קילומטראז' מהטסט האחרון, שינוי מבנה, ריקולים פתוחים ובעלות. חמישה מאגרים של משרד התחבורה, מרוכזים בעמוד אחד לכל מודעה.</p>
-      </div>
-      <div class="prop">
-        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.3" stroke="currentColor" stroke-width="1.9"/><path d="M4.7 20c1-3.5 3.9-5.4 7.3-5.4S18.3 16.5 19.3 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
-        <h3>לא כל מודעה "פרטית" היא פרטית</h3>
-        <p>כל מוכר בוחר סיווג — בעלים פרטי, סוכן או סוחר — והוא מוצג על המודעה לצד סוג הבעלות הרשום במרשם. קונים שכבר נפגשו איתו מדווחים מה מצאו בפועל.</p>
-      </div>
-      <div class="prop">
-        <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.9"/></svg></div>
-        <h3>מכון בדיקה מורשה, לפי מרחק</h3>
-        <p>כל מכוני הבדיקה שמשרד התחבורה הסמיך, על מפה לפי הקרוב אליכם, עם ניווט וחיוג. את הבדיקה אתם קובעים ישירות מולם.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec sec--tint" id="data">
-  <div class="inner">
-    <div class="head">
-      <span class="eyebrow">הנתונים</span>
-      <h2>מה בדיוק מוצג על כל רכב</h2>
-      <p>שני סוגי מידע, שאף פעם לא מוצגים כאותו דבר.</p>
-    </div>
-
-    <h3 class="group"><span class="group__tag group__tag--off">מידע רשמי</span>ממאגרי משרד התחבורה</h3>
-    <div class="nine">
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 17h16M6 17V9l6-4 6 4v8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <div><h4>קילומטראז' בטסט האחרון</h4><p>הקריאה שנרשמה רשמית, לצד המספר שהמוכר הזין.</p></div></div>
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3l9.5 17h-19L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.4M12 17.3v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-        <div><h4>שינוי מבנה</h4><p>האינדיקציה הרשמית הקרובה ביותר לתאונה משמעותית.</p></div></div>
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v5M12 15.6v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-        <div><h4>ריקולים פתוחים</h4><p>קריאות שירות שהיצרן פרסם ועדיין לא בוצעו ברכב.</p></div></div>
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6l14 12M19 6L5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <div><h4>ירידה מהכביש</h4><p>רכב שרישומו בוטל או שהורד מהכביש — נדיר, וקריטי לדעת.</p></div></div>
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="6" width="17" height="12" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17" stroke="currentColor" stroke-width="2"/></svg></div>
-        <div><h4>בעלות ומספר בעלים</h4><p>סוג הבעלות הרשום — פרטי או מסחרי — ומה זה אומר על הרכב.</p></div></div>
-      <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12h16M4 7h16M4 17h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <div><h4>מפרט הדגם המלא</h4><p>נפח מנוע, כוח סוס, מושבים, הנעה ומרכב — מהמאגר הרשמי של הדגמים.</p></div></div>
-    </div>
-
-    <h3 class="group"><span class="group__tag group__tag--com">מידע קהילתי</span>מדיווחי קונים אחרים</h3>
+    <h3 class="group"><span class="group__tag group__tag--com">מידע קהילתי</span>מקונים שכבר ראו את הרכב</h3>
     <div class="nine">
       <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 0 8 3 8-3v10l-8 3-8-3" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
         <div><h4>מי המוכר שפגשו</h4><p>קונים שנפגשו איתו מדווחים מה הוא היה בפועל. מוצג כאחוזים, לא כקביעה.</p></div></div>
       <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-        <div><h4>הערות מבקרים</h4><p>הערות עובדתיות על הרכב מקונים שכבר ראו אותו — עם זכות תגובה למוכר.</p></div></div>
+        <div><h4>מה מצאו בביקור</h4><p>סימונים מתוך רשימה סגורה, כמו "סימני חלודה" או "הרכב תאם את התמונות במודעה" — בלי טקסט חופשי, ועם זכות תגובה למוכר.</p></div></div>
       <div class="nine__i"><div class="nine__ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V3M5 10l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div><h4>היסטוריית פרסום</h4><p>אם הרכב כבר פורסם כאן בעבר — כמה פעמים, ולאן הלך המחיר והק"מ.</p></div></div>
     </div>
-  </div>
-</section>
-
-<section class="sec" id="checked">
-  <div class="inner">
-    <div class="head">
-      <span class="eyebrow">בלי אותיות קטנות</span>
-      <h2>מה אנחנו בודקים — ומה לא</h2>
-      <p>אפליקציה שמבטיחה יותר ממה שהיא עושה לא שווה כלום. אז זה מה שיש, במדויק.</p>
-    </div>
-    <div class="honest">
+    <div class="honest honest--gap">
       <div class="honest__col">
-        <h3>מה שכן</h3>
+        <h3>מה נבדק בכל מודעה</h3>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שמספר הרישוי קיים במרשם הרכב</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שסוג הבעלות תואם לסיווג שהמוכר בחר</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שהקילומטראז' במודעה אינו נמוך מהקריאה הרשמית</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שמספר הרישוי קיים במרשם</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את סוג הבעלות הרשום מול הסיווג שהמוכר בחר</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את הקילומטראז' במודעה מול הקריאה הרשמית, כשיש כזו</li>
           <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שלמפרסם יש מספר טלפון מאומת בחשבון</li>
         </ul>
       </div>
       <div class="honest__col">
-        <h3>מה שלא</h3>
+        <h3>ומה לא</h3>
         <ul>
           <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>את זהות המוכר — לא נדרשת תעודה</li>
           <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>שהוא בעל הרכב או מורשה למכור אותו</li>
@@ -707,7 +735,11 @@
     <div class="head"><span class="eyebrow">שאלות</span><h2>מה שרוב האנשים שואלים</h2></div>
     <div class="faq">
       <details class="q" open><summary>זה באמת בחינם?<span class="q__plus">+</span></summary>
-        <div class="q__a">כן. הנתונים מגיעים ממאגרים ציבוריים של משרד התחבורה שפתוחים לשימוש, כולל מסחרי. אין תשלום, אין מנוי, ואין פרסומות באפליקציה.</div></details>
+        <div class="q__a">כן. הנתונים מגיעים ממאגרים ציבוריים של משרד התחבורה שפתוחים לשימוש, כולל מסחרי. הבדיקה ותיק הרכב בחינם, בלי מנוי ובלי פרסומות באפליקציה.</div></details>
+      <details class="q"><summary>צריך להירשם?<span class="q__plus">+</span></summary>
+        <div class="q__a">לבדיקת מספר רישוי — לא, לא כאן ולא באפליקציה. כדי לשמור את הרכב שלכם ולנהל בו טסט, ביטוח וטיפולים, מתחברים עם חשבון Google.</div></details>
+      <details class="q"><summary>מתי נפתחים הקנייה והמכירה?<span class="q__plus">+</span></summary>
+        <div class="q__a">כשיהיו מספיק מוכרים כדי שלקונה יהיה מה לראות. מי שמצטרף ל<a href="#join">רשימת המוכרים הראשונים</a> יקבל הודעה אחת ביום הפתיחה. עד אז הבדיקה ותיק הרכב פתוחים לכולם.</div></details>
       <details class="q"><summary>מאיפה המידע מגיע?<span class="q__plus">+</span></summary>
         <div class="q__a">מ‑data.gov.il, אתר הנתונים הפתוחים של ממשלת ישראל — חמישה מאגרים של משרד התחבורה לכל רכב, ועוד אחד לרשימת מכוני הבדיקה. אנחנו מושכים מהמאגר הממשלתי עצמו ולא קונים מידע מספק מסחרי. באתר הבקשה עוברת דרך שרת ביניים שלנו, מסיבה טכנית בלבד. המידע ניתן כפי שהוא, וייתכנו בו טעויות והשמטות.</div></details>
       <details class="q"><summary>אתם קשורים למשרד התחבורה?<span class="q__plus">+</span></summary>
@@ -728,8 +760,8 @@
 
 <section class="close" id="get">
   <div class="inner">
-    <h2>הכוח בידיים שלך</h2>
-    <p>פתחו את המודעה הבאה שאתם שוקלים, ותראו מה המרשם אומר עליה.</p>
+    <h2>התחילו מהרכב שלכם</h2>
+    <p>בדקו מה רשום עליו, ושמרו אותו באפליקציה — טסט, ביטוח וטיפולים במקום אחד.</p>
     <div class="ctas">
       <a class="btn btn--onDark" href="https://github.com/david6212/autoproof2/releases/latest/download/app-arm64-v8a-release.apk">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -748,7 +780,7 @@
         <div class="mark" style="color:#fff;margin-bottom:.7rem">
           <span class="mark__word">Bonnet<svg class="mark__v" viewBox="0 0 60 60" fill="none"><path d="M10 30l14 14 26-30" stroke="#6FA98A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
-        <p style="max-width:34ch">פלטפורמה לרכב יד שנייה בישראל, שמצליבה כל מודעה מול מאגרי משרד התחבורה.</p>
+        <p style="max-width:34ch">בדיקת רכב לפי מספר רישוי מול מאגרי משרד התחבורה, תיק רכב דיגיטלי — ובקרוב, קנייה ומכירה עם נתוני המרשם.</p>
       </div>
       <div>
         <h5>האפליקציה</h5>
@@ -756,7 +788,8 @@
           <li><a href="https://github.com/david6212/autoproof2/releases/latest/download/app-arm64-v8a-release.apk">הורדה ל‑Android</a></li>
           <li><a href="/install/">איך מתקינים</a></li>
           <li><a href="/app/">פתיחה בדפדפן</a></li>
-          <li><a href="#what">מה תקבלו</a></li>
+          <li><a href="#garage">הרכב שלי</a></li>
+          <li><a href="#join">רשימת המוכרים</a></li>
           <li><a href="#faq">שאלות נפוצות</a></li>
         </ul>
       </div>
