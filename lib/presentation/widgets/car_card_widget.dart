@@ -160,16 +160,26 @@ class CarCard extends StatelessWidget {
     }
 
     // Title and price share one row, so the row costs one line, not two.
-    final text = line(AppText.title) +
+    final text = line(_titleStyle) +
         AppSpace.sm + // gap under the title row
         FactChip.heightFor(context) +
         AppSpace.sm + // gap under the chip row
         line(_subtitleStyle);
-    // 24 = the 12px padding above and below the text block.
-    // 2  = AppCard's 1px border, top and bottom. (This is what the original
-    //      formula's unexplained trailing "+ 2" was paying for.)
-    return photoHeight + 24 + text + 2;
+    // 2 × [_pad] = the padding above and below the text block.
+    // 2  = AppCard's 1px border, top and bottom. Since the 12/2026 redesign a
+    //      light-mode card is drawn with a shadow instead, so this is a pixel
+    //      or two of slack there — an over-estimate is harmless, an under-
+    //      estimate is the yellow-and-black stripes. Dark mode still draws it.
+    return photoHeight + 2 * _pad + text + 2;
   }
+
+  /// The text block's padding. One constant, read by [build] and by
+  /// [heightFor], so the two cannot drift.
+  static const _pad = 14.0;
+
+  /// Title and price: the title step, heavy. Shared with [heightFor] for the
+  /// same reason as [_subtitleStyle].
+  static final _titleStyle = AppText.title.copyWith(fontWeight: FontWeight.w800);
 
   /// Shared so [heightFor] measures the very style the card renders.
   ///
@@ -182,7 +192,7 @@ class CarCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       // No margin: spacing between cards belongs to [CarListView], which is
       // the only thing that knows whether they are in a column or a grid.
       child: AppCard(
@@ -195,7 +205,7 @@ class CarCard extends StatelessWidget {
           children: [
             _photo(context),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(_pad),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -209,7 +219,7 @@ class CarCard extends StatelessWidget {
                           '${car.title} ${car.year}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.title,
+                          style: _titleStyle,
                         ),
                       ),
                       const SizedBox(width: AppSpace.sm),
@@ -221,7 +231,8 @@ class CarCard extends StatelessWidget {
                         textDirection: TextDirection.ltr,
                         child: Text(
                           MoneyFormatter.format(car.price),
-                          style: AppText.title,
+                          style: _titleStyle.copyWith(
+                              color: context.colors.tealText2),
                         ),
                       ),
                     ],

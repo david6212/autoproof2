@@ -6,6 +6,8 @@ import '../../../core/theme/app_palette.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../../core/theme/app_text.dart';
+import '../../widgets/icon_tile.dart';
+import '../../../core/theme/app_dimens.dart';
 
 /// Attaches a phone number to an account that signed in with Google or Apple.
 ///
@@ -54,7 +56,9 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
       _busy = true;
       _error = null;
     });
-    await ref.read(authRepositoryProvider).sendOtp(
+    await ref
+        .read(authRepositoryProvider)
+        .sendOtp(
           phoneE164: e164,
           onCodeSent: (id, _) {
             if (!mounted) return;
@@ -81,10 +85,9 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
       _error = null;
     });
     try {
-      await ref.read(authRepositoryProvider).linkPhone(
-            verificationId: id,
-            smsCode: _codeController.text.trim(),
-          );
+      await ref
+          .read(authRepositoryProvider)
+          .linkPhone(verificationId: id, smsCode: _codeController.text.trim());
       ref.invalidate(currentUserModelProvider);
       if (mounted) context.go('/seller/create');
     } catch (e) {
@@ -104,79 +107,79 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('אימות מספר טלפון')),
       body: SafeArea(
-        child: Padding(
+        // A ListView, not a Column: the keyboard takes half the screen the
+        // moment the field is focused, and a Column that no longer fits
+        // overflows instead of scrolling.
+        child: ListView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Icon(Icons.phone_iphone,
-                  size: 56, color: context.colors.teal),
-              const SizedBox(height: 16),
-              const Text(
-                'כדי לפרסם מודעה צריך מספר טלפון מאומת',
-                textAlign: TextAlign.center,
-                style: AppText.h3,
+          children: [
+            const Center(child: HeroIcon(icon: Icons.phone_iphone_rounded)),
+            const SizedBox(height: AppSpace.xl),
+            Text(
+              'כדי לפרסם מודעה צריך מספר טלפון מאומת',
+              textAlign: TextAlign.center,
+              style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'המספר משמש לאימות בלבד ולא יוצג במודעה. הוא מקשה על פתיחת '
+              'חשבונות מזויפים ומגן גם עליכם וגם על הקונים.',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMuted,
+            ),
+            const SizedBox(height: AppSpace.xl),
+            TextField(
+              controller: _phoneController,
+              enabled: !sent,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(
+                labelText: 'מספר טלפון',
+                hintText: '0501234567',
+                hintTextDirection: TextDirection.ltr,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'המספר משמש לאימות בלבד ולא יוצג במודעה. הוא מקשה על פתיחת '
-                'חשבונות מזויפים ומגן גם עליכם וגם על הקונים.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 13, height: 1.4, color: context.colors.textMuted),
-              ),
-              const SizedBox(height: 24),
+            ),
+            if (sent) ...[
+              const SizedBox(height: 12),
               TextField(
-                controller: _phoneController,
-                enabled: !sent,
-                keyboardType: TextInputType.phone,
+                controller: _codeController,
+                keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(
-                  labelText: 'מספר טלפון',
-                  hintText: '0501234567',
+                  labelText: 'קוד מה-SMS',
+                  hintText: '123456',
                   hintTextDirection: TextDirection.ltr,
                 ),
               ),
-              if (sent) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _codeController,
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: 'קוד מה-SMS',
-                    hintText: '123456',
-                    hintTextDirection: TextDirection.ltr,
-                  ),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: context.colors.errorRed, fontSize: 13)),
-              ],
-              const SizedBox(height: 24),
-              PrimaryButton(
-                label: sent ? 'אמתו והמשיכו' : 'שלחו קוד',
-                loading: _busy,
-                onPressed: _busy ? null : (sent ? _confirm : _sendCode),
-              ),
-              if (sent) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _verificationId = null;
-                            _codeController.clear();
-                          }),
-                  child: const Text('שינוי מספר'),
-                ),
-              ],
             ],
-          ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.colors.errorRed, fontSize: 13),
+              ),
+            ],
+            const SizedBox(height: 24),
+            PrimaryButton(
+              label: sent ? 'אמתו והמשיכו' : 'שלחו קוד',
+              loading: _busy,
+              onPressed: _busy ? null : (sent ? _confirm : _sendCode),
+            ),
+            if (sent) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed:
+                    _busy
+                        ? null
+                        : () => setState(() {
+                          _verificationId = null;
+                          _codeController.clear();
+                        }),
+                child: const Text('שינוי מספר'),
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -100,12 +100,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             // Was a single Material glyph in a rounded square —
                             // the same shape three times, telling the reader
                             // nothing the heading had not already said.
-                            OnboardingArt(index: i),
-                            const SizedBox(height: 28),
+                            // The drawing on a soft green disc, so the slide
+                            // has a picture area rather than a picture
+                            // floating on the page.
+                            Container(
+                              width: 248,
+                              height: 248,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: context.colors.headerTint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: OnboardingArt(index: i),
+                            ),
+                            const SizedBox(height: 32),
                             Text(
                               s.title,
                               textAlign: TextAlign.center,
-                              style: AppText.display,
+                              style: AppText.display
+                                  .copyWith(fontWeight: FontWeight.w800),
                             ),
                             const SizedBox(height: 12),
                             Text(
@@ -136,7 +149,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   decoration: BoxDecoration(
                     color:
                         active
-                            ? context.colors.teal
+                            ? context.colors.tealFill
                             : context.colors.cardBorder,
                     borderRadius: BorderRadius.circular(4),
                   ),

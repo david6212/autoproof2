@@ -815,25 +815,33 @@ class _FilterPills extends StatelessWidget {
           final f = filters[i];
           final isActive = (selectedTypes.isEmpty && f == 'הכל') ||
               selectedTypes.contains(f);
-          return GestureDetector(
+          // Semantics: a bare GestureDetector told a screen reader neither
+          // that this is a button nor which category is on.
+          return Semantics(
+            button: true,
+            selected: isActive,
+            child: GestureDetector(
             onTap: () => onToggle(f),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               alignment: Alignment.center,
+              // tealFill, NOT teal: white on the identity green is 3.96:1 —
+              // the fourth time this pair was confused (see fill_token_test).
               decoration: BoxDecoration(
-                color: isActive ? context.colors.teal : context.colors.surface,
+                color: isActive ? context.colors.tealFill : context.colors.surface,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: isActive ? context.colors.teal : context.colors.cardBorder,
+                  color: isActive ? context.colors.tealFill : context.colors.cardBorder,
                 ),
               ),
               child: Text(
                 f,
                 style: TextStyle(
                   color: isActive ? context.colors.onBrand : context.colors.textMuted,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
+            ),
             ),
           );
         },

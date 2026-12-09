@@ -16,6 +16,8 @@ import '../../providers/vehicle_draft_provider.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../../core/theme/app_text.dart';
+import '../../widgets/icon_tile.dart';
+import '../../../core/theme/app_dimens.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -122,9 +124,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 12),
-                    // Same mark as the splash screen (shield + car + check).
-                    const BrandLogo(size: 132, withWordmark: true),
-                    const SizedBox(height: 10),
+                    // Same mark as the splash screen (shield + car + check),
+                    // on a soft green panel. At 132px it was half the screen
+                    // and pushed the one thing to do here below the fold.
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+                      decoration: BoxDecoration(
+                        color: context.colors.headerTint,
+                        borderRadius: BorderRadius.circular(AppRadius.xxl),
+                      ),
+                      child: const BrandLogo(size: 92, withWordmark: true),
+                    ),
+                    const SizedBox(height: AppSpace.md),
                     Text(
                       AppStrings.tagline,
                       textAlign: TextAlign.center,
@@ -138,7 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text(
                       isCodeStep ? 'הזינו את הקוד שקיבלתם' : 'התחברות',
                       textAlign: TextAlign.center,
-                      style: AppText.h2,
+                      style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -149,12 +160,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ? 'בלחיצה אחת עם חשבון Google, או במספר טלפון.'
                               : 'בלחיצה אחת, עם חשבון Google.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.colors.textMuted,
-                      ),
+                      style: context.text.bodyMuted,
                     ),
-                    const SizedBox(height: 24),
+                    if (!isCodeStep) ...[
+                      const SizedBox(height: AppSpace.xl),
+                      // What an account adds, in three things the app does
+                      // today. Browsing never needs one — the button under
+                      // these says so.
+                      const _Gain(
+                        icon: Icons.directions_car_rounded,
+                        text: 'תיק רכב עם טיפולים, קבלות ותזכורות',
+                      ),
+                      const _Gain(
+                        icon: Icons.check_rounded,
+                        text: 'שמירת רכבים והשוואה ביניהם',
+                      ),
+                      const _Gain(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        text: 'שיחה עם מוכרים בתוך האפליקציה',
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.lg),
 
                     // ---- Google first ----
                     //
@@ -445,19 +471,19 @@ class _SocialButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 56,
       width: double.infinity,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
           elevation: 0,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(56),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             side:
                 border
-                    ? BorderSide(color: context.colors.cardBorder)
+                    ? BorderSide(color: context.colors.cardBorder, width: 1.5)
                     : BorderSide.none,
           ),
         ),
@@ -475,8 +501,8 @@ class _SocialButton extends StatelessWidget {
                 label,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -508,6 +534,31 @@ class _ErrorBanner extends StatelessWidget {
               message,
               style: TextStyle(color: context.colors.errorRed),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One thing an account adds, as a row.
+class _Gain extends StatelessWidget {
+  const _Gain({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: Row(
+        children: [
+          IconTile(icon: icon, size: 32),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(text,
+                style: AppText.bodySm.copyWith(fontWeight: FontWeight.w600)),
           ),
         ],
       ),

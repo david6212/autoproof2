@@ -41,9 +41,19 @@ class FactChip extends StatelessWidget {
 
   static const _style = TextStyle(fontSize: 11.5);
 
+  /// The fill of a chip with no [tone]. Public so the contrast test measures
+  /// the colour the chip actually paints.
+  static Color plainFill(BuildContext context) =>
+      Color.alphaBlend(context.colors.cardBorder.withValues(alpha: 0.6),
+          context.colors.surface);
+
   @override
   Widget build(BuildContext context) {
-    final bg = tone?.$1;
+    // 12/2026 redesign: a plain chip is a soft grey FILL, not a grey outline
+    // — the outlined chips were the last form-like thing on the car card.
+    // The 1px border stays, in the fill's own colour, because [heightFor]
+    // budgets for it and the home grid sizes cells from that budget.
+    final bg = tone?.$1 ?? plainFill(context);
     final fg = tone?.$2 ?? context.colors.textMuted;
 
     return Container(
@@ -51,7 +61,7 @@ class FactChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.xs),
-        border: Border.all(color: bg ?? context.colors.cardBorder),
+        border: Border.all(color: bg),
       ),
       child: Text(
         label,

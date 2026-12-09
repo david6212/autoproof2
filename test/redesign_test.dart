@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bonnetcheck/app/theme.dart';
 import 'package:bonnetcheck/core/theme/app_palette.dart';
 import 'package:bonnetcheck/presentation/widgets/app_card.dart';
+import 'package:bonnetcheck/presentation/widgets/fact_chip.dart';
 import 'package:bonnetcheck/presentation/widgets/icon_tile.dart';
 import 'package:bonnetcheck/presentation/widgets/spec_tile.dart';
 
@@ -208,6 +209,82 @@ void main() {
       // and did not reorder it.
       expect(listing.indexOf('CarActiveWarnings('),
           lessThan(listing.indexOf('CarPhotoGallery(')));
+    });
+  });
+
+  group('pass 3 — the car card and the way in', () {
+    final card =
+        File('lib/presentation/widgets/car_card_widget.dart').readAsStringSync();
+
+    test('the card measures the very styles and padding it draws', () {
+      // heightFor sizes the grid cell before the card exists; if the drawn
+      // title or padding moved without it, the cell overflows.
+      final measure = card.substring(card.indexOf('static double heightFor'),
+          card.indexOf('static const _pad'));
+      expect(measure, contains('line(_titleStyle)'));
+      expect(measure, contains('2 * _pad'));
+      expect(card, contains('padding: const EdgeInsets.all(_pad)'));
+      expect('style: _titleStyle'.allMatches(card).length, 2,
+          reason: 'title and price both use the measured style');
+    });
+
+    final login =
+        File('lib/presentation/screens/auth/login_screen.dart').readAsStringSync();
+
+    test('sign-in: the mark no longer takes half the screen', () {
+      expect(login, contains('BrandLogo(size: 92, withWordmark: true)'));
+      expect(login.contains('BrandLogo(size: 132'), isFalse);
+    });
+
+    test('sign-in: what an account adds is listed, and only in step one', () {
+      // Uses, not the constructor: a use is followed by a line break, the
+      // constructor by `{required`.
+      expect('const _Gain(\n'.allMatches(login).length, 3);
+      final gains = login.indexOf('const _Gain(\n');
+      expect(login.lastIndexOf('if (!isCodeStep) ...[', gains),
+          greaterThan(0));
+      // Google stays the first button below them.
+      expect(login.indexOf("label: 'המשיכו עם Google'"), greaterThan(gains));
+    });
+
+    test('phone verification scrolls instead of overflowing under the keyboard',
+        () {
+      final verify = File('lib/presentation/screens/verify/verify_phone_screen.dart')
+          .readAsStringSync();
+      final body = verify.substring(verify.indexOf('body: SafeArea('));
+      expect(body.trimLeft(), contains('child: ListView('));
+      expect(verify, contains('HeroIcon(icon: Icons.phone_iphone_rounded)'));
+    });
+  });
+
+  group('pass 3 — chips', () {
+    testWidgets('a plain fact chip is a readable fill in both themes',
+        (t) async {
+      for (final (theme, p) in [
+        (AppTheme.light, AppPalette.light),
+        (AppTheme.dark, AppPalette.dark),
+      ]) {
+        late Color fill;
+        await t.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Builder(builder: (c) {
+            fill = FactChip.plainFill(c);
+            return const SizedBox();
+          }),
+        ));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(contrast(p.textMuted, fill), greaterThan(4.5),
+            reason: '11.5px text on the chip, ${p.surface}');
+      }
+    });
+
+    test('the selected category is white on the FILL green, never on teal', () {
+      final home = File('lib/presentation/screens/buyer/home_screen.dart')
+          .readAsStringSync();
+      final chips = home.substring(home.indexOf("(selectedTypes.isEmpty && f == 'הכל')"));
+      expect(chips, contains('isActive ? context.colors.tealFill'));
+      expect(chips.contains('isActive ? context.colors.teal :'), isFalse);
+      expect(chips, contains('selected: isActive'));
     });
   });
 }
