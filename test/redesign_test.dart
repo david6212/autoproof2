@@ -9,6 +9,7 @@ import 'package:bonnetcheck/core/theme/app_palette.dart';
 import 'package:bonnetcheck/presentation/widgets/app_card.dart';
 import 'package:bonnetcheck/presentation/widgets/fact_chip.dart';
 import 'package:bonnetcheck/presentation/widgets/icon_tile.dart';
+import 'package:bonnetcheck/presentation/widgets/message_ticks.dart';
 import 'package:bonnetcheck/presentation/widgets/spec_tile.dart';
 
 /// The 12/2026 redesign, pinned where it can silently undo itself.
@@ -286,5 +287,65 @@ void main() {
       expect(chips.contains('isActive ? context.colors.teal :'), isFalse);
       expect(chips, contains('selected: isActive'));
     });
+  });
+
+  group('pass 4 — chat and forms', () {
+    final chat = File('lib/presentation/screens/shared/chat_screen.dart')
+        .readAsStringSync();
+    final bubble = File('lib/presentation/widgets/chat_bubble_widget.dart')
+        .readAsStringSync();
+
+    test('the chat header claims nothing about the person', () {
+      // A tick beside "מוכר" reads as "verified seller". The app compares a
+      // plate with the registry; it never checks who someone is.
+      final header = chat.substring(chat.indexOf('class _Header'),
+          chat.indexOf('class _InfoBanner'))
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      expect(header.contains('Icons.verified'), isFalse);
+      expect(header.contains('tealLight'), isFalse,
+          reason: 'the bar is light now; tealLight on it is invisible');
+    });
+
+    test('the banner says what was not checked', () {
+      expect(chat, contains('AppStrings.chatSafetyNote'));
+    });
+
+    test('own messages are white on the FILL green', () {
+      expect(bubble, contains('isMine ? context.colors.tealFill'));
+      expect(bubble.contains('isMine ? context.colors.teal :'), isFalse);
+    });
+
+    testWidgets('time and ticks on an own message read in both themes',
+        (t) async {
+      for (final (theme, p) in [
+        (AppTheme.light, AppPalette.light),
+        (AppTheme.dark, AppPalette.dark),
+      ]) {
+        late Color ink;
+        await t.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Builder(builder: (c) {
+            ink = MessageTicks.onBubble(c);
+            return const SizedBox();
+          }),
+        ));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(contrast(Color.alphaBlend(ink, p.tealFill), p.tealFill),
+            greaterThan(3.0),
+            reason: 'was tealLight: dark green on green in dark mode');
+      }
+    });
+
+    for (final f in ['add_service_screen', 'add_expense_screen']) {
+      test('$f groups its fields and shares the date field', () {
+        final src = File('lib/presentation/screens/buyer/$f.dart')
+            .readAsStringSync();
+        expect('FormSection('.allMatches(src).length, greaterThanOrEqualTo(2));
+        expect(src, contains('DateField(date: _date, onTap: _pickDate)'));
+        expect(src.contains('InputDecoration(labelText: \'תאריך\')'), isFalse);
+      });
+    }
   });
 }

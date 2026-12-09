@@ -22,6 +22,13 @@ class MessageTicks extends StatelessWidget {
   /// need the darker ink instead.
   final bool onLight;
 
+  /// Secondary ink on one's own (brand-green) bubble: the time and the grey
+  /// ticks. Was `tealLight`, which is a pale mint in light mode but a DARK
+  /// green in dark mode — dark on green, invisible. White at 75% reads in
+  /// both, because the bubble is the same fill green in both.
+  static Color onBubble(BuildContext context) =>
+      context.colors.onBrand.withValues(alpha: 0.75);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -31,7 +38,7 @@ class MessageTicks extends StatelessWidget {
     // and the shape already carries the difference.
     final colour = switch (status) {
       MessageStatus.read => colors.mintAccent,
-      _ => onLight ? colors.textSubtle : colors.tealLight,
+      _ => onLight ? colors.textSubtle : onBubble(context),
     };
 
     return Semantics(

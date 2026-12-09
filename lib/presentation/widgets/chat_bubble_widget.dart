@@ -25,7 +25,8 @@ class ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isMine ? context.colors.teal : context.colors.surface;
+    // tealFill, not teal: white text on the identity green is 3.96:1.
+    final bg = isMine ? context.colors.tealFill : context.colors.surface;
     final fg = isMine ? context.colors.onBrand : context.colors.textPrimary;
 
     return Align(
@@ -39,10 +40,10 @@ class ChatBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMine ? 16 : 4),
-            bottomRight: Radius.circular(isMine ? 4 : 16),
+            topLeft: const Radius.circular(20),
+            topRight: const Radius.circular(20),
+            bottomLeft: Radius.circular(isMine ? 20 : 6),
+            bottomRight: Radius.circular(isMine ? 6 : 20),
           ),
           border: isMine
               ? null
@@ -60,7 +61,7 @@ class ChatBubble extends StatelessWidget {
                   time,
                   style: TextStyle(
                     color: isMine
-                        ? context.colors.tealLight
+                        ? MessageTicks.onBubble(context)
                         : context.colors.textSubtle,
                     fontSize: 9.5,
                   ),

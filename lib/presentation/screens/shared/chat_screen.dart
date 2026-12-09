@@ -9,6 +9,9 @@ import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/chat_bubble_widget.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/icon_tile.dart';
+import '../../../core/theme/app_dimens.dart';
+import '../../../core/theme/app_text.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.chatId});
@@ -106,13 +109,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             const _InfoBanner(),
             Expanded(
               child: messagesAsync.when(
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
-                error: (_, __) => ErrorRetry(
-                  message: 'לא הצלחנו לטעון את ההודעות',
-                  onRetry: () =>
-                      ref.invalidate(messagesProvider(widget.chatId)),
-                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error:
+                    (_, __) => ErrorRetry(
+                      message: 'לא הצלחנו לטעון את ההודעות',
+                      onRetry:
+                          () => ref.invalidate(messagesProvider(widget.chatId)),
+                    ),
                 data: (messages) {
                   if (messages.isEmpty) return const _EmptyChat();
                   _scrollToBottom();
@@ -132,12 +135,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         // fields already answer it for every message at once,
                         // so a conversation costs no extra reads and no extra
                         // writes to show its ticks.
-                        status: mine && chat != null
-                            ? chat.statusOf(
-                                m.createdAt,
-                                chat.otherParticipant(me),
-                              )
-                            : null,
+                        status:
+                            mine && chat != null
+                                ? chat.statusOf(
+                                  m.createdAt,
+                                  chat.otherParticipant(me),
+                                )
+                                : null,
                       );
                     },
                   );
@@ -161,21 +165,21 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSeller = chat != null && me == chat!.sellerId;
     final title = isSeller ? 'קונה מתעניין' : 'מוכר';
+    // No tick beside the title. Next to a person it reads "verified
+    // seller", which the app does not claim (the chat list dropped it for
+    // the same reason). It was also white on what is now a light bar.
+    // The car name was tealLight on that bar too — about 1.1:1, invisible.
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 16)),
-            const SizedBox(width: 4),
-            Icon(Icons.verified, size: 15, color: context.colors.onBrand),
-          ],
-        ),
+        Text(title, style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
         if (chat != null && chat!.carTitle.isNotEmpty)
           Text(
             chat!.carTitle,
-            style: TextStyle(fontSize: 12.5, color: context.colors.tealLight),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.caption,
           ),
       ],
     );
@@ -187,14 +191,42 @@ class _InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Was a full-width strip reading just "מוכר" — what was left after the
+    // legal pass removed "verified". Now it carries the one thing worth
+    // reading before a deal.
     return Container(
-      width: double.infinity,
-      color: context.colors.tealLight,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      child: Text(
-        AppStrings.chatWithVerified,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: context.colors.tealText2, fontSize: 12.5),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.sm,
+        AppSpace.lg,
+        0,
+      ),
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpace.sm,
+        horizontal: AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: context.colors.tealLight,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.shield_outlined,
+            size: 18,
+            color: context.colors.tealText2,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              AppStrings.chatSafetyNote,
+              style: AppText.bodySm.copyWith(
+                color: context.colors.tealText2,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -209,11 +241,12 @@ class _EmptyChat extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.chat_bubble_outline,
-              size: 56, color: context.colors.textSubtle),
-          const SizedBox(height: 12),
-          Text('שלחו הודעה ראשונה למוכר',
-              style: TextStyle(color: context.colors.textMuted)),
+          const HeroIcon(icon: Icons.chat_bubble_outline_rounded),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            'שלחו הודעה ראשונה למוכר',
+            style: AppText.title.copyWith(fontWeight: FontWeight.w800),
+          ),
         ],
       ),
     );
@@ -222,13 +255,23 @@ class _EmptyChat extends StatelessWidget {
 
 class _InputBar extends StatelessWidget {
   const _InputBar({required this.controller, required this.onSend});
+
+  static final _pill = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(24),
+    borderSide: BorderSide.none,
+  );
   final TextEditingController controller;
   final VoidCallback onSend;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.md,
+        AppSpace.sm,
+        AppSpace.md,
+        AppSpace.sm,
+      ),
       decoration: BoxDecoration(
         color: context.colors.surface,
         border: Border(top: BorderSide(color: context.colors.cardBorder)),
@@ -244,23 +287,28 @@ class _InputBar extends StatelessWidget {
                 hintText: 'הקלידו הודעה…',
                 filled: true,
                 fillColor: context.colors.background,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
                 ),
+                // Every state, not just `border`: the theme's enabled and
+                // focused borders would otherwise draw inside the pill.
+                border: _pill,
+                enabledBorder: _pill,
+                focusedBorder: _pill,
               ),
             ),
           ),
           const SizedBox(width: 8),
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: context.colors.tealFill,
-            child: IconButton(
-              icon: Icon(Icons.send, color: context.colors.onBrand),
-              onPressed: onSend,
+          IconButton.filled(
+            tooltip: 'שליחה',
+            style: IconButton.styleFrom(
+              backgroundColor: context.colors.tealFill,
+              foregroundColor: context.colors.onBrand,
+              fixedSize: const Size(48, 48),
             ),
+            icon: const Icon(Icons.send_rounded),
+            onPressed: onSend,
           ),
         ],
       ),

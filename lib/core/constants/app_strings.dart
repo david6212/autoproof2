@@ -88,6 +88,11 @@ class AppStrings {
   // Chat
   static const chatWithVerified = 'מוכר';
 
+  /// The line above every conversation. Says what the app did NOT check,
+  /// and the one step that protects a buyer — never a word about the person.
+  static const chatSafetyNote =
+      'לא בדקנו את זהות הצד השני. אל תעבירו כסף לפני שראיתם את הרכב ואת המסמכים.';
+
   /// Shown on the first screen a user meets, before anything else.
   static const entryDisclaimer =
       'BonnetCheck מספק מידע ממקורות רשמיים ומדיווחי משתמשים. אין לראות במידע זה '

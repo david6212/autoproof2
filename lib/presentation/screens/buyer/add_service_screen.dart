@@ -16,6 +16,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/place_provider.dart';
 import '../../widgets/garage/garage_name_field.dart';
 import '../../widgets/primary_button_widget.dart';
+import '../../widgets/form_section.dart';
 
 /// Adds one record to a vehicle's permanent history.
 ///
@@ -91,8 +92,10 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   }
 
   Future<void> _pickReceipt() async {
-    final picked =
-        await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
@@ -106,7 +109,8 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   /// whatever comes back.
   Future<void> _addPlace(String typedName) async {
     final id = await context.push<String>(
-        '/place/add?category=garage_mechanical&name=${Uri.encodeComponent(typedName)}');
+      '/place/add?category=garage_mechanical&name=${Uri.encodeComponent(typedName)}',
+    );
     if (id == null || !mounted) return;
     setState(() {
       _placeId = id;
@@ -145,31 +149,34 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
 
     final rate = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('הטיפול נשמר'),
-        content: Text(
-          'רוצים לדרג את ${place!.name}? הדירוג שלכם עוזר למי שמחפש '
-          'מוסך אחריך.',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(false),
-            child: const Text('אולי אחר כך'),
+      builder:
+          (c) => AlertDialog(
+            title: const Text('הטיפול נשמר'),
+            content: Text(
+              'רוצים לדרג את ${place!.name}? הדירוג שלכם עוזר למי שמחפש '
+              'מוסך אחריך.',
+              style: AppText.body,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('אולי אחר כך'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('דרג עכשיו'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(true),
-            child: const Text('דרג עכשיו'),
-          ),
-        ],
-      ),
     );
 
     if (rate == true && mounted) {
       // Carries the vehicle and this record, so the review can name what was
       // done without the person typing it again.
-      context.push('/place/$placeId/review'
-          '?vehicleId=${widget.vehicleId}');
+      context.push(
+        '/place/$placeId/review'
+        '?vehicleId=${widget.vehicleId}',
+      );
     }
   }
 
@@ -200,42 +207,45 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
     });
 
     final controller = ref.read(addServiceControllerProvider.notifier);
-    final ok = _isEdit
-        ? await controller.saveEdit(
-            vehicleId: widget.vehicleId,
-            original: widget.editing!,
-            type: _type,
-            title: _title.text,
-            date: _date,
-            km: km,
-            cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
-            garageName: _garage.text,
-            placeId: _placeId,
-            notes: _notes.text,
-          )
-        : await controller.submit(
-            vehicleId: widget.vehicleId,
-            type: _type,
-            title: _title.text,
-            date: _date,
-            km: km,
-            cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
-            garageName: _garage.text,
-            placeId: _placeId,
-            notes: _notes.text,
-            receiptBytes: _receipt,
-            receiptContentType: _receiptType,
-            correctsServiceId: widget.correctsServiceId,
-          );
+    final ok =
+        _isEdit
+            ? await controller.saveEdit(
+              vehicleId: widget.vehicleId,
+              original: widget.editing!,
+              type: _type,
+              title: _title.text,
+              date: _date,
+              km: km,
+              cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
+              garageName: _garage.text,
+              placeId: _placeId,
+              notes: _notes.text,
+            )
+            : await controller.submit(
+              vehicleId: widget.vehicleId,
+              type: _type,
+              title: _title.text,
+              date: _date,
+              km: km,
+              cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
+              garageName: _garage.text,
+              placeId: _placeId,
+              notes: _notes.text,
+              receiptBytes: _receipt,
+              receiptContentType: _receiptType,
+              correctsServiceId: widget.correctsServiceId,
+            );
 
     if (!mounted) return;
     if (ok) {
       // The record is saved either way; a receipt that failed must not be
       // passed over in silence, or the owner believes it is attached (SEC-30).
       if (controller.receiptFailed) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('הרשומה נשמרה, אבל לא הצלחנו לשמור את הקבלה.'),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('הרשומה נשמרה, אבל לא הצלחנו לשמור את הקבלה.'),
+          ),
+        );
       }
       await _maybeOfferToRate();
       if (mounted) Navigator.of(context).pop(true);
@@ -247,9 +257,10 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
       _saving = false;
       // The odometer rule speaks for itself, so show the repository's own
       // message rather than a generic failure.
-      _error = err is ArgumentError
-          ? '${err.message}'
-          : 'לא הצלחנו לשמור את הרשומה. נסו שוב';
+      _error =
+          err is ArgumentError
+              ? '${err.message}'
+              : 'לא הצלחנו לשמור את הרשומה. נסו שוב';
     });
   }
 
@@ -259,11 +270,13 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEdit
-            ? 'עריכת רשומה'
-            : _isCorrection
-                ? 'תיקון רשומה'
-                : 'הוספת טיפול'),
+        title: Text(
+          _isEdit
+              ? 'עריכת רשומה'
+              : _isCorrection
+              ? 'תיקון רשומה'
+              : 'הוספת טיפול',
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -283,85 +296,90 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
               ),
               const SizedBox(height: AppSpace.lg),
             ],
-            const Text('סוג', style: AppText.subtitle),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
+            FormSection(
+              icon: Icons.build_outlined,
+              title: 'הטיפול',
               children: [
-                for (final t in ServiceType.values)
-                  ChoiceChip(
-                    label: Text(t.label),
-                    selected: _type == t,
-                    onSelected: (_) => setState(() => _type = t),
+                Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.sm,
+                  children: [
+                    for (final t in ServiceType.values)
+                      ChoiceChip(
+                        label: Text(t.label),
+                        selected: _type == t,
+                        onSelected: (_) => setState(() => _type = t),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _title,
+                  decoration: const InputDecoration(
+                    labelText: 'מה נעשה',
+                    hintText: 'טיפול 60,000',
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: AppSpace.xl),
-            TextField(
-              controller: _title,
-              decoration: const InputDecoration(
-                labelText: 'מה נעשה',
-                hintText: 'טיפול 60,000',
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'תאריך'),
-                child: Text(
-                  '${_date.day}/${_date.month}/${_date.year}',
-                  style: AppText.body,
+            FormSection(
+              icon: Icons.event_outlined,
+              title: 'מתי ואיפה',
+              children: [
+                DateField(date: _date, onTap: _pickDate),
+                const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _km,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'קילומטראז\''),
                 ),
-              ),
+                const SizedBox(height: AppSpace.lg),
+                // Typing a name freehand stays completely valid — most people
+                // will, and a record without a link is a complete record. Picking
+                // from the list is what turns the name into a page.
+                GarageNameField(
+                  controller: _garage,
+                  onPlaceIdSelected: (id) => _placeId = id,
+                  onAddPlace: _addPlace,
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _km,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'קילומטראז\''),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _cost,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'עלות (₪)'),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            // Typing a name freehand stays completely valid — most people
-            // will, and a record without a link is a complete record. Picking
-            // from the list is what turns the name into a page.
-            GarageNameField(
-              controller: _garage,
-              onPlaceIdSelected: (id) => _placeId = id,
-              onAddPlace: _addPlace,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _notes,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'הערות (לא חובה)'),
-            ),
-            const SizedBox(height: AppSpace.xl),
-            // Not gated on `AppConfig.storageEnabled` any more: since 26/09 a
-            // receipt is a Firestore document, not a Cloud Storage file, so
-            // it works on the free plan (SEC-30).
-            _ReceiptPicker(
-              bytes: _receipt,
-              onPick: _pickReceipt,
-              onClear: () => setState(() => _receipt = null),
+            FormSection(
+              icon: Icons.receipt_long_outlined,
+              title: 'עלות וקבלה',
+              children: [
+                TextField(
+                  controller: _cost,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'עלות (₪)'),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                // Not gated on `AppConfig.storageEnabled` any more: since 26/09 a
+                // receipt is a Firestore document, not a Cloud Storage file, so
+                // it works on the free plan (SEC-30).
+                _ReceiptPicker(
+                  bytes: _receipt,
+                  onPick: _pickReceipt,
+                  onClear: () => setState(() => _receipt = null),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'הערות (לא חובה)',
+                  ),
+                ),
+              ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: AppSpace.lg),
               Container(
                 padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
                   color: colors.errorBg,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Row(
                   children: [
@@ -376,12 +394,14 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: AppSpace.lg),
             ],
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.sm),
             PrimaryButton(
-              label: _isEdit
-                  ? 'שמרו שינויים'
-                  : _isCorrection
+              label:
+                  _isEdit
+                      ? 'שמרו שינויים'
+                      : _isCorrection
                       ? 'שמרו תיקון'
                       : 'שמרו רשומה',
               loading: _saving,
@@ -418,7 +438,8 @@ class _ReceiptPicker extends StatelessWidget {
     if (bytes == null) {
       return OutlinedButton.icon(
         onPressed: onPick,
-        icon: const Icon(Icons.receipt_long_outlined),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        icon: const Icon(Icons.add_photo_alternate_outlined),
         label: const Text('צרף קבלה'),
       );
     }

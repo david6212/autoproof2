@@ -14,6 +14,7 @@ import '../../widgets/guest_prompt_view.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/icon_tile.dart';
 
 class ChatListScreen extends ConsumerWidget {
   const ChatListScreen({super.key});
@@ -33,43 +34,54 @@ class ChatListScreen extends ConsumerWidget {
       // Not the bottom: the list runs on under the shell's glass bar.
       body: SafeArea(
         bottom: false,
-        child: isGuest
-            ? Padding(
-                padding: EdgeInsets.only(bottom: navClearance(context)),
-                child: const GuestPromptView(
-                  icon: Icons.chat_bubble_outline,
-                  title: 'שוחח עם המוכרים',
-                  body: 'התחברו כדי לפתוח שיחות עם בעלי הרכבים.',
+        child:
+            isGuest
+                ? Padding(
+                  padding: EdgeInsets.only(bottom: navClearance(context)),
+                  child: const GuestPromptView(
+                    icon: Icons.chat_bubble_outline,
+                    title: 'שוחח עם המוכרים',
+                    body: 'התחברו כדי לפתוח שיחות עם בעלי הרכבים.',
+                  ),
+                )
+                : chatsAsync.when(
+                  loading: () => const ChatListSkeleton(),
+                  error:
+                      (_, __) => Padding(
+                        padding: EdgeInsets.only(bottom: navClearance(context)),
+                        child: ErrorRetry(
+                          message: 'לא הצלחנו לטעון את השיחות',
+                          onRetry: () => ref.invalidate(userChatsProvider),
+                        ),
+                      ),
+                  data: (chats) {
+                    if (chats.isEmpty) {
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: navClearance(context)),
+                        child: const _EmptyChats(),
+                      );
+                    }
+                    // Cards with their own margin, not divided list tiles — the rest
+                    // of the app puts content on cards over the page colour, and a
+                    // full-bleed white list was the last surface that did not.
+                    return ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpace.lg,
+                        AppSpace.md,
+                        AppSpace.lg,
+                        AppSpace.xl + navClearance(context),
+                      ),
+                      itemCount: chats.length,
+                      itemBuilder:
+                          (context, i) => _ChatTile(
+                            chat: chats[i],
+                            me: me,
+                            onHide:
+                                () => _confirmHide(context, ref, chats[i], me),
+                          ),
+                    );
+                  },
                 ),
-              )
-            : chatsAsync.when(
-          loading: () => const ChatListSkeleton(),
-          error: (_, __) => Padding(
-            padding: EdgeInsets.only(bottom: navClearance(context)),
-            child: ErrorRetry(
-              message: 'לא הצלחנו לטעון את השיחות',
-              onRetry: () => ref.invalidate(userChatsProvider),
-            ),
-          ),
-          data: (chats) {
-            if (chats.isEmpty) {
-              return Padding(padding: EdgeInsets.only(bottom: navClearance(context)), child: const _EmptyChats());
-            }
-            // Cards with their own margin, not divided list tiles — the rest
-            // of the app puts content on cards over the page colour, and a
-            // full-bleed white list was the last surface that did not.
-            return ListView.builder(
-              padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md,
-                  AppSpace.lg, AppSpace.xl + navClearance(context)),
-              itemCount: chats.length,
-              itemBuilder: (context, i) => _ChatTile(
-                chat: chats[i],
-                me: me,
-                onHide: () => _confirmHide(context, ref, chats[i], me),
-              ),
-            );
-          },
-        ),
       ),
     );
   }
@@ -90,34 +102,35 @@ Future<void> _confirmHide(
 ) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
-    builder: (c) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: AppSpace.md),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-            child: Text(
-              'להסיר את השיחה מהרשימה שלכם? היא תישאר אצל הצד השני, ואם '
-              'תגיע הודעה חדשה היא תחזור.',
-              textAlign: TextAlign.center,
-              style: Theme.of(c).textTheme.bodyMedium,
-            ),
+    builder:
+        (c) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: AppSpace.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                child: Text(
+                  'להסיר את השיחה מהרשימה שלכם? היא תישאר אצל הצד השני, ואם '
+                  'תגיע הודעה חדשה היא תחזור.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(c).textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('הסירו מהרשימה'),
+                onTap: () => Navigator.of(c).pop(true),
+              ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('ביטול'),
+                onTap: () => Navigator.of(c).pop(false),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpace.md),
-          ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('הסירו מהרשימה'),
-            onTap: () => Navigator.of(c).pop(true),
-          ),
-          ListTile(
-            leading: const Icon(Icons.close),
-            title: const Text('ביטול'),
-            onTap: () => Navigator.of(c).pop(false),
-          ),
-        ],
-      ),
-    ),
+        ),
   );
   if (ok != true) return;
 
@@ -125,21 +138,19 @@ Future<void> _confirmHide(
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: const Text('השיחה הוסרה מהרשימה'),
-      action: SnackBarAction(
-        label: 'ביטול',
-        onPressed: () => ref.read(hideChatProvider)(chat.id, hide: false),
+    ..showSnackBar(
+      SnackBar(
+        content: const Text('השיחה הוסרה מהרשימה'),
+        action: SnackBarAction(
+          label: 'ביטול',
+          onPressed: () => ref.read(hideChatProvider)(chat.id, hide: false),
+        ),
       ),
-    ));
+    );
 }
 
 class _ChatTile extends StatelessWidget {
-  const _ChatTile({
-    required this.chat,
-    required this.me,
-    required this.onHide,
-  });
+  const _ChatTile({required this.chat, required this.me, required this.onHide});
   final ChatModel chat;
   final String me;
   final VoidCallback onHide;
@@ -164,16 +175,24 @@ class _ChatTile extends StatelessWidget {
       onLongPress: onHide,
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: context.colors.tealLight,
-            backgroundImage: chat.carPhoto.isNotEmpty
-                ? CachedNetworkImageProvider(chat.carPhoto)
-                : null,
-            child: chat.carPhoto.isEmpty
-                ? Icon(Icons.directions_car, color: context.colors.teal)
-                : null,
-          ),
+          // The car, not a person: a rounded square reads as a photo of a
+          // thing, where a circle reads as someone's avatar.
+          chat.carPhoto.isNotEmpty
+              ? ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: CachedNetworkImage(
+                  imageUrl: chat.carPhoto,
+                  width: 52,
+                  height: 52,
+                  fit: BoxFit.cover,
+                  errorWidget:
+                      (_, __, ___) => const IconTile(
+                        icon: Icons.directions_car_rounded,
+                        size: 52,
+                      ),
+                ),
+              )
+              : const IconTile(icon: Icons.directions_car_rounded, size: 52),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
@@ -186,19 +205,24 @@ class _ChatTile extends StatelessWidget {
                 // establishes anyone's identity or ownership. The seller-type
                 // badge on the listing is where classification belongs, with
                 // words attached.
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.subtitle),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.subtitle.copyWith(
+                    fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: AppSpace.xxs),
                 Text(
                   chat.lastMessage.isEmpty ? chat.carTitle : chat.lastMessage,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.bodySm.copyWith(
-                    color: unread
-                        ? context.colors.textPrimary
-                        : context.colors.textMuted,
+                    color:
+                        unread
+                            ? context.colors.textPrimary
+                            : context.colors.textMuted,
                     fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
@@ -212,11 +236,16 @@ class _ChatTile extends StatelessWidget {
               Text(_time(chat.lastMessageAt), style: context.text.micro),
               if (unread) ...[
                 const SizedBox(height: AppSpace.xs + 1),
-                Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                      color: context.colors.teal, shape: BoxShape.circle),
+                Semantics(
+                  label: 'הודעה חדשה',
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: context.colors.tealFill,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -236,11 +265,17 @@ class _EmptyChats extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.chat_bubble_outline,
-              size: 64, color: context.colors.textSubtle),
-          const SizedBox(height: 12),
-          Text('אין עדיין שיחות',
-              style: TextStyle(color: context.colors.textMuted)),
+          const HeroIcon(icon: Icons.chat_bubble_outline_rounded),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            'אין עדיין שיחות',
+            style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            'שיחות עם מוכרים וקונים יופיעו כאן',
+            style: context.text.bodyMuted,
+          ),
         ],
       ),
     );

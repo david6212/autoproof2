@@ -8,6 +8,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../data/models/expense.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/primary_button_widget.dart';
+import '../../widgets/form_section.dart';
 
 /// Logs a running cost, or fixes one already logged.
 ///
@@ -16,11 +17,7 @@ import '../../widgets/primary_button_widget.dart';
 /// evidence shown to a stranger, an expense is the owner's own note to self. A
 /// mistyped refuel should cost one tap to fix, not a correction record.
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({
-    super.key,
-    required this.vehicleId,
-    this.existing,
-  });
+  const AddExpenseScreen({super.key, required this.vehicleId, this.existing});
 
   final String vehicleId;
 
@@ -33,12 +30,15 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   late ExpenseType _type = widget.existing?.type ?? ExpenseType.fuel;
-  late final _amount =
-      TextEditingController(text: widget.existing?.amount.toString() ?? '');
+  late final _amount = TextEditingController(
+    text: widget.existing?.amount.toString() ?? '',
+  );
   late final _litres = TextEditingController(
-      text: widget.existing?.litres?.toStringAsFixed(2) ?? '');
-  late final _km =
-      TextEditingController(text: widget.existing?.km?.toString() ?? '');
+    text: widget.existing?.litres?.toStringAsFixed(2) ?? '',
+  );
+  late final _km = TextEditingController(
+    text: widget.existing?.km?.toString() ?? '',
+  );
   late final _title = TextEditingController(text: widget.existing?.title ?? '');
   late final _notes = TextEditingController(text: widget.existing?.notes ?? '');
   late DateTime _date = widget.existing?.date ?? DateTime.now();
@@ -120,98 +120,106 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
           children: [
-            const Text('סוג', style: AppText.subtitle),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
+            FormSection(
+              icon: Icons.payments_outlined,
+              title: 'ההוצאה',
               children: [
-                for (final t in ExpenseType.values)
-                  ChoiceChip(
-                    label: Text(t.label),
-                    selected: _type == t,
-                    onSelected: (_) => setState(() => _type = t),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.xl),
-            TextField(
-              controller: _amount,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'סכום (₪)'),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'תאריך'),
-                child: Text(
-                  '${_date.day}/${_date.month}/${_date.year}',
-                  style: AppText.body,
+                Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.sm,
+                  children: [
+                    for (final t in ExpenseType.values)
+                      ChoiceChip(
+                        label: Text(t.label),
+                        selected: _type == t,
+                        onSelected: (_) => setState(() => _type = t),
+                      ),
+                  ],
                 ),
-              ),
-            ),
-            if (_isFuel) ...[
-              const SizedBox(height: AppSpace.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _litres,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'ליטרים'),
-                    ),
+                const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _amount,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'סכום (₪)'),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                DateField(date: _date, onTap: _pickDate),
+                if (_isFuel) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _litres,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'ליטרים',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: TextField(
+                          controller: _km,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'ק"מ במד',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpace.md),
-                  Expanded(
-                    child: TextField(
-                      controller: _km,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(labelText: 'ק"מ במד'),
-                    ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    'שני השדות לא חובה — אבל אם תמלאו אותם בכל תדלוק, נוכל לחשב '
+                    'את הצריכה האמיתית של הרכב.',
+                    style: context.text.caption,
                   ),
                 ],
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                'שני השדות לא חובה — אבל אם תמלאו אותם בכל תדלוק, נוכל לחשב '
-                'את הצריכה האמיתית של הרכב.',
-                style: context.text.caption,
-              ),
-            ],
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _title,
-              decoration: InputDecoration(
-                labelText: 'תיאור (לא חובה)',
-                hintText: _isFuel ? 'תחנת דלק' : _type.label,
-              ),
+              ],
             ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _notes,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'הערות (לא חובה)'),
+            FormSection(
+              icon: Icons.notes_rounded,
+              title: 'פרטים נוספים',
+              children: [
+                TextField(
+                  controller: _title,
+                  decoration: InputDecoration(
+                    labelText: 'תיאור (לא חובה)',
+                    hintText: _isFuel ? 'תחנת דלק' : _type.label,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _notes,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'הערות (לא חובה)',
+                  ),
+                ),
+              ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: AppSpace.lg),
               Container(
                 padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
                   color: colors.errorBg,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Text(
                   _error!,
                   style: AppText.bodySm.copyWith(color: colors.errorRed),
                 ),
               ),
+              const SizedBox(height: AppSpace.lg),
             ],
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.sm),
             PrimaryButton(
               label: _isEdit ? 'שמרו שינויים' : 'שמרו',
               loading: _saving,
