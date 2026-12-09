@@ -187,7 +187,7 @@
     box-shadow:0 30px 60px -26px rgb(0 0 0/.7),0 0 0 1px rgb(255 255 255/.08);
     overflow:hidden;
   }
-  .phone--back{transform:scale(var(--s)) translate(26%,-7%) rotate(-7deg);z-index:1}
+  .phone--back{transform:scale(var(--s)) translate(28%,-6%) rotate(-6deg);z-index:1;filter:saturate(.9) brightness(.97)}
   .phone--front{transform:scale(var(--s)) translate(-26%,5%) rotate(3deg);z-index:2}
   .phone__screen{width:100%;height:100%;background:#F8FAF9;overflow:hidden;position:relative;direction:rtl}
   .phone__notch{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:72px;height:7px;border-radius:var(--pill);background:#0E1412;z-index:5}
@@ -429,6 +429,41 @@
   .join__done h3{font-size:1.3rem;font-weight:800;margin-bottom:.4rem}
   .join__done p{color:var(--muted)}
   .hero__sell{display:inline-block;margin-top:.9rem;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
+  /* hero, 12/2026: one accent colour — the plate's own yellow — on the
+     one action that matters. */
+  .btn--accent{background:#F7C600;color:#15171A;box-shadow:0 10px 26px -12px rgb(247 198 0/.7)}
+  .btn--accent:hover{background:#FFD52E}
+  .btn--accent:focus-visible{outline-color:#fff}
+  .hero__sell{text-decoration-color:#F7C600!important;text-decoration-thickness:2px!important}
+
+  /* The demo screen: a check plays itself. Every element's resting style is
+     its FINAL state and the keyframes start it hidden — so with motion
+     turned off the phone simply shows the answer. */
+  .demo{height:100%;display:flex;flex-direction:column;gap:12px;padding:0 0 14px;background:#F8FAF9;position:relative}
+  .demo__top{background:#558B6E;color:#fff;font-size:13px;font-weight:800;padding:30px 14px 14px;text-align:center}
+  .demo__plate{margin:2px 14px 0;display:flex;height:50px;border:2.5px solid #15171A;border-radius:8px;overflow:hidden;background:#F7C600;direction:ltr}
+  .demo__band{width:24px;background:#1C3F94;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px}
+  .demo__num{flex:1;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:800;color:#15171A;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+  .demo__num span{display:inline-block;overflow:hidden;white-space:nowrap;width:136px;border-inline-end:2px solid transparent;animation:dType 10s steps(9,end) infinite}
+  .demo__go{margin:0 14px;background:#F7C600;color:#15171A;font-size:13px;font-weight:800;border-radius:999px;text-align:center;padding:10px;animation:dPress 10s infinite}
+  .demo__steps{list-style:none;margin:2px 18px 0;padding:0;display:grid;gap:7px}
+  .demo__steps li{font-size:12px;color:#294539;display:flex;align-items:center;gap:8px}
+  .demo__steps li::before{content:"";width:15px;height:15px;border-radius:50%;flex:none;background:#558B6E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+  .demo__steps .d1{animation:dS1 10s infinite}.demo__steps .d2{animation:dS2 10s infinite}
+  .demo__steps .d3{animation:dS3 10s infinite}.demo__steps .d4{animation:dS4 10s infinite}
+  .demo__card{margin:2px 14px 0;background:#fff;border:1px solid #E6EAE8;border-radius:14px;padding:11px 12px;box-shadow:0 12px 26px -18px rgb(0 0 0/.45);animation:dCard 10s infinite}
+  .demo__card b{display:block;font-size:15px;color:#1A202C;margin-bottom:6px}
+  .demo__row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:6px 0;border-top:1px solid #EEF1EF}
+  .demo__row span:first-child{color:#5A6169}
+  .demo__row span:last-child{font-weight:800;color:#1A202C;font-variant-numeric:tabular-nums}
+  .demo__tag{position:absolute;bottom:12px;inset-inline-start:14px;font-size:10px;font-weight:800;color:#767C81;background:#EEF1EF;border-radius:6px;padding:2px 7px}
+  @keyframes dType{0%,4%{width:0;border-color:#15171A}22%{width:136px;border-color:#15171A}26%,100%{width:136px;border-color:transparent}}
+  @keyframes dPress{0%,26%{transform:none}28%{transform:scale(.95)}31%,100%{transform:none}}
+  @keyframes dS1{0%,33%{opacity:0;transform:translateY(4px)}36%,94%{opacity:1;transform:none}100%{opacity:0}}
+  @keyframes dS2{0%,39%{opacity:0;transform:translateY(4px)}42%,94%{opacity:1;transform:none}100%{opacity:0}}
+  @keyframes dS3{0%,45%{opacity:0;transform:translateY(4px)}48%,94%{opacity:1;transform:none}100%{opacity:0}}
+  @keyframes dS4{0%,51%{opacity:0;transform:translateY(4px)}54%,94%{opacity:1;transform:none}100%{opacity:0}}
+  @keyframes dCard{0%,58%{opacity:0;transform:translateY(10px) scale(.98)}63%,94%{opacity:1;transform:none}100%{opacity:0}}
   /* design pass, 12/2026 */
   .stats{background:var(--surface);border-bottom:1px solid var(--line)}
   .stats__in{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding-block:clamp(1.4rem,3vw,2rem)}
@@ -513,7 +548,7 @@
             <input class="plate__in" id="plate-in" type="text" inputmode="numeric" maxlength="10"
                    placeholder="12-345-67" aria-label="מספר רישוי" aria-describedby="plate-err" dir="ltr">
           </label>
-          <button class="btn btn--onDark plate__go" id="plate-go" type="submit">בדקו את הרכב</button>
+          <button class="btn btn--accent plate__go" id="plate-go" type="submit">בדקו את הרכב</button>
         </form>
         <p class="plate__err" id="plate-err" role="alert" hidden></p>
         <ul class="assure">
@@ -537,26 +572,6 @@
         <div class="phone phone--back">
           <span class="phone__notch"></span>
           <div class="phone__screen">
-            <div class="splash">
-              <div class="emblem">
-                <svg class="emblem__shield" viewBox="0 0 100 115" fill="none">
-                  <path d="M50 5C75 5 95 18 95 28L95 65C95 92 65 108 50 112C35 108 5 92 5 65L5 28C5 18 25 5 50 5Z" stroke="#558B6E" stroke-width="6" stroke-linejoin="round"/>
-                  <path d="M50 14C70 14 87 25 87 33L87 63C87 85 62 98 50 102C38 98 13 85 13 63L13 33C13 25 30 14 50 14Z" fill="#558B6E"/>
-                </svg>
-                <img class="emblem__car" src="/car.png" alt="">
-                <span class="emblem__badge">
-                  <svg viewBox="0 0 60 60" fill="none"><path d="M12 30L26 44L48 16" stroke="#558B6E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </span>
-              </div>
-              <span class="splash__word">Bonnet<svg viewBox="0 0 60 60" fill="none"><path d="M10 30l14 14 26-30" stroke="#558B6E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span class="splash__tag">הכוח בידיים שלך</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="phone phone--front">
-          <span class="phone__notch"></span>
-          <div class="phone__screen">
             <div class="list">
               <div class="list__top">
                 <div class="list__brand">
@@ -576,6 +591,30 @@
                 <span class="nav-pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16v3h-2.2v-1.6H7.2V19H5v-3Z" fill="#fff"/></svg>הרכב שלי</span>
                 <span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone phone--front">
+          <span class="phone__notch"></span>
+          <div class="phone__screen">
+            <div class="demo">
+              <div class="demo__top">בדיקת רכב לפי מספר רישוי</div>
+              <div class="demo__plate"><span class="demo__band">IL</span><span class="demo__num"><span>12-345-67</span></span></div>
+              <div class="demo__go">בדקו את הרכב</div>
+              <ul class="demo__steps">
+                <li class="d1">מרשם הרכבים</li>
+                <li class="d2">הטסט האחרון והקילומטראז'</li>
+                <li class="d3">ריקולים פתוחים</li>
+                <li class="d4">רכבים שירדו מהכביש</li>
+              </ul>
+              <div class="demo__card">
+                <b>מאזדה 3 · 2019</b>
+                <div class="demo__row"><span>טסט אחרון</span><span>14/03/2026</span></div>
+                <div class="demo__row"><span>קילומטראז' בטסט</span><span>84,212 ק"מ</span></div>
+                <div class="demo__row"><span>ריקולים פתוחים</span><span>אין במאגר</span></div>
+              </div>
+              <span class="demo__tag">הדגמה</span>
             </div>
           </div>
         </div>

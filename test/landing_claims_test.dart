@@ -68,4 +68,16 @@ void main() {
     expect(page, contains('<b>4 מיליון+</b>'));
     expect(page, contains('<b>5</b><span>מאגרים של משרד התחבורה'));
   });
+
+  test('the playing check in the hero says it is a demo', () {
+    final demo = page.substring(page.indexOf('<div class="demo">'),
+        page.indexOf('<span class="demo__tag">'));
+    expect(page, contains('<span class="demo__tag">הדגמה</span>'));
+    // Same made-up car as the sample card, so the page tells one story.
+    expect(demo, contains('מאזדה 3 · 2019'));
+    expect(demo, contains('84,212'));
+    // With motion off it must still show the answer: the global rule turns
+    // every animation off, and the resting styles are the final frame.
+    expect(page, contains('@media (prefers-reduced-motion:reduce){*{animation:none!important'));
+  });
 }
