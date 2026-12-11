@@ -24,6 +24,9 @@ import '../../widgets/app_card.dart';
 import '../../widgets/step_progress_widget.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/app_dimens.dart';
+import '../../widgets/form_section.dart';
+import '../../widgets/icon_tile.dart';
 
 class CreateListingScreen extends ConsumerWidget {
   const CreateListingScreen({super.key});
@@ -44,8 +47,7 @@ class CreateListingScreen extends ConsumerWidget {
           final repo = ref.read(carRepositoryProvider);
           final published = await repo.getCarById(state.publishedId!);
           if (published == null) return;
-          final vehicleId =
-              await ref.read(documentListingProvider)(published);
+          final vehicleId = await ref.read(documentListingProvider)(published);
           if (vehicleId == null || !context.mounted) return;
           ref.read(createListingControllerProvider.notifier).reset();
           context.go('/vehicle/$vehicleId');
@@ -67,9 +69,11 @@ class CreateListingScreen extends ConsumerWidget {
         leading: IconButton(
           icon: Icon(onFirstStep ? Icons.close : Icons.arrow_back),
           tooltip: onFirstStep ? 'חזרה לרכבים למכירה' : 'שלב קודם',
-          onPressed: onFirstStep
-              ? () => popOrHome(context)
-              : () => ref.read(createListingControllerProvider.notifier).back(),
+          onPressed:
+              onFirstStep
+                  ? () => popOrHome(context)
+                  : () =>
+                      ref.read(createListingControllerProvider.notifier).back(),
         ),
       ),
       body: SafeArea(
@@ -139,7 +143,8 @@ class _StepCarState extends ConsumerState<_StepCar> {
   void initState() {
     super.initState();
     _name = TextEditingController(
-        text: ref.read(sellerVerificationControllerProvider).name);
+      text: ref.read(sellerVerificationControllerProvider).name,
+    );
   }
 
   @override
@@ -174,13 +179,11 @@ class _StepCarState extends ConsumerState<_StepCar> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('הרכב שלכם', style: AppText.h3),
-                const SizedBox(height: 4),
-                Text(
-                  'נמשוך את הפרטים ממרשם הרכב כדי שלא תצטרך להקליד אותם',
-                  style: context.text.bodySmMuted,
+                const _StepTitle(
+                  'הרכב שלכם',
+                  subtitle:
+                      'נמשוך את הפרטים ממרשם הרכב כדי שלא תצטרך להקליד אותם',
                 ),
-                const SizedBox(height: 16),
                 if (needsName) ...[
                   Text('אני מוכר בתור', style: context.text.caption),
                   const SizedBox(height: 8),
@@ -262,14 +265,17 @@ class _StepCarState extends ConsumerState<_StepCar> {
         _BottomBar(
           label: car == null ? 'בדקו במרשם' : 'המשיכו',
           loading: v.loading,
-          onPressed: car == null
-              ? (_plate.text.trim().length >= 5 ? _verify : null)
-              : (ref
-                      .read(createListingControllerProvider.notifier)
-                      .carValid(needsName: needsName)
-                  ? () =>
-                      ref.read(createListingControllerProvider.notifier).next()
-                  : null),
+          onPressed:
+              car == null
+                  ? (_plate.text.trim().length >= 5 ? _verify : null)
+                  : (ref
+                          .read(createListingControllerProvider.notifier)
+                          .carValid(needsName: needsName)
+                      ? () =>
+                          ref
+                              .read(createListingControllerProvider.notifier)
+                              .next()
+                      : null),
         ),
       ],
     );
@@ -298,28 +304,58 @@ class _RoleRow extends StatelessWidget {
     SellerType.dealer: 'סוחר',
   };
 
+  static const _icons = <SellerType, IconData>{
+    SellerType.private: Icons.person_outline_rounded,
+    SellerType.agent: Icons.handshake_outlined,
+    SellerType.dealer: Icons.storefront_outlined,
+  };
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         for (final entry in _labels.entries) ...[
           Expanded(
-            child: GestureDetector(
-              onTap: enabled ? () => onChanged(entry.key) : null,
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                borderColor: selected == entry.key
-                    ? context.colors.tealFill
-                    : context.colors.cardBorder,
-                borderWidth: selected == entry.key ? 2 : 1,
-                child: Text(
-                  entry.value,
-                  textAlign: TextAlign.center,
-                  style: AppText.bodySm.copyWith(
-                    fontWeight: selected == entry.key
-                        ? FontWeight.bold
-                        : FontWeight.normal,
-                    color: enabled ? null : context.colors.textMuted,
+            // Semantics: a bare GestureDetector said neither "button" nor
+            // which role was chosen.
+            child: Semantics(
+              button: true,
+              selected: selected == entry.key,
+              enabled: enabled,
+              child: GestureDetector(
+                onTap: enabled ? () => onChanged(entry.key) : null,
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  color:
+                      selected == entry.key ? context.colors.tealLight : null,
+                  borderColor:
+                      selected == entry.key
+                          ? context.colors.tealFill
+                          : context.colors.cardBorder,
+                  borderWidth: selected == entry.key ? 2 : 1,
+                  child: Column(
+                    children: [
+                      Icon(
+                        _icons[entry.key],
+                        size: 22,
+                        color:
+                            selected == entry.key
+                                ? context.colors.tealText2
+                                : context.colors.textMuted,
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        entry.value,
+                        textAlign: TextAlign.center,
+                        style: AppText.bodySm.copyWith(
+                          fontWeight:
+                              selected == entry.key
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                          color: enabled ? null : context.colors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -343,7 +379,7 @@ class _InlineError extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: context.colors.errorBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,10 +429,8 @@ class _StepPhotos extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // h3 across all three steps. The step bar above already says
-                // where you are; the title does not also need to shout.
-                const Text('תמונות של הרכב', style: AppText.h3),
-                const SizedBox(height: 4),
+                // One title style across the four steps ([_StepTitle]).
+                const _StepTitle('תמונות של הרכב'),
                 // The app stars out the plate everywhere it prints it. A photo
                 // it cannot read defeats that in one tap, and the seller is
                 // the only one who can decide what to do about it.
@@ -433,10 +467,10 @@ class _StepPhotos extends ConsumerWidget {
                     child: GridView.builder(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                      ),
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          ),
                       itemCount: photos.length + 1,
                       itemBuilder: (context, i) {
                         if (i == photos.length) {
@@ -458,9 +492,10 @@ class _StepPhotos extends ConsumerWidget {
         ),
         _BottomBar(
           label: 'המשיכו',
-          onPressed: !AppConfig.storageEnabled || photos.isNotEmpty
-              ? () => notifier.next()
-              : null,
+          onPressed:
+              !AppConfig.storageEnabled || photos.isNotEmpty
+                  ? () => notifier.next()
+                  : null,
         ),
       ],
     );
@@ -475,19 +510,29 @@ class _AddTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
         decoration: BoxDecoration(
           color: context.colors.tealLight,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: context.colors.teal),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: context.colors.tealFill, width: 1.5),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_a_photo_outlined, color: context.colors.teal),
-            const SizedBox(height: 4),
-            Text('הוסיפו', style: TextStyle(color: context.colors.tealText2, fontSize: 12.5)),
+            Icon(
+              Icons.add_a_photo_outlined,
+              size: 26,
+              color: context.colors.tealText2,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'הוסיפו',
+              style: AppText.bodySm.copyWith(
+                color: context.colors.tealText2,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       ),
@@ -509,7 +554,7 @@ class _PhotoThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -523,29 +568,44 @@ class _PhotoThumb extends StatelessWidget {
             },
           ),
           if (isCover)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
+            PositionedDirectional(
+              bottom: AppSpace.xs,
+              start: AppSpace.xs,
               child: Container(
-                color: context.colors.tealDark.withValues(alpha: 0.8),
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: context.colors.tealFill,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
                 child: Text(
                   'שער',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.colors.onBrand, fontSize: 11.5),
+                  style: TextStyle(
+                    color: context.colors.onBrand,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
+          // An IconButton, not a 24px GestureDetector: a real touch target,
+          // and a name for a screen reader.
           Positioned(
-            top: 2,
-            left: 2,
-            child: GestureDetector(
-              onTap: onRemove,
-              child: CircleAvatar(
-                radius: 12,
+            top: 0,
+            left: 0,
+            child: IconButton(
+              tooltip: 'הסירו תמונה',
+              onPressed: onRemove,
+              icon: CircleAvatar(
+                radius: 13,
                 backgroundColor: Colors.black54,
-                child: Icon(Icons.close, size: 14, color: context.colors.onBrand),
+                child: Icon(
+                  Icons.close,
+                  size: 15,
+                  color: context.colors.onBrand,
+                ),
               ),
             ),
           ),
@@ -574,8 +634,17 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
   late final TextEditingController _description;
 
   static const _areas = [
-    'תל אביב', 'ירושלים', 'חיפה', 'ראשון לציון', 'פתח תקווה',
-    'באר שבע', 'נתניה', 'אשדוד', 'רמת גן', 'הרצליה', 'אחר',
+    'תל אביב',
+    'ירושלים',
+    'חיפה',
+    'ראשון לציון',
+    'פתח תקווה',
+    'באר שבע',
+    'נתניה',
+    'אשדוד',
+    'רמת גן',
+    'הרצליה',
+    'אחר',
   ];
   String? _area;
 
@@ -614,93 +683,98 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
               children: [
                 // Step 2 was the only step without a title, so the flow read
                 // as "add photos" → a form with no name → "review".
-                const Text('פרטי הרכב', style: AppText.h3),
-                const SizedBox(height: 12),
+                const _StepTitle('פרטי הרכב'),
                 _ReadOnlyCarCard(car: car),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _price,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
+                const SizedBox(height: AppSpace.lg),
+                FormSection(
+                  icon: Icons.sell_outlined,
+                  title: 'מחיר וקילומטראז\'',
+                  children: [
+                    TextField(
+                      controller: _price,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (v) {
+                        notifier.setPrice(v);
+                        setState(() {});
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'מחיר (₪)',
+                        hintText: '95000',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _km,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (v) {
+                        notifier.setKm(v);
+                        setState(() {});
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'קילומטראז\'',
+                        hintText: '45000',
+                      ),
+                    ),
+                    // The official reading is offered as context, and deliberately
+                    // NOT filled in. It is the number the app cross-checks the
+                    // listing against, so pre-filling it would hand the seller a
+                    // value that passes our own check by construction — and it is
+                    // stale by design, since the car has been driven since the
+                    // test. Shown, so nobody has to look it up; typed, so the
+                    // number in the listing is one a person stood behind.
+                    if ((car.lastTestKm ?? 0) > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'בטסט האחרון נרשמו ${_kmFmt.format(car.lastTestKm)} ק"מ',
+                        style: context.text.bodySmMuted,
+                      ),
+                    ],
                   ],
-                  onChanged: (v) {
-                    notifier.setPrice(v);
-                    setState(() {});
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'מחיר (₪)',
-                    hintText: '95000',
-                  ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _km,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
+                FormSection(
+                  icon: Icons.notes_rounded,
+                  title: 'אזור ותיאור',
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: _area,
+                      decoration: const InputDecoration(labelText: 'אזור'),
+                      items: [
+                        for (final a in _areas)
+                          DropdownMenuItem(value: a, child: Text(a)),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _area = v);
+                        notifier.setArea(v ?? '');
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _description,
+                      maxLines: 4,
+                      maxLength: 600,
+                      onChanged: notifier.setDescription,
+                      decoration: const InputDecoration(
+                        labelText: 'כמה מילים על הרכב',
+                        hintText:
+                            'למשל: רכב שמור, טופל תמיד במוסך מורשה, ללא תאונות, צמיגים חדשים…',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _reason,
+                      maxLines: 3,
+                      onChanged: notifier.setReason,
+                      decoration: const InputDecoration(
+                        labelText: 'סיבת המכירה',
+                        hintText: 'למשל: עוברים לרכב גדול יותר',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
                   ],
-                  onChanged: (v) {
-                    notifier.setKm(v);
-                    setState(() {});
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'קילומטראז\'',
-                    hintText: '45000',
-                  ),
                 ),
-                // The official reading is offered as context, and deliberately
-                // NOT filled in. It is the number the app cross-checks the
-                // listing against, so pre-filling it would hand the seller a
-                // value that passes our own check by construction — and it is
-                // stale by design, since the car has been driven since the
-                // test. Shown, so nobody has to look it up; typed, so the
-                // number in the listing is one a person stood behind.
-                if ((car.lastTestKm ?? 0) > 0) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'בטסט האחרון נרשמו ${_kmFmt.format(car.lastTestKm)} ק"מ',
-                    style: context.text.bodySmMuted,
-                  ),
-                ],
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: _area,
-                  decoration: const InputDecoration(labelText: 'אזור'),
-                  items: [
-                    for (final a in _areas)
-                      DropdownMenuItem(value: a, child: Text(a)),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _area = v);
-                    notifier.setArea(v ?? '');
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _description,
-                  maxLines: 4,
-                  maxLength: 600,
-                  onChanged: notifier.setDescription,
-                  decoration: const InputDecoration(
-                    labelText: 'כמה מילים על הרכב',
-                    hintText:
-                        'למשל: רכב שמור, טופל תמיד במוסך מורשה, ללא תאונות, צמיגים חדשים…',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _reason,
-                  maxLines: 3,
-                  onChanged: notifier.setReason,
-                  decoration: const InputDecoration(
-                    labelText: 'סיבת המכירה',
-                    hintText: 'למשל: עוברים לרכב גדול יותר',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 16),
               ],
             ),
           ),
@@ -721,30 +795,34 @@ class _ReadOnlyCarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
         color: context.colors.tealLight,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Row(
         children: [
-          Icon(Icons.lock_outline, color: context.colors.teal),
-          const SizedBox(width: 12),
+          // The car is from the registry and cannot be edited — the lock
+          // says so; the tile makes it the card's anchor.
+          const IconTile(icon: Icons.lock_outline_rounded, size: 44),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   car.title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
+                  style: AppText.title.copyWith(
+                    fontWeight: FontWeight.w800,
                     color: context.colors.tealText,
                   ),
                 ),
                 Text(
                   '${car.year} · ${car.fuelType} · ${AppStrings.verifiedSellerBadge}',
-                  style:
-                      TextStyle(fontSize: 12.5, color: context.colors.tealText2),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.colors.tealText2,
+                  ),
                 ),
               ],
             ),
@@ -779,8 +857,7 @@ class _StepReview extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('סקירה ואישור', style: AppText.h3),
-                const SizedBox(height: 12),
+                const _StepTitle('סקירה ואישור'),
                 // One card with hairlines between the rows, rather than eight
                 // free-floating lines. A summary is a single object — this is
                 // the last thing the seller reads before publishing, and it
@@ -790,26 +867,32 @@ class _StepReview extends ConsumerWidget {
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
-                      for (final (i, (label, value)) in <(String, String)>[
-                        ('רכב', car.title),
-                        ('שנה', '${car.year}'),
-                        ('מחיר',
-                            MoneyFormatter.format(
-                                double.tryParse(s.price) ?? 0)),
-                        ('קילומטראז\'',
-                            '${_fmt.format(int.tryParse(s.km) ?? 0)} ק"מ'),
-                        ('אזור', s.area),
-                        ('תמונות', '${s.photos.length}'),
-                        if (s.description.isNotEmpty)
-                          ('על הרכב', s.description),
-                        if (s.reason.isNotEmpty)
-                          ('סיבת המכירה', s.reason),
-                      ].indexed) ...[
+                      for (final (i, (label, value))
+                          in <(String, String)>[
+                            ('רכב', car.title),
+                            ('שנה', '${car.year}'),
+                            (
+                              'מחיר',
+                              MoneyFormatter.format(
+                                double.tryParse(s.price) ?? 0,
+                              ),
+                            ),
+                            (
+                              'קילומטראז\'',
+                              '${_fmt.format(int.tryParse(s.km) ?? 0)} ק"מ',
+                            ),
+                            ('אזור', s.area),
+                            ('תמונות', '${s.photos.length}'),
+                            if (s.description.isNotEmpty)
+                              ('על הרכב', s.description),
+                            if (s.reason.isNotEmpty) ('סיבת המכירה', s.reason),
+                          ].indexed) ...[
                         if (i > 0)
                           Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: context.colors.cardBorder),
+                            height: 1,
+                            thickness: 1,
+                            color: context.colors.cardBorder,
+                          ),
                         _reviewRow(context, label, value),
                       ],
                     ],
@@ -817,20 +900,28 @@ class _StepReview extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpace.md),
                   decoration: BoxDecoration(
                     color: context.colors.tealLight,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.verified, color: context.colors.teal, size: 18),
+                      // The badge's own shield, so the note shows the mark it
+                      // describes. tealText2: teal on tealLight is a dim icon.
+                      Icon(
+                        Icons.verified_user,
+                        color: context.colors.tealText2,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'תג "נתונים ממרשם הרכב" והסיווג שבחרתם יוצגו במודעה',
                           style: TextStyle(
-                              color: context.colors.tealText2, fontSize: 13),
+                            color: context.colors.tealText2,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
@@ -842,10 +933,12 @@ class _StepReview extends ConsumerWidget {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: context.colors.errorBg,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
-                    child: Text(s.error!,
-                        style: TextStyle(color: context.colors.errorRed)),
+                    child: Text(
+                      s.error!,
+                      style: TextStyle(color: context.colors.errorRed),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -875,9 +968,10 @@ class _StepReview extends ConsumerWidget {
           // A phone is required to publish and always was. It used to be
           // demanded before the seller had seen a single screen of their own
           // listing; here the reason for it is on the screen above.
-          label: !signedIn
-              ? 'התחברות ופרסום'
-              : (needsPhone ? 'אימות טלפון ופרסום' : 'פרסמו מודעה'),
+          label:
+              !signedIn
+                  ? 'התחברות ופרסום'
+                  : (needsPhone ? 'אימות טלפון ופרסום' : 'פרסמו מודעה'),
           loading: s.publishing,
           onPressed: () async {
             // Both of these are the same idea as the phone gate: ask at the
@@ -895,8 +989,7 @@ class _StepReview extends ConsumerWidget {
             // occasionally worse. Either way the seller gets to see the two
             // numbers before the listing goes out.
             final warning = notifier.kmWarning;
-            if (warning != null &&
-                !await _confirmKm(context, warning)) {
+            if (warning != null && !await _confirmKm(context, warning)) {
               return;
             }
             notifier.publish();
@@ -911,49 +1004,47 @@ class _StepReview extends ConsumerWidget {
   Future<bool> _confirmKm(BuildContext context, String warning) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: Icon(Icons.speed, color: dialogContext.colors.warnText),
-        title: const Text('לבדוק את הקילומטראז\''),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(warning, style: AppText.body),
-            const SizedBox(height: 12),
-            Text(
-              'ייתכן שזו טעות הקלדה. אם המספר נכון — למשל לאחר החלפת מד אוץ — '
-              'אפשר להמשיך, וההפרש יוצג לקונים לצד הנתון הרשמי.',
-              style: dialogContext.text.bodySmMuted,
+      builder:
+          (dialogContext) => AlertDialog(
+            icon: Icon(Icons.speed, color: dialogContext.colors.warnText),
+            title: const Text('לבדוק את הקילומטראז\''),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(warning, style: AppText.body),
+                const SizedBox(height: 12),
+                Text(
+                  'ייתכן שזו טעות הקלדה. אם המספר נכון — למשל לאחר החלפת מד אוץ — '
+                  'אפשר להמשיך, וההפרש יוצג לקונים לצד הנתון הרשמי.',
+                  style: dialogContext.text.bodySmMuted,
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('חזרה לתיקון'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('חזרה לתיקון'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('המספר נכון, פרסם'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('המספר נכון, פרסם'),
-          ),
-        ],
-      ),
     );
     return ok ?? false;
   }
 
   Widget _reviewRow(BuildContext context, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // No colon: the divider and the alignment already separate the two,
           // and eight colons down a card is visual noise.
-          SizedBox(
-            width: 92,
-            child: Text(label, style: context.text.caption),
-          ),
+          SizedBox(width: 92, child: Text(label, style: context.text.caption)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -996,20 +1087,14 @@ class _PublishedScreenState extends State<_PublishedScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: context.colors.tealLight,
-                  shape: BoxShape.circle,
-                ),
-                // The bare mark, not `check_circle` — a filled ring inside a
-                // filled ring was two circles saying the same thing.
-                child: Icon(Icons.check,
-                    size: 34, color: context.colors.tealText),
+              // The bare mark, not `check_circle` — a filled ring inside a
+              // filled ring was two circles saying the same thing.
+              const HeroIcon(icon: Icons.check_rounded),
+              const SizedBox(height: AppSpace.xl),
+              Text(
+                'המודעה פורסמה!',
+                style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 20),
-              const Text('המודעה פורסמה!', style: AppText.h2),
               const SizedBox(height: 8),
               Text(
                 'הרכב שלכם זמין כעת לקונים ב-BonnetCheck',
@@ -1019,11 +1104,29 @@ class _PublishedScreenState extends State<_PublishedScreen> {
               const SizedBox(height: 24),
               const Row(
                 children: [
-                  Expanded(child: _Stat(label: 'צפיות', value: '0')),
+                  Expanded(
+                    child: _Stat(
+                      icon: Icons.visibility_outlined,
+                      label: 'צפיות',
+                      value: '0',
+                    ),
+                  ),
                   SizedBox(width: 10),
-                  Expanded(child: _Stat(label: 'שמירות', value: '0')),
+                  Expanded(
+                    child: _Stat(
+                      icon: Icons.check_rounded,
+                      label: 'שמירות',
+                      value: '0',
+                    ),
+                  ),
                   SizedBox(width: 10),
-                  Expanded(child: _Stat(label: 'הודעות', value: '0')),
+                  Expanded(
+                    child: _Stat(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      label: 'הודעות',
+                      value: '0',
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 32),
@@ -1062,7 +1165,8 @@ class _PublishedScreenState extends State<_PublishedScreen> {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.icon, required this.label, required this.value});
+  final IconData icon;
   final String label;
   final String value;
 
@@ -1074,18 +1178,50 @@ class _Stat extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       child: Column(
         children: [
-          Text(value, style: AppText.h3),
+          IconTile(icon: icon, size: 30),
+          const SizedBox(height: AppSpace.sm),
+          Text(value, style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.micro),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.micro,
+          ),
         ],
       ),
     );
   }
 }
 
+// ---------------- Shared step title ----------------
+
+/// The one title style for all four steps. They had been h3 and lighter than
+/// every other screen after the 12/2026 redesign; the step bar above says
+/// where you are, this says what the step is for.
+class _StepTitle extends StatelessWidget {
+  const _StepTitle(this.title, {this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(subtitle!, style: context.text.bodySmMuted),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 // ---------------- Shared bottom bar ----------------
 

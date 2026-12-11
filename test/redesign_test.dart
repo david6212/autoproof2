@@ -348,4 +348,29 @@ void main() {
       });
     }
   });
+
+  group('pass 5 — the publish flow', () {
+    final src = File('lib/presentation/screens/seller/create_listing_screen.dart')
+        .readAsStringSync();
+
+    test('all four steps use the one step title', () {
+      // Formatting-proof: drop whitespace, then look for the call.
+      final flat = src.replaceAll(RegExp(r'\s'), '');
+      for (final t in ['הרכבשלכם', 'תמונותשלהרכב', 'פרטיהרכב', 'סקירהואישור']) {
+        expect(flat, contains("_StepTitle('$t'"), reason: t);
+      }
+    });
+
+    test('role choice and photo removal are named buttons', () {
+      final role = src.substring(src.indexOf('class _RoleRow'), src.indexOf('class _InlineError'));
+      expect(role, contains('selected: selected == entry.key'));
+      final thumb = src.substring(src.indexOf('class _PhotoThumb'));
+      expect(thumb, contains("tooltip: 'הסירו תמונה'"));
+    });
+
+    test('the price step is grouped', () {
+      final details = src.substring(src.indexOf('class _StepDetailsState'), src.indexOf('class _ReadOnlyCarCard'));
+      expect('FormSection('.allMatches(details).length, 2);
+    });
+  });
 }
