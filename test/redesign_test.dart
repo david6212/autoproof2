@@ -399,4 +399,29 @@ void main() {
       expect(mine, contains("'\${car.serviceCount}'"));
     });
   });
+
+  group('pass 7 — seller home', () {
+    final src = File('lib/presentation/screens/seller/seller_home_screen.dart')
+        .readAsStringSync();
+    final code = src
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+
+    test('tips give advice, not unmeasured statistics or fear', () {
+      expect(code.contains('פי 3'), isFalse,
+          reason: 'the app does not count views; nobody measured this');
+      expect(code.contains('לאבד'), isFalse, reason: 'loss framing is off-limits');
+    });
+
+    test('nobody is greeted by a role', () {
+      expect(code.contains(": 'מוכר'"), isFalse);
+    });
+
+    test('the listing card ripples inside the card', () {
+      final card = code.substring(code.indexOf('class _ActiveListingCard'));
+      expect(card.contains('InkWell('), isFalse);
+      expect(card, contains("onTap: () => context.go('/seller/listing')"));
+    });
+  });
 }
