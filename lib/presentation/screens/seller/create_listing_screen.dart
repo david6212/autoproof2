@@ -1102,34 +1102,9 @@ class _PublishedScreenState extends State<_PublishedScreen> {
                 style: context.text.bodySmMuted,
               ),
               const SizedBox(height: 24),
-              const Row(
-                children: [
-                  Expanded(
-                    child: _Stat(
-                      icon: Icons.visibility_outlined,
-                      label: 'צפיות',
-                      value: '0',
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: _Stat(
-                      icon: Icons.check_rounded,
-                      label: 'שמירות',
-                      value: '0',
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: _Stat(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      label: 'הודעות',
-                      value: '0',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
+              // No view/save/message counters here. There were three zeros,
+              // and nothing in the app has ever counted views or saves — they
+              // were never going to move. "המודעה שלי" shows the real ones.
               // Offered here rather than buried in the passport, because this
               // is the moment a seller is thinking about what makes their car
               // worth the asking price — and a documented history is the one
@@ -1159,36 +1134,6 @@ class _PublishedScreenState extends State<_PublishedScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.label, required this.value});
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    // A bordered tile rather than a bare number, so three zeros on a blank
-    // screen read as counters waiting to move rather than as an error.
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      child: Column(
-        children: [
-          IconTile(icon: icon, size: 30),
-          const SizedBox(height: AppSpace.sm),
-          Text(value, style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.micro,
-          ),
-        ],
       ),
     );
   }

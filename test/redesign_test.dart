@@ -373,4 +373,30 @@ void main() {
       expect('FormSection('.allMatches(details).length, 2);
     });
   });
+
+  group('pass 6 — my listing shows only numbers the app has', () {
+    final mine = File('lib/presentation/screens/seller/my_listing_screen.dart')
+        .readAsStringSync();
+    final publish = File('lib/presentation/screens/seller/create_listing_screen.dart')
+        .readAsStringSync();
+    String code(String s) => s
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+
+    test('no counters for views or saves — nothing records them', () {
+      for (final src in [code(mine), code(publish)]) {
+        expect(src.contains("'צפיות'"), isFalse);
+        expect(src.contains("'מתעניינים'"), isFalse);
+        expect(src.contains("'שמירות'"), isFalse);
+      }
+      expect(code(mine).contains('כאן יופיעו קונים'), isFalse,
+          reason: 'a placeholder for a feature that does not exist');
+    });
+
+    test('the stats it does show are counted from real data', () {
+      expect(mine, contains('c.carId == car.id'));
+      expect(mine, contains("'\${car.serviceCount}'"));
+    });
+  });
 }

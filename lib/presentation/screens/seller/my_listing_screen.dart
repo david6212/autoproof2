@@ -12,9 +12,10 @@ import '../../widgets/registry_refresh_card.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/share_listing_button.dart';
 import '../../../core/theme/app_dimens.dart';
-import '../../widgets/saved_check_icon.dart';
 import '../../widgets/error_retry.dart';
 import '../../providers/vehicle_provider.dart';
+import '../../widgets/icon_tile.dart';
+import '../../providers/chat_provider.dart';
 
 class MyListingScreen extends ConsumerWidget {
   const MyListingScreen({super.key});
@@ -28,10 +29,11 @@ class MyListingScreen extends ConsumerWidget {
       body: SafeArea(
         child: listingAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => ErrorRetry(
-            message: 'לא הצלחנו לטעון את המודעה',
-            onRetry: () => ref.invalidate(activeCarsProvider),
-          ),
+          error:
+              (_, __) => ErrorRetry(
+                message: 'לא הצלחנו לטעון את המודעה',
+                onRetry: () => ref.invalidate(activeCarsProvider),
+              ),
           data: (car) => car == null ? const _Empty() : _Content(car: car),
         ),
       ),
@@ -43,14 +45,22 @@ class _Content extends ConsumerWidget {
   const _Content({required this.car});
   final CarModel car;
 
-
-  int get _daysActive =>
-      DateTime.now().difference(car.createdAt).inDays;
+  int get _daysActive => DateTime.now().difference(car.createdAt).inDays;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Conversations about THIS car, from the chats the seller already has.
+    // Counted, not invented: until 12/2026 this row showed "צפיות —" and
+    // "מתעניינים —", counters for things the app has never recorded.
+    final chats =
+        ref
+            .watch(userChatsProvider)
+            .valueOrNull
+            ?.where((c) => c.carId == car.id)
+            .length;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.lg),
       children: [
         // The seller is the only one who can refresh what buyers see from the
         // registry, because the refresh needs the plate.
@@ -62,98 +72,216 @@ class _Content extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                height: 160,
-                child: car.coverPhoto == null
-                    ? Container(
-                        color: context.colors.tealLight,
-                        child: Icon(Icons.directions_car,
-                            size: 56, color: context.colors.teal))
-                    : CachedNetworkImage(
-                        imageUrl: car.coverPhoto!, fit: BoxFit.cover),
+                height: 180,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    car.coverPhoto == null
+                        ? Container(
+                          color: context.colors.tealLight,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.directions_car_rounded,
+                            size: 56,
+                            color: context.colors.tealText2,
+                          ),
+                        )
+                        : CachedNetworkImage(
+                          imageUrl: car.coverPhoto!,
+                          fit: BoxFit.cover,
+                        ),
+                    PositionedDirectional(
+                      top: AppSpace.md,
+                      start: AppSpace.md,
+                      child: _LivePill(days: _daysActive),
+                    ),
+                  ],
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(car.title,
-                          style: AppText.h3),
+                    Text(
+                      car.title,
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    Text(MoneyFormatter.format(car.price),
-                        style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: context.colors.tealText2)),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      MoneyFormatter.format(car.price),
+                      textDirection: TextDirection.ltr,
+                      style: AppText.h2.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: context.colors.tealText2,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
         Row(
           children: [
-            const _Stat(
-                icon: Icons.remove_red_eye_outlined,
-                label: 'צפיות',
-                value: '—'),
             _Stat(
-                icon: Icons.check_rounded,
-                iconWidget: SavedCheckIcon(
-                    size: 20, color: context.colors.teal),
-                label: 'מתעניינים',
-                value: '—'),
+              icon: Icons.calendar_today_outlined,
+              label: 'ימים באוויר',
+              value: '$_daysActive',
+            ),
             _Stat(
-                icon: Icons.calendar_today_outlined,
-                label: 'ימים פעילה',
-                value: '$_daysActive'),
+              icon: Icons.chat_bubble_outline_rounded,
+              label: 'שיחות',
+              value: chats == null ? '—' : '$chats',
+            ),
+            _Stat(
+              icon: Icons.build_outlined,
+              label: 'טיפולים מתועדים',
+              value: '${car.serviceCount}',
+            ),
           ],
         ),
-        const SizedBox(height: 24),
-        Text('מי מתעניין ברכב שלכם',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, color: context.colors.textPrimary)),
-        const SizedBox(height: 8),
-        AppCard(
-          padding: const EdgeInsets.all(20),
-          radius: AppRadius.sm,
-          child: Center(
-            child: Text('כאן יופיעו קונים שמתעניינים ברכב שלכם',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.colors.textMuted)),
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.xl),
         // The seller is the one with a reason to spread their own listing,
         // so this gets a full-width button rather than an icon.
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: context.colors.tealFill,
-            minimumSize: const Size.fromHeight(48),
+            minimumSize: const Size.fromHeight(52),
           ),
           icon: const Icon(Icons.ios_share),
           label: const Text('שתפו את המודעה'),
           onPressed: () => shareListing(context, car),
         ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: context.colors.tealText2,
-            side: BorderSide(color: context.colors.teal),
-            minimumSize: const Size.fromHeight(48),
+        const SizedBox(height: AppSpace.md),
+        AppCard(
+          padding: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _ActionRow(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'הצ\'אטים שלי',
+                onTap: () => context.go('/chats'),
+              ),
+              Divider(height: 1, color: context.colors.cardBorder),
+              // The seller's own way in to the history. Reachable from the
+              // listing rather than only from the garage, because somebody
+              // who published the ordinary way has no reason to look in the
+              // garage at all.
+              _DocumentServicesButton(car: car),
+            ],
           ),
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('הצ\'אטים שלי'),
-          onPressed: () => context.go('/chats'),
         ),
-        const SizedBox(height: 10),
-        // The seller's own way in to the history. Reachable from the listing
-        // rather than only from the garage, because somebody who published the
-        // ordinary way has no reason to look in the garage at all.
-        _DocumentServicesButton(car: car),
-        const SizedBox(height: 24),
+        if (car.serviceCount == 0) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            'מודעה עם היסטוריית טיפולים מתועדת אומרת לקונה משהו שהתיאור לא '
+            'יכול לומר.',
+            style: context.text.caption,
+          ),
+        ],
+        const SizedBox(height: AppSpace.xl),
         _SellerActions(carId: car.id),
       ],
+    );
+  }
+}
+
+/// "Live · N days", on the photo. A fact about the listing, in the place a
+/// seller looks first.
+class _LivePill extends StatelessWidget {
+  const _LivePill({required this.days});
+  final int days;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.xs,
+      ),
+      decoration: BoxDecoration(
+        color: context.colors.tealFill,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: context.colors.onBrand,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs + 2),
+          Text(
+            days == 0
+                ? 'פעילה · עלתה היום'
+                : days == 1
+                    ? 'פעילה · יום אחד'
+                    : 'פעילה · $days ימים',
+            style: TextStyle(
+              color: context.colors.onBrand,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of the actions card: tile, label, chevron.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.busy = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.md,
+        ),
+        child: Row(
+          children: [
+            IconTile(icon: icon, size: 36),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                label,
+                style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            busy
+                ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                : Icon(
+                  Icons.chevron_left_rounded,
+                  color: context.colors.textSubtle,
+                ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -174,21 +302,22 @@ class _SellerActions extends ConsumerWidget {
   }) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('ביטול'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('ביטול'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: confirmColor),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(confirmLabel),
+              ),
+            ],
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: confirmColor),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(confirmLabel),
-          ),
-        ],
-      ),
     );
     return ok ?? false;
   }
@@ -201,8 +330,9 @@ class _SellerActions extends ConsumerWidget {
   ) async {
     await ref.read(updateListingStatusProvider).call(carId, status);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(snackText)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(snackText)));
     context.go('/seller');
   }
 
@@ -211,10 +341,13 @@ class _SellerActions extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: context.colors.tealFill,
-            minimumSize: const Size.fromHeight(48),
+        // Outlined, not filled: "share" above is the everyday action; this
+        // happens once, and two solid green bars competed for the eye.
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: context.colors.tealText2,
+            side: BorderSide(color: context.colors.tealFill, width: 1.5),
+            minimumSize: const Size.fromHeight(52),
           ),
           icon: const Icon(Icons.check_circle_outline),
           label: const Text('סמנו כנמכר'),
@@ -222,7 +355,8 @@ class _SellerActions extends ConsumerWidget {
             final ok = await _confirm(
               context,
               title: 'לסמן כנמכר?',
-              body: 'המודעה תוסר מרשימת הרכבים הפעילים. אפשר לפרסם רכב חדש לאחר מכן.',
+              body:
+                  'המודעה תוסר מרשימת הרכבים הפעילים. אפשר לפרסם רכב חדש לאחר מכן.',
               confirmLabel: 'כן, נמכר',
               // The FILL token. `teal` is the identity green and carries white
               // at only 3.96:1 — under the floor for a button label, which is
@@ -230,7 +364,12 @@ class _SellerActions extends ConsumerWidget {
               confirmColor: context.colors.tealFill,
             );
             if (ok && context.mounted) {
-              await _apply(context, ref, CarStatus.sold, 'מזל טוב! המודעה סומנה כנמכרה');
+              await _apply(
+                context,
+                ref,
+                CarStatus.sold,
+                'מזל טוב! המודעה סומנה כנמכרה',
+              );
             }
           },
         ),
@@ -258,15 +397,8 @@ class _SellerActions extends ConsumerWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat(
-      {required this.icon,
-      required this.label,
-      required this.value,
-      this.iconWidget});
+  const _Stat({required this.icon, required this.label, required this.value});
   final IconData icon;
-
-  /// Drawn instead of [icon] when the mark isn't a Material glyph.
-  final Widget? iconWidget;
   final String label;
   final String value;
 
@@ -275,17 +407,24 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: AppCard(
         margin: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        radius: AppRadius.sm,
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpace.md,
+          horizontal: AppSpace.xs,
+        ),
         child: Column(
           children: [
-            iconWidget ?? Icon(icon, color: context.colors.teal, size: 20),
-            const SizedBox(height: 4),
-            Text(value,
-                style: AppText.title),
-            Text(label,
-                style: TextStyle(
-                    color: context.colors.textSubtle, fontSize: 12.5)),
+            IconTile(icon: icon, size: 30),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              value,
+              style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.micro,
+            ),
           ],
         ),
       ),
@@ -302,23 +441,26 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.directions_car_outlined,
-              size: 64, color: context.colors.textSubtle),
-          const SizedBox(height: 12),
-          Text('אין לך מודעה פעילה',
-              style: TextStyle(color: context.colors.textMuted)),
-          const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.tealFill),
+          const HeroIcon(icon: Icons.directions_car_rounded),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            'אין לך מודעה פעילה',
+            style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.tealFill,
+            ),
             onPressed: () => context.go('/seller/create'),
-            child: const Text('פרסמו מודעה'),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('פרסמו מודעה'),
           ),
         ],
       ),
     );
   }
 }
-
 
 /// Opens — creating it first if need be — the passport behind this listing.
 ///
@@ -358,36 +500,15 @@ class _DocumentServicesButtonState
   Widget build(BuildContext context) {
     final documented = widget.car.serviceCount > 0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: context.colors.tealText2,
-            side: BorderSide(color: context.colors.teal),
-            minimumSize: const Size.fromHeight(48),
-          ),
-          icon: _working
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.build_outlined),
-          label: Text(documented
+    // The nudge under it moved up to [_Content], below the actions card.
+    return _ActionRow(
+      icon: Icons.build_outlined,
+      label:
+          documented
               ? 'תיק הטיפולים (${widget.car.serviceCount})'
-              : 'תעדו את הטיפולים שעשיתם'),
-          onPressed: _working ? null : _open,
-        ),
-        if (!documented) ...[
-          const SizedBox(height: 6),
-          Text(
-            'מודעה עם היסטוריית טיפולים מתועדת אומרת לקונה משהו שהתיאור לא '
-            'יכול לומר.',
-            style: context.text.caption,
-          ),
-        ],
-      ],
+              : 'תעדו את הטיפולים שעשיתם',
+      busy: _working,
+      onTap: _working ? null : _open,
     );
   }
 }
