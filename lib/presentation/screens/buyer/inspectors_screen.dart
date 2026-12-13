@@ -16,6 +16,8 @@ import '../../widgets/app_card.dart';
 import '../../widgets/map_attribution.dart';
 import '../../widgets/map_basemap.dart';
 import '../../widgets/navigate_sheet.dart';
+import '../../widgets/icon_tile.dart';
+import '../../widgets/map_parts.dart';
 import '../../widgets/map_sheet.dart';
 import '../../providers/cars_provider.dart';
 import '../../providers/gov_api_provider.dart';
@@ -75,7 +77,15 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
   final _sheetExtent =
       ValueNotifier<double>(kSheetInitial);
 
+  /// The sheet's own list controller, kept so a map tap can bring the list
+  /// back to the top, where the tapped centre's card is.
+  ScrollController? _listScroll;
+
   bool _movedToUser = false;
+
+  /// Moving the camera before the map exists throws, and the location often
+  /// arrives before the list of centres does.
+  bool _mapReady = false;
   InspectionCenter? _selected;
   double _zoom = 7;
 
@@ -93,6 +103,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _mapController.dispose();
     _sheetController.dispose();
     _sheetExtent.dispose();
     super.dispose();
@@ -105,6 +116,27 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOut,
     );
+  }
+
+  void _moveToUser() {
+    final loc = ref.read(userLocationProvider).valueOrNull;
+    if (loc == null || _movedToUser || !_mapReady) return;
+    _movedToUser = true;
+    _mapController.move(loc, 12);
+  }
+
+  /// Opens [center]'s card, wherever the choice came from.
+  ///
+  /// The card is pinned to the TOP of the list, so a sheet pulled down is
+  /// raised and a scrolled list returns to its start; otherwise the tap has no
+  /// visible answer. A sheet already open wider than that is left alone.
+  void _select(InspectionCenter center) {
+    setState(() => _selected = center);
+    if (_sheetController.isAttached && _sheetController.size < kSheetInitial) {
+      _moveSheet(kSheetInitial);
+    }
+    final scroll = _listScroll;
+    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
   }
 
   /// Whether anything on the map is still a grouped bubble rather than a pin —
@@ -145,23 +177,18 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     }
     if (best != null) {
       _mapController.move(LatLng(best.lat!, best.lng!), 14);
-      setState(() => _selected = best);
+      _select(best);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final centersAsync = ref.watch(inspectionCentersProvider);
-    final me = ref.watch(userLocationProvider).valueOrNull;
+    final location = ref.watch(userLocationProvider);
+    final me = location.valueOrNull;
 
-    // Once the user's location arrives, glide the map to it (only in map mode).
-    ref.listen(userLocationProvider, (_, next) {
-      final loc = next.valueOrNull;
-      if (loc != null && !_movedToUser) {
-        _movedToUser = true;
-        _mapController.move(loc, 12);
-      }
-    });
+    // Once the user's location arrives, move the map to it.
+    ref.listen(userLocationProvider, (_, __) => _moveToUser());
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -181,11 +208,13 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
       body: SafeArea(
         top: false,
         child: centersAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => const _Message(
-              icon: Icons.cloud_off,
-              text:
-                  'לא ניתן לטעון את רשימת המכונים כרגע.\nבדקו את החיבור ונסו שוב.'),
+          loading: () => const MapLoading(),
+          error: (_, __) => MapMessage(
+            icon: Icons.cloud_off,
+            text: 'לא ניתן לטעון את רשימת המכונים כרגע.\nבדקו את החיבור ונסו שוב.',
+            actionLabel: 'נסו שוב',
+            onAction: () => ref.invalidate(inspectionCentersProvider),
+          ),
           data: (all) {
             // The map keeps every centre, even while a search narrows the
             // list — otherwise typing a city name empties the map and there is
@@ -209,6 +238,12 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                   child: Stack(
                     children: [
                       Positioned.fill(child: _buildMap(onMap, me)),
+                      // Only once the answer is in: while it loads, "allow
+                      // location" would flash at people who already have.
+                      if (location.hasValue && me == null)
+                        const LocationHint(
+                            text:
+                                'אפשרו גישה למיקום כדי לראות את המכון הקרוב אליכם'),
                       Positioned.fill(
                         child: ValueListenableBuilder<double>(
                           valueListenable: _sheetExtent,
@@ -227,9 +262,12 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                         maxChildSize: kSheetMax,
                         snap: true,
                         snapSizes: kSheetStops,
-                        builder: (context, scrollController) => MapSheet(
-                          child: _buildList(list, me, scrollController),
-                        ),
+                        builder: (context, scrollController) {
+                          _listScroll = scrollController;
+                          return MapSheet(
+                            child: _buildList(list, me, scrollController),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -253,14 +291,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     if (!spread) {
       _mapController.move(cluster.point, 15);
       if (cluster.isSingle) {
-        setState(() => _selected = cluster.single);
-        // The tapped centre is pinned to the TOP of the list, so a tap with
-        // the sheet pulled down would have no visible answer. Only raise it if
-        // it is below that already.
-        if (_sheetController.isAttached &&
-            _sheetController.size < kSheetInitial) {
-          _moveSheet(kSheetInitial);
-        }
+        _select(cluster.single);
       }
       return;
     }
@@ -271,13 +302,9 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     ));
   }
 
-  /// The controls that live at the FOOT of the map: the two location buttons,
-  /// the zoom hint, and the OpenStreetMap credit.
-  ///
-  /// They are lifted clear of the sheet rather than pinned to the bottom of the
-  /// screen. Under a sheet that covers most of the body they would simply be
-  /// gone — and the credit is a condition of using OSM's tiles, so "mostly
-  /// visible" is not good enough for it.
+  /// The controls that live at the FOOT of the map: the two location buttons
+  /// and the zoom hint, lifted clear of the sheet that would cover them. The
+  /// map credit is not here: [MapAttribution] draws it at the top.
   Widget _mapFootControls(
     List<InspectionCenter> list,
     LatLng? me,
@@ -286,18 +313,13 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     return Stack(
       children: [
         if (anyClustered)
-          const Positioned(
+          PositionedDirectional(
             bottom: 16,
-            left: 0,
-            right: 0,
-            child: Center(child: _ZoomHint()),
+            start: 12,
+            // Clear of the two round buttons, which used to sit on its end.
+            end: me == null ? 12 : 72,
+            child: const Center(child: _ZoomHint()),
           ),
-        Positioned(
-          bottom: 2,
-          left: 4,
-          child: Text('© OpenStreetMap',
-              style: TextStyle(fontSize: 9.5, color: context.colors.textSubtle)),
-        ),
         if (me != null)
           PositionedDirectional(
             end: 12,
@@ -307,6 +329,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
               children: [
                 FloatingActionButton.small(
                   heroTag: 'nearest',
+                  tooltip: 'המכון הקרוב אליי',
                   backgroundColor: context.colors.tealFill,
                   foregroundColor: context.colors.onBrand,
                   onPressed: () => _goToNearest(list, me),
@@ -315,6 +338,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'me',
+                  tooltip: 'המיקום שלי',
                   backgroundColor: context.colors.surface,
                   foregroundColor: context.colors.tealText2,
                   onPressed: () => _mapController.move(me, 13),
@@ -346,6 +370,17 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
           options: MapOptions(
             initialCenter: initial,
             initialZoom: initialZoom,
+            onMapReady: () {
+              _mapReady = true;
+              // The map may open zoomed in on the user, and no position event
+              // announces that: without this the pins stay grouped for the
+              // zoomed-out country view they never showed.
+              _zoom = _mapController.camera.zoom;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() {});
+              });
+              _moveToUser();
+            },
             onTap: (_, __) => setState(() => _selected = null),
             onPositionChanged: (camera, _) {
               // Clusters are computed per integer zoom level, so only rebuild
@@ -368,18 +403,13 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                   if (cluster.isSingle && !cityMode)
                     Marker(
                       point: cluster.point,
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.topCenter,
+                      width: MapPin.box,
+                      height: MapPin.box,
                       child: GestureDetector(
-                        onTap: () =>
-                            setState(() => _selected = cluster.single),
-                        child: Icon(
-                          Icons.location_on,
-                          size: _selected?.id == cluster.single.id ? 40 : 32,
-                          color: _selected?.id == cluster.single.id
-                              ? context.colors.dealerOrange
-                              : context.colors.teal,
+                        onTap: () => _select(cluster.single),
+                        child: MapPin(
+                          icon: Icons.build,
+                          selected: _selected?.id == cluster.single.id,
                         ),
                       ),
                     )
@@ -390,7 +420,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                       height: 68,
                       child: GestureDetector(
                         onTap: () => _openCluster(cluster),
-                        child: _ClusterBubble(cluster: cluster),
+                        child: ClusterBubble(cluster: cluster),
                       ),
                     ),
                 if (me != null)
@@ -398,7 +428,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
                     point: me,
                     width: 22,
                     height: 22,
-                    child: const _MeDot(),
+                    child: const MeDot(),
                   ),
               ],
             ),
@@ -407,15 +437,6 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
             const MapAttribution(),
           ],
         ),
-        // Anything anchored to the TOP can stay on the map itself — the sheet
-        // only ever covers the bottom.
-        if (me == null)
-          const Positioned(
-            top: 8,
-            left: 12,
-            right: 12,
-            child: Center(child: _LocationHint()),
-          ),
       ],
     );
   }
@@ -437,12 +458,13 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SearchBar(
+        MapSearchField(
           controller: _searchController,
+          hint: 'חיפוש לפי עיר או שם מכון…',
           onChanged: (v) => setState(() => _query = v),
         ),
         if (_selected != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.md),
           _CenterCard(
             center: _selected!,
             distance: _distanceTo(_selected!, me),
@@ -450,12 +472,13 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
             onDismiss: () => setState(() => _selected = null),
           ),
         ],
+        if (sorted.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(bottom: 10, top: 8),
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Text(
             '${sorted.length == 1 ? 'מכון מורשה אחד' : '${sorted.length} מכונים מורשים'} · מקור: משרד התחבורה (data.gov.il)'
             '${me != null ? ' · ממוינים לפי קרבה אליכם' : ''}',
-            style: TextStyle(fontSize: 12.5, color: context.colors.textSubtle),
+            style: context.text.captionSubtle,
           ),
         ),
       ],
@@ -467,8 +490,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         children: [
           header,
-          const SizedBox(height: 24),
-          _Message(
+          MapMessage(
             icon: Icons.search_off,
             text: _query.trim().isEmpty
                 ? 'לא נמצאו מכונים.'
@@ -498,107 +520,6 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
   }
 }
 
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.controller, required this.onChanged});
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'חיפוש לפי עיר או שם מכון…',
-          prefixIcon: const Icon(Icons.search, size: 20),
-          suffixIcon: controller.text.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: context.colors.background,
-          contentPadding: const EdgeInsets.symmetric(vertical: 0),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Several nearby centers collapsed into one counted bubble. Tapping it zooms
-/// in until the group breaks apart. Labelled with the city when the whole
-/// cluster sits in one, so overlapping labels can't clutter dense areas.
-class _ClusterBubble extends StatelessWidget {
-  const _ClusterBubble({required this.cluster});
-  final MapCluster<InspectionCenter> cluster;
-
-  @override
-  Widget build(BuildContext context) {
-    final count = cluster.count;
-    final size = count >= 10
-        ? 46.0
-        : count >= 5
-            ? 41.0
-            : 36.0;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: context.colors.teal,
-            shape: BoxShape.circle,
-            border: Border.all(color: context.colors.onBrand, width: 2.5),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2)),
-            ],
-          ),
-          child: Center(
-            child: Text('$count',
-                style: TextStyle(
-                    color: context.colors.onBrand,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15)),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-          decoration: BoxDecoration(
-            color: context.colors.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            cluster.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.bold,
-                color: context.colors.tealText),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Nudge telling the user that zooming in reveals individual centers.
 class _ZoomHint extends StatelessWidget {
   const _ZoomHint();
@@ -618,60 +539,13 @@ class _ZoomHint extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.zoom_in, size: 15, color: context.colors.teal),
+          Icon(Icons.zoom_in, size: 15, color: context.colors.tealText2),
           const SizedBox(width: 5),
-          Text('הקישו על עיר או התקרבו כדי לראות את המכונים',
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: context.colors.tealText)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The blue "you are here" dot.
-class _MeDot extends StatelessWidget {
-  const _MeDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.colors.agentBlue,
-        shape: BoxShape.circle,
-        border: Border.all(color: context.colors.onBrand, width: 3),
-        boxShadow: [
-          BoxShadow(
-              color: context.colors.agentBlue.withValues(alpha: 0.4),
-              blurRadius: 8,
-              spreadRadius: 2),
-        ],
-      ),
-    );
-  }
-}
-
-class _LocationHint extends StatelessWidget {
-  const _LocationHint();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: context.colors.warnBg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_off, size: 15, color: context.colors.warnText),
-          const SizedBox(width: 6),
           Flexible(
-            child: Text('אפשרו גישה למיקום כדי לראות את המכון הקרוב אליכם',
-                style: TextStyle(fontSize: 12.5, color: context.colors.warnText)),
+            child: Text('הקישו על עיר או התקרבו כדי לראות את המכונים',
+                style: context.text.micro.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.colors.tealText)),
           ),
         ],
       ),
@@ -708,7 +582,6 @@ class _CenterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       margin: EdgeInsets.only(bottom: elevated ? 0 : AppSpace.md),
-      padding: const EdgeInsets.all(14),
       elevated: elevated,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -716,57 +589,29 @@ class _CenterCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: context.colors.tealLight,
-                child: Icon(Icons.build_circle_outlined,
-                    color: context.colors.teal, size: 24),
-              ),
-              const SizedBox(width: 12),
+              const IconTile(icon: Icons.build, size: 42),
+              const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(center.name,
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: context.colors.textPrimary)),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_outlined,
-                            size: 14, color: context.colors.textSubtle),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(center.fullAddress,
-                              style: context.text.caption),
-                        ),
-                      ],
-                    ),
+                        style: AppText.subtitle
+                            .copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(center.fullAddress, style: context.text.bodySmMuted),
                     if (center.hasCoords && !center.isExact) ...[
                       const SizedBox(height: 3),
                       Text('הסיכה במרכז העיר — התקשרו כדי לקבל את הכתובת המדויקת',
-                          style: TextStyle(
-                              fontSize: 11.5, color: context.colors.textSubtle)),
+                          style: context.text.captionSubtle),
                     ],
                   ],
                 ),
               ),
-              if (distance != null)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: context.colors.tealLight,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(fmtDistance(distance!),
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: context.colors.tealText)),
-                ),
+              if (distance != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                DistancePill(meters: distance!),
+              ],
               if (onDismiss != null)
                 IconButton(
                   iconSize: 18,
@@ -784,7 +629,6 @@ class _CenterCard extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                        backgroundColor: context.colors.tealFill,
                         minimumSize: const Size.fromHeight(44)),
                     icon: const Icon(Icons.phone, size: 18),
                     label: const Text('התקשרו'),
@@ -796,11 +640,9 @@ class _CenterCard extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.colors.tealText2,
-                    side: BorderSide(color: context.colors.teal),
                     minimumSize: const Size.fromHeight(44),
                   ),
-                  icon: const Icon(Icons.navigation_outlined, size: 18),
+                  icon: const Icon(Icons.directions_outlined, size: 18),
                   label: const Text('ניווט'),
                   onPressed: () => NavigateSheet.show(
                     context,
@@ -818,41 +660,4 @@ class _CenterCard extends StatelessWidget {
     );
   }
 
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.text,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final IconData icon;
-  final String text;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 44, color: context.colors.textSubtle),
-            const SizedBox(height: 12),
-            Text(text,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.colors.textMuted)),
-            if (actionLabel != null) ...[
-              const SizedBox(height: 12),
-              TextButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

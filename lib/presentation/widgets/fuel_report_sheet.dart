@@ -10,6 +10,7 @@ import '../../data/models/fuel_report.dart';
 import '../../data/models/fuel_station.dart';
 import '../providers/auth_provider.dart';
 import '../providers/fuel_report_provider.dart';
+import 'icon_tile.dart';
 import 'login_required_sheet.dart';
 
 /// Asks the driver what diesel cost at a station, and stores it as their one
@@ -127,76 +128,94 @@ class _SheetState extends ConsumerState<_Sheet> {
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppRadius.xl)),
+              top: Radius.circular(AppRadius.xxl)),
         ),
         padding: const EdgeInsets.fromLTRB(
             AppSpace.xl, AppSpace.md, AppSpace.xl, AppSpace.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.cardBorder,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+        // Scrolls: above an open keyboard a short phone has less height than
+        // this needs, and the send button is the part that fell off.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.colors.cardBorder,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            const Text('דיווח מחיר סולר', style: AppText.h3),
-            const SizedBox(height: 2),
-            Text(widget.station.displayName,
-                style: context.text.bodySmMuted),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.center,
-              style: AppText.h2,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                LengthLimitingTextInputFormatter(5),
+              const SizedBox(height: AppSpace.lg),
+              Row(
+                children: [
+                  const IconTile(icon: Icons.sell_outlined, size: 42),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('דיווח מחיר סולר',
+                            style: AppText.h3
+                                .copyWith(fontWeight: FontWeight.w800)),
+                        Text(widget.station.displayName,
+                            style: context.text.bodySmMuted),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.lg),
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: AppText.h2,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: InputDecoration(
+                  hintText: '7.29',
+                  suffixText: '₪ לליטר',
+                  errorText: _error,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                ),
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: AppSpace.md),
+              Text(
+                'דווחו את המחיר שראיתם על השילוט בתחנה. הדיווח שלכם מוצג לנהגים '
+                'אחרים יחד עם מועד הדיווח, ואפשר לעדכן או למחוק אותו בכל רגע.',
+                style: context.text.captionSubtle,
+              ),
+              const SizedBox(height: AppSpace.lg),
+              FilledButton(
+                onPressed: _saving ? null : _submit,
+                child: Text(_saving
+                    ? 'שומר…'
+                    : widget.current == null
+                        ? 'שלחו דיווח'
+                        : 'עדכנו דיווח'),
+              ),
+              if (widget.current != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                TextButton(
+                  onPressed: _saving ? null : _remove,
+                  child: Text('מחקו את הדיווח שלי',
+                      style: TextStyle(color: context.colors.errorRed)),
+                ),
               ],
-              decoration: InputDecoration(
-                hintText: '7.29',
-                suffixText: '₪ לליטר',
-                errorText: _error,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-              onSubmitted: (_) => _submit(),
-            ),
-            const SizedBox(height: AppSpace.md),
-            Text(
-              'דווחו את המחיר שראיתם על השילוט בתחנה. הדיווח שלכם מוצג לנהגים '
-              'אחרים יחד עם מועד הדיווח, ואפשר לעדכן או למחוק אותו בכל רגע.',
-              style: context.text.captionSubtle,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            FilledButton(
-              onPressed: _saving ? null : _submit,
-              child: Text(_saving
-                  ? 'שומר…'
-                  : widget.current == null
-                      ? 'שלחו דיווח'
-                      : 'עדכנו דיווח'),
-            ),
-            if (widget.current != null) ...[
-              const SizedBox(height: AppSpace.sm),
-              TextButton(
-                onPressed: _saving ? null : _remove,
-                child: Text('מחקו את הדיווח שלי',
-                    style: TextStyle(color: context.colors.errorRed)),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

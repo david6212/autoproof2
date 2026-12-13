@@ -18,8 +18,9 @@ import '../../widgets/map_basemap.dart';
 import '../../widgets/navigate_sheet.dart';
 import '../../widgets/map_sheet.dart';
 import '../../widgets/fuel_report_sheet.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/map_cluster.dart';
-import '../../widgets/skeleton.dart';
+import '../../widgets/map_parts.dart';
 import '../../widgets/glass.dart';
 import 'inspectors_screen.dart' show userLocationProvider;
 
@@ -49,7 +50,17 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
   /// rather than being a second, competing mechanism.
   final _sheetController = DraggableScrollableController();
 
+  final _searchController = TextEditingController();
+
+  /// The sheet's own list controller, kept so a map tap can bring the list
+  /// back to the top, where the tapped station's card is.
+  ScrollController? _listScroll;
+
   bool _movedToUser = false;
+
+  /// Moving the camera before the map exists throws, and the location often
+  /// arrives before the station list does.
+  bool _mapReady = false;
   double _zoom = 8;
   FuelStation? _selected;
   String _query = '';
@@ -64,6 +75,7 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
   void dispose() {
     _mapController.dispose();
     _sheetController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -90,6 +102,21 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
     }).toList();
   }
 
+  void _moveToUser() {
+    final loc = ref.read(userLocationProvider).valueOrNull;
+    if (loc == null || _movedToUser || !_mapReady) return;
+    _movedToUser = true;
+    _mapController.move(loc, 12);
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _companies.clear();
+    });
+  }
+
   void _openCluster(MapCluster<FuelStation> cluster) {
     if (cluster.isSingle) {
       setState(() => _selected = cluster.single);
@@ -102,6 +129,8 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
           _sheetController.size < kSheetInitial) {
         _moveSheet(kSheetInitial);
       }
+      final scroll = _listScroll;
+      if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
       return;
     }
     final pts = cluster.points;
@@ -125,15 +154,10 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(fuelStationsProvider);
-    final me = ref.watch(userLocationProvider).valueOrNull;
+    final location = ref.watch(userLocationProvider);
+    final me = location.valueOrNull;
 
-    ref.listen(userLocationProvider, (_, next) {
-      final loc = next.valueOrNull;
-      if (loc != null && !_movedToUser) {
-        _movedToUser = true;
-        _mapController.move(loc, 12);
-      }
-    });
+    ref.listen(userLocationProvider, (_, __) => _moveToUser());
 
     return Scaffold(
       // The map runs under a glass title bar, and under the shell's glass
@@ -152,10 +176,12 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
         ],
       ),
       body: async.when(
-        loading: () => const _Loading(),
-        error: (_, __) => const _Message(
+        loading: () => const MapLoading(),
+        error: (_, __) => MapMessage(
           icon: Icons.cloud_off,
           text: 'לא ניתן לטעון את רשימת התחנות כרגע.\nבדקו את החיבור ונסו שוב.',
+          actionLabel: 'נסו שוב',
+          onAction: () => ref.invalidate(fuelStationsProvider),
         ),
         data: (all) {
           final list = _filter(all);
@@ -164,6 +190,11 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
               // The map fills the body rather than taking a fixed slice, so
               // whatever the sheet uncovers is real map underneath.
               Positioned.fill(child: _map(list, me)),
+              // Only once the answer is in: while it loads, "allow location"
+              // would flash at people who already have.
+              if (location.hasValue && me == null)
+                const LocationHint(
+                    text: 'אפשרו גישה למיקום כדי לראות את התחנות הקרובות אליכם'),
               DraggableScrollableSheet(
                 controller: _sheetController,
                 initialChildSize: kSheetInitial,
@@ -173,22 +204,12 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                 // leaving the sheet at whatever height a finger stopped at.
                 snap: true,
                 snapSizes: kSheetStops,
-                builder: (context, scrollController) => MapSheet(
-                  child: list.isEmpty
-                      // Still scrollable: a non-scrolling child would leave
-                      // the sheet draggable only by its handle.
-                      ? ListView(
-                          controller: scrollController,
-                          children: const [
-                            SizedBox(height: AppSpace.xxl),
-                            _Message(
-                              icon: Icons.search_off,
-                              text: 'לא נמצאו תחנות שמתאימות לחיפוש.',
-                            ),
-                          ],
-                        )
-                      : _list(list, me, all, scrollController),
-                ),
+                builder: (context, scrollController) {
+                  _listScroll = scrollController;
+                  return MapSheet(
+                    child: _list(list, me, all, scrollController),
+                  );
+                },
               ),
             ],
           );
@@ -220,6 +241,17 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
           options: MapOptions(
             initialCenter: me ?? _israelCenter,
             initialZoom: me != null ? 12 : 8,
+            onMapReady: () {
+              _mapReady = true;
+              // The map may open zoomed in on the user, and no position event
+              // announces that: without this the pins stay grouped for the
+              // zoomed-out country view they never showed.
+              _zoom = _mapController.camera.zoom;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() {});
+              });
+              _moveToUser();
+            },
             onTap: (_, __) => setState(() => _selected = null),
             onPositionChanged: (camera, _) {
               // Clusters are computed per integer zoom, and this can fire
@@ -240,17 +272,20 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                 for (final cluster in clusters)
                   Marker(
                     point: cluster.point,
-                    width: cluster.isSingle && !cityMode ? 38 : 62,
-                    height: cluster.isSingle && !cityMode ? 38 : 46,
+                    width: cluster.isSingle && !cityMode ? MapPin.box : 62,
+                    height: cluster.isSingle && !cityMode ? MapPin.box : 68,
                     child: GestureDetector(
                       onTap: () => _openCluster(cluster),
                       child: cluster.isSingle && !cityMode
-                          ? const _Pin()
-                          : _Bubble(cluster: cluster),
+                          ? MapPin(
+                              icon: Icons.local_gas_station,
+                              selected: _selected?.id == cluster.single.id,
+                            )
+                          : ClusterBubble(cluster: cluster),
                     ),
                   ),
                 if (me != null)
-                  Marker(point: me, width: 22, height: 22, child: const _MeDot()),
+                  Marker(point: me, width: 22, height: 22, child: const MeDot()),
               ],
             ),
             // Last child, so the credit draws over the tiles rather than
@@ -306,32 +341,35 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _ReferencePriceCard(),
-                const SizedBox(height: AppSpace.md),
-                _Filters(
-                  companies: _topCompanies(all),
-                  selected: _companies,
-                  query: _query,
-                  onQuery: (v) => setState(() => _query = v),
-                  onToggle: (c) => setState(() {
-                    _companies.contains(c)
-                        ? _companies.remove(c)
-                        : _companies.add(c);
-                  }),
+                MapSearchField(
+                  controller: _searchController,
+                  hint: 'חיפוש לפי עיר, שם תחנה או חברה…',
+                  onChanged: (v) => setState(() => _query = v),
                 ),
                 // The station tapped on the map, held at the top of the list
                 // until it is dismissed — so a tap always has a visible answer
                 // without covering the map.
                 if (_selected != null) ...[
-                  const SizedBox(height: AppSpace.sm),
+                  const SizedBox(height: AppSpace.md),
                   _StationCard(
                     station: _selected!,
                     me: me,
                     elevated: true,
                     onDismiss: () => setState(() => _selected = null),
                   ),
-                  const SizedBox(height: AppSpace.md),
                 ],
+                const SizedBox(height: AppSpace.md),
+                _CompanyChips(
+                  companies: _topCompanies(all),
+                  selected: _companies,
+                  onToggle: (c) => setState(() {
+                    _companies.contains(c)
+                        ? _companies.remove(c)
+                        : _companies.add(c);
+                  }),
+                ),
+                const SizedBox(height: AppSpace.md),
+                const _ReferencePriceCard(),
                 // Wrap, not Row. Side by side the two chips need more width
                 // than a 360dp phone has — measured at 328dp available, they
                 // overflowed by 37 — and an overflowing Row does not shrink,
@@ -341,21 +379,26 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                   spacing: AppSpace.sm,
                   runSpacing: AppSpace.sm,
                   children: [
-                    _SortChip(
+                    MapChip(
                       label: 'הקרובות אליי',
-                      on: !_byPrice,
-                      enabled: me != null,
-                      onTap: () => setState(() => _byPrice = false),
+                      icon: Icons.near_me_outlined,
+                      selected: !_byPrice,
+                      onTap: me == null
+                          ? null
+                          : () => setState(() => _byPrice = false),
                     ),
-                    _SortChip(
+                    MapChip(
                       label: 'המחיר שדווח',
-                      on: _byPrice,
-                      enabled: reported > 0,
-                      onTap: () => setState(() => _byPrice = true),
+                      icon: Icons.sell_outlined,
+                      selected: _byPrice,
+                      onTap: reported == 0
+                          ? null
+                          : () => setState(() => _byPrice = true),
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpace.sm),
+                if (sorted.isNotEmpty)
                 Text(
                   _byPrice
                       // Never "the cheapest diesel" — only what drivers said,
@@ -366,6 +409,16 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                           '${me != null ? ' · ממוינות לפי קרבה אליכם' : ''}',
                   style: context.text.captionSubtle,
                 ),
+                // Below the search, never instead of it: an empty result used
+                // to replace the whole list, search field included, and left
+                // no way to undo the search that emptied it.
+                if (sorted.isEmpty)
+                  MapMessage(
+                    icon: Icons.search_off,
+                    text: 'לא נמצאו תחנות שמתאימות לחיפוש.',
+                    actionLabel: 'הציגו הכל',
+                    onAction: _clearFilters,
+                  ),
               ],
             ),
           );
@@ -382,127 +435,75 @@ class _ReferencePriceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ref_ = ref.watch(dieselReferenceProvider).valueOrNull;
-    if (ref_ == null) return const SizedBox.shrink();
+    final price = ref.watch(dieselReferenceProvider).valueOrNull;
+    if (price == null) return const SizedBox.shrink();
+    final c = context.colors;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpace.lg, AppSpace.md, AppSpace.lg, 0),
-      child: AppCard(
-        color: context.colors.tealLight,
-        bordered: false,
-        child: Row(
-          children: [
-            Icon(Icons.info_outline, size: 20, color: context.colors.tealText2),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'סולר לתחבורה — ${MoneyFormatter.perLitre(ref_.shekelsPerLitre)} '
-                    'בשער בית הזיקוק (${ref_.monthLabel})',
-                    style: AppText.bodySm.copyWith(
-                        color: context.colors.tealText,
-                        fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'מחיר סיטונאי לפני בלו ומע"מ, לא המחיר במשאבה. '
-                    'מחירי סולר בפועל אינם מפוקחים ואינם מתפרסמים לפי תחנה.',
-                    style: AppText.bodySm
-                        .copyWith(color: context.colors.tealText2, height: 1.4),
-                  ),
-                ],
-              ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      padding: const EdgeInsets.all(AppSpace.md),
+      color: c.tealLight,
+      bordered: false,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: c.tealText2),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'סולר בשער בית הזיקוק: '
+                  '${MoneyFormatter.perLitre(price.shekelsPerLitre)} '
+                  '(${price.monthLabel})',
+                  style: AppText.bodySm.copyWith(
+                      color: c.tealText, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'מחיר סיטונאי לפני בלו ומע"מ, לא המחיר במשאבה. '
+                  'מחירי סולר בפועל אינם מפוקחים ואינם מתפרסמים לפי תחנה.',
+                  style: context.text.caption.copyWith(color: c.tealText2),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Filters extends StatelessWidget {
-  const _Filters({
+class _CompanyChips extends StatelessWidget {
+  const _CompanyChips({
     required this.companies,
     required this.selected,
-    required this.query,
-    required this.onQuery,
     required this.onToggle,
   });
 
   final List<String> companies;
   final Set<String> selected;
-  final String query;
-  final ValueChanged<String> onQuery;
   final ValueChanged<String> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // No horizontal padding of its own: this now sits inside the list,
-        // which already insets its content. Two paddings made a 32px gutter.
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xs),
-          child: TextField(
-            onChanged: onQuery,
-            decoration: InputDecoration(
-              hintText: 'חיפוש לפי עיר, שם תחנה או חברה…',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: context.colors.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                borderSide: BorderSide(color: context.colors.cardBorder),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                borderSide: BorderSide(color: context.colors.cardBorder),
-              ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // The row runs to the sheet's edge, so a cut-off chip says "scroll me".
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final (i, company) in companies.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.sm),
+            MapChip(
+              label: company,
+              selected: selected.contains(company),
+              onTap: () => onToggle(company),
             ),
-          ),
-        ),
-        SizedBox(
-          height: 46,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            itemCount: companies.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpace.sm),
-            itemBuilder: (_, i) {
-              final c = companies[i];
-              final on = selected.contains(c);
-              return GestureDetector(
-                onTap: () => onToggle(c),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.md, vertical: AppSpace.xs),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: on ? context.colors.tealFill : context.colors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(
-                        color: on
-                            ? context.colors.tealFill
-                            : context.colors.cardBorder),
-                  ),
-                  child: Text(
-                    c,
-                    style: AppText.bodySm.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: on
-                          ? context.colors.onBrand
-                          : context.colors.textMuted,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -537,12 +538,26 @@ class _StationCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const IconTile(icon: Icons.local_gas_station, size: 42),
+              const SizedBox(width: AppSpace.md),
               Expanded(
-                child: Text(station.displayName, style: AppText.subtitle),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(station.displayName,
+                        style: AppText.subtitle
+                            .copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(station.fullAddress, style: context.text.bodySmMuted),
+                  ],
+                ),
               ),
-              if (away != null)
-                Text(fmtDistance(away), style: context.text.captionBold),
+              if (away != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                DistancePill(meters: away),
+              ],
               if (onDismiss != null)
                 IconButton(
                   iconSize: 18,
@@ -553,16 +568,16 @@ class _StationCard extends ConsumerWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(station.fullAddress, style: context.text.bodySmMuted),
           const SizedBox(height: AppSpace.md),
           _DieselLine(tally: tally),
           const SizedBox(height: AppSpace.md),
           Row(
             children: [
+              // Navigating is what most people came for; reporting a price is a
+              // favour to other drivers, so it is the quieter of the two.
               Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
                   ),
                   icon: const Icon(Icons.directions_outlined, size: 18),
@@ -582,11 +597,11 @@ class _StationCard extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
                   ),
-                  icon: const Icon(Icons.local_offer_outlined, size: 18),
+                  icon: const Icon(Icons.sell_outlined, size: 18),
                   label: Text(tally?.myAgorot == null ? 'דווחו מחיר' : 'עדכנו'),
                   onPressed: () => showFuelReportSheet(
                     context,
@@ -640,7 +655,7 @@ class _DieselLine extends StatelessWidget {
           horizontal: AppSpace.md, vertical: AppSpace.sm),
       decoration: BoxDecoration(
         color: context.colors.tealLight,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
@@ -662,147 +677,6 @@ class _DieselLine extends StatelessWidget {
                   size: 15, color: context.colors.tealText2),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _Pin extends StatelessWidget {
-  const _Pin();
-
-  @override
-  Widget build(BuildContext context) {
-    return Icon(Icons.local_gas_station,
-        size: 30, color: context.colors.tealFill);
-  }
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.cluster});
-  final MapCluster<FuelStation> cluster;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-          decoration: BoxDecoration(
-            color: context.colors.tealFill,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: context.colors.onBrand, width: 1.5),
-          ),
-          child: Text('${cluster.count}',
-              style: AppText.bodySm.copyWith(
-                  color: context.colors.onBrand,
-                  fontWeight: FontWeight.bold)),
-        ),
-        Text(
-          cluster.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: context.text.tiny,
-        ),
-      ],
-    );
-  }
-}
-
-class _MeDot extends StatelessWidget {
-  const _MeDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF2D7FF9),
-        shape: BoxShape.circle,
-        border: Border.all(color: context.colors.onBrand, width: 3),
-      ),
-    );
-  }
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      itemCount: 6,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpace.md),
-      itemBuilder: (_, __) => const Skeleton(height: 96, radius: AppRadius.lg),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: context.colors.textSubtle),
-            const SizedBox(height: AppSpace.md),
-            Text(text,
-                textAlign: TextAlign.center, style: context.text.bodyMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A two-state sort toggle. Disabled rather than hidden when it cannot apply,
-/// so the option is discoverable before there is data behind it.
-class _SortChip extends StatelessWidget {
-  const _SortChip({
-    required this.label,
-    required this.on,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool on;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = !enabled
-        ? context.colors.textSubtle
-        : on
-            ? context.colors.onBrand
-            : context.colors.textMuted;
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md, vertical: AppSpace.xs + 2),
-        decoration: BoxDecoration(
-          color: on && enabled
-              ? context.colors.tealFill
-              : context.colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(
-              color: on && enabled
-                  ? context.colors.tealFill
-                  : context.colors.cardBorder),
-        ),
-        child: Text(label,
-            style: AppText.bodySm
-                .copyWith(fontWeight: FontWeight.w600, color: fg)),
       ),
     );
   }

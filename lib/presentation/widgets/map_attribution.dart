@@ -62,6 +62,9 @@ class MapAttribution extends StatelessWidget {
               // was never named at all. Commercial use and unlimited views are
               // expressly granted, so attribution is the whole of the bargain.
               '© OpenStreetMap contributors · OpenFreeMap © OpenMapTiles',
+              // Latin text in a Hebrew screen: without this the leading ©
+              // is thrown to the far end, away from the name it belongs to.
+              textDirection: TextDirection.ltr,
               style: TextStyle(fontSize: 11.5, color: Color(0xFF1A202C)),
             ),
           ),
