@@ -7,6 +7,9 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/utils/document_redactor.dart';
 import '../../../data/models/vehicle_document.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/error_note.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/primary_button_widget.dart';
 
 /// Where the owner paints over what should not leave their phone.
@@ -123,7 +126,8 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
     if (result == null) {
       setState(() {
         _saving = false;
-        _error = 'לא הצלחנו להכין את הקובץ. נסו לצלם שוב או לבחור תמונה '
+        _error =
+            'לא הצלחנו להכין את הקובץ. נסו לצלם שוב או לבחור תמונה '
             'אחרת — קובץ שאינו תמונה, או גדול במיוחד, לא ייכנס.';
       });
       return;
@@ -142,24 +146,41 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    RedactDocumentScreen.hintFor(widget.type),
-                    style: AppText.body,
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  // The line that separates what the app does from what it
-                  // promises. Both halves matter, and the second one more.
-                  Text(
-                    'מה שתסמנו יימחק מהתמונה עצמה ולא ניתן יהיה לשחזר אותו. '
-                    'נתוני המיקום של הצילום מוסרים תמיד, גם בלי סימון. '
-                    'איננו מזהים פרטים בעצמנו — מה שלא תסמנו, יישמר.',
-                    style: context.text.micro,
-                  ),
-                ],
+                AppSpace.lg,
+                AppSpace.md,
+                AppSpace.lg,
+                AppSpace.md,
+              ),
+              child: AppCard(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const IconTile(icon: Icons.draw_outlined, size: 40),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            RedactDocumentScreen.hintFor(widget.type),
+                            style: AppText.bodySm.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.xs),
+                          // The line that separates what the app does from what it
+                          // promises. Both halves matter, and the second one more.
+                          Text(
+                            'מה שתסמנו יימחק מהתמונה עצמה ולא ניתן יהיה לשחזר אותו. '
+                            'נתוני המיקום של הצילום מוסרים תמיד, גם בלי סימון. '
+                            'איננו מזהים פרטים בעצמנו — מה שלא תסמנו, יישמר.',
+                            style: context.text.micro,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
@@ -179,11 +200,12 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                    AppSpace.lg, AppSpace.md, AppSpace.lg, 0),
-                child: Text(
-                  _error!,
-                  style: AppText.bodySm.copyWith(color: colors.errorRed),
+                  AppSpace.lg,
+                  AppSpace.md,
+                  AppSpace.lg,
+                  0,
                 ),
+                child: ErrorNote(message: _error!),
               ),
             Padding(
               padding: const EdgeInsets.all(AppSpace.lg),
@@ -191,20 +213,35 @@ class _RedactDocumentScreenState extends State<RedactDocumentScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        _boxes.isEmpty
-                            ? 'לא סומן דבר'
-                            : _boxes.length == 1
-                                ? 'סומן אזור אחד'
-                                : 'סומנו ${_boxes.length} אזורים',
-                        style: context.text.caption,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md,
+                          vertical: AppSpace.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.headerTint,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          _boxes.isEmpty
+                              ? 'לא סומן דבר'
+                              : _boxes.length == 1
+                              ? 'סומן אזור אחד'
+                              : 'סומנו ${_boxes.length} אזורים',
+                          style: AppText.bodySm.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                       const Spacer(),
                       if (_boxes.isNotEmpty)
-                        TextButton(
+                        TextButton.icon(
+                          icon: const Icon(Icons.undo, size: 18),
                           onPressed:
-                              _saving ? null : () => setState(_boxes.removeLast),
-                          child: const Text('בטלו סימון אחרון'),
+                              _saving
+                                  ? null
+                                  : () => setState(_boxes.removeLast),
+                          label: const Text('בטלו סימון אחרון'),
                         ),
                     ],
                   ),
@@ -249,23 +286,43 @@ class _Canvas extends StatefulWidget {
 class _CanvasState extends State<_Canvas> {
   double? _aspect;
 
+  /// The picture could not be decoded. Without this the spinner below ran
+  /// forever — a listener that never hears back leaves no other trace.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
     // The intrinsic size, taken from the decoded frame rather than by decoding
     // the file a second time here.
-    Image.memory(widget.bytes)
-        .image
+    Image.memory(widget.bytes).image
         .resolve(const ImageConfiguration())
-        .addListener(ImageStreamListener((info, _) {
-      if (!mounted) return;
-      setState(() => _aspect = info.image.width / info.image.height);
-    }));
+        .addListener(
+          ImageStreamListener(
+            (info, _) {
+              if (!mounted) return;
+              setState(() => _aspect = info.image.width / info.image.height);
+            },
+            onError: (_, __) {
+              if (mounted) setState(() => _failed = true);
+            },
+          ),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final aspect = _aspect;
+    if (_failed) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Text(
+          'לא הצלחנו להציג את הקובץ הזה כתמונה. חזרו ובחרו צילום אחר.',
+          textAlign: TextAlign.center,
+          style: context.text.bodyMuted,
+        ),
+      );
+    }
     if (aspect == null) {
       return const SizedBox(
         height: 120,
@@ -273,32 +330,35 @@ class _CanvasState extends State<_Canvas> {
       );
     }
 
-    return AspectRatio(
-      aspectRatio: aspect,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = Size(constraints.maxWidth, constraints.maxHeight);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanStart: (d) => widget.onPanStart(d.localPosition, size),
-            onPanUpdate: (d) => widget.onPanUpdate(d.localPosition, size),
-            onPanEnd: (_) => widget.onPanEnd(),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.memory(widget.bytes, fit: BoxFit.fill),
-                for (final b in widget.boxes)
-                  Positioned(
-                    left: b.left * size.width,
-                    top: b.top * size.height,
-                    width: b.width * size.width,
-                    height: b.height * size.height,
-                    child: const ColoredBox(color: Colors.black),
-                  ),
-              ],
-            ),
-          );
-        },
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: AspectRatio(
+        aspectRatio: aspect,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = Size(constraints.maxWidth, constraints.maxHeight);
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (d) => widget.onPanStart(d.localPosition, size),
+              onPanUpdate: (d) => widget.onPanUpdate(d.localPosition, size),
+              onPanEnd: (_) => widget.onPanEnd(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(widget.bytes, fit: BoxFit.fill),
+                  for (final b in widget.boxes)
+                    Positioned(
+                      left: b.left * size.width,
+                      top: b.top * size.height,
+                      width: b.width * size.width,
+                      height: b.height * size.height,
+                      child: const ColoredBox(color: Colors.black),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

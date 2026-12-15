@@ -40,7 +40,6 @@ import '../presentation/screens/buyer/notifications_screen.dart';
 import '../presentation/screens/seller/seller_home_screen.dart';
 import '../presentation/screens/seller/create_listing_screen.dart';
 import '../presentation/screens/seller/my_listing_screen.dart';
-import '../presentation/screens/seller/listing_removed_screen.dart';
 // Shared
 import '../presentation/screens/shared/chat_list_screen.dart';
 import '../presentation/screens/shared/chat_screen.dart';
@@ -197,14 +196,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       // Auth
       GoRoute(path: '/splash', builder: (c, s) => const SplashScreen()),
-      GoRoute(
-          path: '/onboarding', builder: (c, s) => const OnboardingScreen()),
+      GoRoute(path: '/onboarding', builder: (c, s) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (c, s) => const LoginScreen()),
 
       // Verify. Only the phone step is still a screen of its own; the role
       // question and the ownership check live inside the publish flow now.
       GoRoute(
-          path: '/verify/phone', builder: (c, s) => const VerifyPhoneScreen()),
+        path: '/verify/phone',
+        builder: (c, s) => const VerifyPhoneScreen(),
+      ),
 
       // Buyer shell (with bottom TabBar)
       ShellRoute(
@@ -233,30 +233,35 @@ final routerProvider = Provider<GoRouter>((ref) {
       // promises the number is kept nowhere, the device included.
       GoRoute(
         path: '/check',
-        builder: (c, s) => s.extra is String
-            ? CheckPlateScreen(initialPlate: s.extra as String, autoCheck: true)
-            : CheckPlateScreen(initialPlate: s.uri.queryParameters['plate']),
+        builder:
+            (c, s) =>
+                s.extra is String
+                    ? CheckPlateScreen(
+                      initialPlate: s.extra as String,
+                      autoCheck: true,
+                    )
+                    : CheckPlateScreen(
+                      initialPlate: s.uri.queryParameters['plate'],
+                    ),
       ),
 
       // Passport screens (no TabBar — pushed, with a back arrow)
-      GoRoute(
-        path: '/garage/add',
-        builder: (c, s) => const AddVehicleScreen(),
-      ),
+      GoRoute(path: '/garage/add', builder: (c, s) => const AddVehicleScreen()),
       GoRoute(
         path: '/vehicle/:id',
-        builder: (c, s) =>
-            VehicleDetailScreen(vehicleId: s.pathParameters['id']!),
+        builder:
+            (c, s) => VehicleDetailScreen(vehicleId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/vehicle/:id/publish',
-        builder: (c, s) =>
-            PublishFromVehicleScreen(vehicleId: s.pathParameters['id']!),
+        builder:
+            (c, s) =>
+                PublishFromVehicleScreen(vehicleId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/vehicle/:id/sell',
-        builder: (c, s) =>
-            SellVehicleScreen(vehicleId: s.pathParameters['id']!),
+        builder:
+            (c, s) => SellVehicleScreen(vehicleId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/garage/claim',
@@ -274,8 +279,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/car/:id/history',
-        builder: (c, s) =>
-            VehicleHistoryScreen(carId: s.pathParameters['id']!),
+        builder: (c, s) => VehicleHistoryScreen(carId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/chat/:chatId',
@@ -283,12 +287,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/inspectors/:carId',
-        builder: (c, s) =>
-            InspectorsScreen(carId: s.pathParameters['carId']!),
+        builder: (c, s) => InspectorsScreen(carId: s.pathParameters['carId']!),
       ),
       GoRoute(
-          path: '/notifications',
-          builder: (c, s) => const NotificationsScreen()),
+        path: '/notifications',
+        builder: (c, s) => const NotificationsScreen(),
+      ),
       // Outside the tab shell: the comparison is a full-width table and the
       // nav bar would eat the room it needs.
       GoRoute(path: '/compare', builder: (c, s) => const CompareScreen()),
@@ -299,42 +303,41 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Before `/place/:placeId`, or "add" would be read as a place id.
       GoRoute(
         path: '/place/add',
-        builder: (c, s) => AddPlaceScreen(
-          initialCategory: s.uri.queryParameters['category'],
-          initialName: s.uri.queryParameters['name'],
-        ),
+        builder:
+            (c, s) => AddPlaceScreen(
+              initialCategory: s.uri.queryParameters['category'],
+              initialName: s.uri.queryParameters['name'],
+            ),
       ),
       GoRoute(
         path: '/place/:placeId',
-        builder: (c, s) => PlaceDetailScreen(
-          placeId: s.pathParameters['placeId']!,
-        ),
+        builder:
+            (c, s) => PlaceDetailScreen(placeId: s.pathParameters['placeId']!),
       ),
       GoRoute(
         path: '/place/:placeId/review',
-        builder: (c, s) => WriteReviewScreen(
-          placeId: s.pathParameters['placeId']!,
-          vehicleId: s.uri.queryParameters['vehicleId'],
-          serviceRecordIds:
-              s.uri.queryParameters['serviceIds']?.split(',') ?? const [],
-        ),
+        builder:
+            (c, s) => WriteReviewScreen(
+              placeId: s.pathParameters['placeId']!,
+              vehicleId: s.uri.queryParameters['vehicleId'],
+              serviceRecordIds:
+                  s.uri.queryParameters['serviceIds']?.split(',') ?? const [],
+            ),
       ),
 
       // Seller shell
       ShellRoute(
         builder: (c, s, child) => SellerShell(child: child),
         routes: [
+          GoRoute(path: '/seller', builder: (c, s) => const SellerHomeScreen()),
           GoRoute(
-              path: '/seller', builder: (c, s) => const SellerHomeScreen()),
+            path: '/seller/listing',
+            builder: (c, s) => const MyListingScreen(),
+          ),
           GoRoute(
-              path: '/seller/listing',
-              builder: (c, s) => const MyListingScreen()),
-          GoRoute(
-              path: '/seller/create',
-              builder: (c, s) => const CreateListingScreen()),
-          GoRoute(
-              path: '/seller/removed',
-              builder: (c, s) => const ListingRemovedScreen()),
+            path: '/seller/create',
+            builder: (c, s) => const CreateListingScreen(),
+          ),
         ],
       ),
 
@@ -347,11 +350,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (AppConfig.escortEnabled) ...[
         GoRoute(path: '/escort', builder: (c, s) => const EscortListScreen()),
         GoRoute(
-            path: '/escort/join', builder: (c, s) => const EscortJoinScreen()),
+          path: '/escort/join',
+          builder: (c, s) => const EscortJoinScreen(),
+        ),
         GoRoute(
           path: '/escort/:proId',
-          builder: (c, s) =>
-              EscortProfileScreen(proId: s.pathParameters['proId']!),
+          builder:
+              (c, s) => EscortProfileScreen(proId: s.pathParameters['proId']!),
         ),
       ],
 
@@ -387,8 +392,11 @@ class _NotFoundScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.travel_explore_outlined,
-                    size: 56, color: context.colors.teal),
+                Icon(
+                  Icons.travel_explore_outlined,
+                  size: 56,
+                  color: context.colors.teal,
+                ),
                 const SizedBox(height: 16),
                 const Text('הדף הזה לא קיים', style: AppText.h2),
                 const SizedBox(height: 8),

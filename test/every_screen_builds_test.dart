@@ -13,7 +13,6 @@ import 'package:bonnetcheck/presentation/screens/buyer/notifications_screen.dart
 import 'package:bonnetcheck/presentation/screens/buyer/past_vehicles_screen.dart';
 import 'package:bonnetcheck/presentation/screens/buyer/saved_screen.dart';
 import 'package:bonnetcheck/presentation/screens/places/add_place_screen.dart';
-import 'package:bonnetcheck/presentation/screens/seller/listing_removed_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/about_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/chat_list_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/legal_screen.dart';
@@ -57,7 +56,6 @@ void main() {
     'add vehicle': () => const AddVehicleScreen(),
     'claim vehicle': () => const ClaimVehicleScreen(),
     'add place': () => const AddPlaceScreen(),
-    'listing removed': () => const ListingRemovedScreen(),
   };
 
   /// Android's accessibility text sizes go well past 1.0, and a reader who
