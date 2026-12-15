@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/validators.dart';
+
 import '../../core/utils/document_redactor.dart';
 import '../../data/models/car_model.dart' show CarModel, CarStatus;
 import '../../data/models/expense.dart';
@@ -158,30 +160,33 @@ class AddVehicleController extends AutoDisposeNotifier<AddVehicleState> {
 
   Future<void> lookup(String rawPlate) async {
     final plate = VehicleRepository.normalisePlate(rawPlate);
-    if (plate.length < 5) {
-      state = state.copyWith(error: 'מספר רישוי לא תקין');
+    final invalid = Validators.plate(plate);
+    if (invalid != null) {
+      state = state.copyWith(error: invalid);
       return;
     }
 
     state = const AddVehicleState(step: AddVehicleStep.enterPlate);
 
-    final uid = ref.read(authStateProvider).valueOrNull?.uid;
-    if (uid != null) {
-      final existing =
-          await ref.read(vehicleRepositoryProvider).findMyVehicleByPlate(
-                uid,
-                plate,
-              );
-      if (existing != null) {
-        state = state.copyWith(
-          alreadyOwned: existing,
-          error: 'הרכב הזה כבר נמצא ברשימה שלכם',
-        );
-        return;
-      }
-    }
-
     try {
+      // Inside the try: it is a network read too, and a failure here used to
+      // escape the method and leave the screen waiting for an answer.
+      final uid = ref.read(authStateProvider).valueOrNull?.uid;
+      if (uid != null) {
+        final existing =
+            await ref.read(vehicleRepositoryProvider).findMyVehicleByPlate(
+                  uid,
+                  plate,
+                );
+        if (existing != null) {
+          state = state.copyWith(
+            alreadyOwned: existing,
+            error: 'הרכב הזה כבר נמצא ברשימה שלכם',
+          );
+          return;
+        }
+      }
+
       final data = await ref.read(govApiRepositoryProvider).lookupPlate(plate);
       state = AddVehicleState(step: AddVehicleStep.confirm, found: data);
     } on GovApiException catch (e) {
@@ -232,19 +237,25 @@ class AddVehicleController extends AutoDisposeNotifier<AddVehicleState> {
       // it is the only reminder created automatically. Everything else is the
       // owner's to enter — inventing a service interval would be us making a
       // claim about their car.
+      //
+      // Best-effort. The car is saved by now; reporting a failed reminder as
+      // "not saved" sent the owner back to press the button again, and the
+      // second press made a second copy of the car.
       final expiry = car.licenseExpiry;
       if (expiry != null) {
-        await repo.addReminder(
-          id,
-          VehicleReminder(
-            id: '',
-            type: ReminderType.test,
-            title: 'טסט שנתי',
-            dueDate: expiry,
-            source: ReminderSource.auto,
-            createdAt: DateTime.now(),
-          ),
-        );
+        try {
+          await repo.addReminder(
+            id,
+            VehicleReminder(
+              id: '',
+              type: ReminderType.test,
+              title: 'טסט שנתי',
+              dueDate: expiry,
+              source: ReminderSource.auto,
+              createdAt: DateTime.now(),
+            ),
+          );
+        } catch (_) {}
       }
 
       state = state.copyWith(step: AddVehicleStep.done, createdVehicleId: id);

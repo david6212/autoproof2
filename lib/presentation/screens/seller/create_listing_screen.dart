@@ -27,6 +27,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../widgets/form_section.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/listing_fields.dart';
 
 class CreateListingScreen extends ConsumerWidget {
   const CreateListingScreen({super.key});
@@ -633,19 +634,6 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
   late final TextEditingController _reason;
   late final TextEditingController _description;
 
-  static const _areas = [
-    'תל אביב',
-    'ירושלים',
-    'חיפה',
-    'ראשון לציון',
-    'פתח תקווה',
-    'באר שבע',
-    'נתניה',
-    'אשדוד',
-    'רמת גן',
-    'הרצליה',
-    'אחר',
-  ];
   String? _area;
 
   @override
@@ -731,19 +719,22 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
                         style: context.text.bodySmMuted,
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    HandField(
+                      value: ref.watch(createListingControllerProvider).hand,
+                      onChanged: (v) {
+                        if (v != null) notifier.setHand(v);
+                        setState(() {});
+                      },
+                    ),
                   ],
                 ),
                 FormSection(
                   icon: Icons.notes_rounded,
                   title: 'אזור ותיאור',
                   children: [
-                    DropdownButtonFormField<String>(
+                    AreaField(
                       value: _area,
-                      decoration: const InputDecoration(labelText: 'אזור'),
-                      items: [
-                        for (final a in _areas)
-                          DropdownMenuItem(value: a, child: Text(a)),
-                      ],
                       onChanged: (v) {
                         setState(() => _area = v);
                         notifier.setArea(v ?? '');
@@ -881,6 +872,7 @@ class _StepReview extends ConsumerWidget {
                               'קילומטראז\'',
                               '${_fmt.format(int.tryParse(s.km) ?? 0)} ק"מ',
                             ),
+                            ('יד', 'יד ${s.hand ?? ''}'),
                             ('אזור', s.area),
                             ('תמונות', '${s.photos.length}'),
                             if (s.description.isNotEmpty)

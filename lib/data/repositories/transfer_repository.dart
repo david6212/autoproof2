@@ -61,15 +61,45 @@ class TransferRepository {
         .where('receiptShared', isEqualTo: true)
         .get();
 
+    // **What the buyer must not inherit.** Spending the code makes the buyer
+    // the owner of this whole document tree, and the rules read every
+    // subcollection by `ownerId` — so until 12/2026 the buyer received the
+    // seller's licence scan (an ID number and a home address), their running
+    // costs, the receipt images and what they paid for the car, while this
+    // screen told the seller none of it passed. There is no server to filter
+    // reads later, so it is deleted here, by the person it belongs to, after
+    // they were told so in the confirmation.
+    final documents = await _vehicle(vehicle.id).collection('documents').get();
+    final expenses = await _vehicle(vehicle.id).collection('expenses').get();
+    final withReceipt = await _vehicle(vehicle.id)
+        .collection('services')
+        .where('hasReceipt', isEqualTo: true)
+        .get();
+
     final batch = _db.batch();
     for (final s in shared.docs) {
       batch.update(s.reference, {'receiptShared': false});
       batch.delete(s.reference.collection('file').doc('shared'));
     }
+    for (final s in withReceipt.docs) {
+      batch.delete(s.reference.collection('file').doc('blob'));
+    }
+    for (final d in documents.docs) {
+      // The file first: deleting a document leaves its subcollections behind.
+      batch.delete(d.reference.collection('file').doc('blob'));
+      batch.delete(d.reference);
+    }
+    for (final e in expenses.docs) {
+      batch.delete(e.reference);
+    }
     batch.set(_transfers.doc(code), transfer.toFirestore());
     batch.update(_vehicle(vehicle.id), {
       'isListed': false,
       'activeCarId': null,
+      // "האוטו של אמא", and what the seller paid — theirs, not the car's.
+      'nickname': '',
+      'purchasePrice': null,
+      'purchaseDate': null,
     });
     if (carId != null) {
       batch.update(_db.collection('cars').doc(carId), {

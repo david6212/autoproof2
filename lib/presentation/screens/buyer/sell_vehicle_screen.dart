@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart' show popOrHome;
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
@@ -11,7 +12,10 @@ import '../../../data/models/ownership_transfer.dart';
 import '../../../data/models/vehicle.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/error_note.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/garage/flow_parts.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/primary_button_widget.dart';
 
 /// Closing a sale: the seller either hands the passport to a BonnetCheck buyer
@@ -35,7 +39,12 @@ class _SellVehicleScreenState extends ConsumerState<SellVehicleScreen> {
   String? _error;
   bool _working = false;
 
+  /// Held once the code exists, so a reload of the vehicle — which the
+  /// handover itself triggers — cannot replace the code with a spinner.
+  Vehicle? _soldVehicle;
+
   Future<void> _handOver(Vehicle vehicle) async {
+    if (!await _confirmHandOver(vehicle)) return;
     setState(() {
       _working = true;
       _error = null;
@@ -47,17 +56,76 @@ class _SellVehicleScreenState extends ConsumerState<SellVehicleScreen> {
             vehicle,
             vehicleTitle: title,
           );
-      if (mounted) setState(() => _code = code);
+      if (mounted) {
+        setState(() {
+          _code = code;
+          _soldVehicle = vehicle;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error =
-            e is StateError ? e.message : 'לא הצלחנו ליצור קוד מסירה');
+            e is StateError ? e.message : 'לא הצלחנו ליצור קוד מסירה. נסו שוב');
       }
     }
     if (mounted) setState(() => _working = false);
   }
 
+  /// Said before, not after: creating the code takes the listing down and
+  /// deletes the owner's private papers from the passport, and neither comes
+  /// back.
+  Future<bool> _confirmHandOver(Vehicle vehicle) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ליצור קוד מסירה?'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Bullet('המודעה תסומן כנמכרה ותרד מהאתר.'),
+            _Bullet('רשומות הטיפול והתזכורות יעברו לקונה כשיזין את הקוד.'),
+            _Bullet('המסמכים, ההוצאות וצילומי החשבוניות יימחקו מהתיק עכשיו, '
+                'כדי שלא יגיעו לקונה. אי אפשר לשחזר אותם — אם אתם צריכים '
+                'משהו מהם, שמרו אותו קודם.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('עוד לא'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('צרו קוד'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
   Future<void> _closeOnly(Vehicle vehicle) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('להסיר את המודעה?'),
+        content: const Text(
+            'המודעה תסומן כנמכרה ותרד מהאתר. הרכב והתיק יישארו אצלכם.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('ביטול'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('הסירו'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
     setState(() {
       _working = true;
       _error = null;
@@ -66,12 +134,12 @@ class _SellVehicleScreenState extends ConsumerState<SellVehicleScreen> {
       await ref
           .read(transferActionsProvider)
           .closeWithoutTransfer(vehicle, CarStatus.sold);
-      if (mounted) context.pop();
+      if (mounted) popOrHome(context);
     } catch (_) {
       if (mounted) {
         setState(() {
           _working = false;
-          _error = 'לא הצלחנו לעדכן את המודעה';
+          _error = 'לא הצלחנו לעדכן את המודעה. נסו שוב';
         });
       }
     }
@@ -79,93 +147,78 @@ class _SellVehicleScreenState extends ConsumerState<SellVehicleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final vehicleAsync = ref.watch(vehicleProvider(widget.vehicleId));
+    final code = _code;
+    final sold = _soldVehicle;
+    final Widget body;
+    if (code != null && sold != null) {
+      body = _CodeView(code: code, vehicle: sold);
+    } else {
+      final vehicleAsync = ref.watch(vehicleProvider(widget.vehicleId));
+      body = vehicleAsync.when(
+        loading: () => const FlowLoading(),
+        error: (_, __) => ErrorRetry(
+          message: 'לא הצלחנו לטעון את הרכב',
+          onRetry: () => ref.invalidate(vehicleProvider(widget.vehicleId)),
+        ),
+        data: (vehicle) => vehicle == null
+            ? const FlowMessage(
+                icon: Icons.search_off,
+                title: 'הרכב לא נמצא',
+                body: 'ייתכן שהוא כבר הועבר לבעלים אחרים.',
+              )
+            : _choices(vehicle),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('סימון כנמכר')),
-      body: SafeArea(
-        child: vehicleAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => ErrorRetry(
-            message: 'לא הצלחנו לטעון את הרכב',
-            onRetry: () => ref.invalidate(vehicleProvider(widget.vehicleId)),
-          ),
-          data: (vehicle) => vehicle == null
-              ? const SizedBox.shrink()
-              : _code != null
-                  ? _CodeView(code: _code!, vehicle: vehicle)
-                  : _choices(vehicle),
-        ),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('סימון כנמכר'),
       ),
+      body: SafeArea(child: body),
     );
   }
 
   Widget _choices(Vehicle vehicle) {
+    final services = vehicle.serviceCount;
     return ListView(
       padding: const EdgeInsets.all(AppSpace.lg),
       children: [
-        const Text('למי מכרתם את הרכב?', style: AppText.h3),
-        const SizedBox(height: AppSpace.sm),
+        Text('למי מכרתם את הרכב?',
+            style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: AppSpace.xs),
         Text(
-          'אם הקונה משתמש ב-BonnetCheck, אפשר להעביר אליו את התיק — כל '
-          'הטיפולים שתיעדתם יעברו איתו לרכב.',
+          'אם הקונה משתמש ב-BonnetCheck, אפשר להעביר אליו את התיק עם '
+          'הטיפולים שתיעדתם.',
           style: context.text.bodyMuted,
         ),
         const SizedBox(height: AppSpace.xl),
-        AppCard(
+        _Choice(
+          icon: Icons.swap_horiz,
+          title: 'לקונה שמשתמש באפליקציה',
+          body: services == 0
+              ? 'ניצור קוד מסירה שתמסרו לו.'
+              : services == 1
+                  ? 'ניצור קוד מסירה שתמסרו לו. רשומת טיפול אחת תעבור איתו.'
+                  : 'ניצור קוד מסירה שתמסרו לו. $services רשומות טיפול '
+                      'יעברו איתו.',
           onTap: _working ? null : () => _handOver(vehicle),
-          child: Row(
-            children: [
-              Icon(Icons.swap_horiz, color: context.colors.teal),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('לקונה שמשתמש באפליקציה',
-                        style: AppText.subtitle),
-                    Text(
-                      'ניצור קוד מסירה שתמסרו לו. ${vehicle.serviceCount} '
-                      'רשומות טיפול יעברו איתו.',
-                      style: context.text.caption,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
-        const SizedBox(height: AppSpace.md),
-        AppCard(
-          onTap: _working || vehicle.activeCarId == null
-              ? null
-              : () => _closeOnly(vehicle),
-          child: Row(
-            children: [
-              Icon(Icons.close, color: context.colors.textMuted),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('מכרתי מחוץ לאפליקציה',
-                        style: AppText.subtitle),
-                    Text(
-                      'נסיר את המודעה. הרכב והתיק יישארו אצלכם.',
-                      style: context.text.caption,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        // Only when there is a listing to take down. The card used to be
+        // drawn for an unlisted car too, and did nothing when tapped.
+        if (vehicle.activeCarId != null) ...[
+          const SizedBox(height: AppSpace.md),
+          _Choice(
+            icon: Icons.storefront_outlined,
+            tone: IconTileTone.neutral,
+            title: 'מכרתי מחוץ לאפליקציה',
+            body: 'נסיר את המודעה. הרכב והתיק יישארו אצלכם.',
+            onTap: _working ? null : () => _closeOnly(vehicle),
           ),
-        ),
+        ],
         if (_error != null) ...[
           const SizedBox(height: AppSpace.lg),
-          Text(
-            _error!,
-            style: AppText.bodySm.copyWith(color: context.colors.errorRed),
-          ),
+          ErrorNote(message: _error!),
         ],
         if (_working) ...[
           const SizedBox(height: AppSpace.xl),
@@ -176,6 +229,64 @@ class _SellVehicleScreenState extends ConsumerState<SellVehicleScreen> {
   }
 }
 
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.onTap,
+    this.tone = IconTileTone.brand,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final VoidCallback? onTap;
+  final IconTileTone tone;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        onTap: onTap,
+        child: Row(
+          children: [
+            IconTile(icon: icon, tone: tone, size: 44),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style:
+                          AppText.title.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(body, style: context.text.bodySmMuted),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Icon(Icons.chevron_left, color: context.colors.textSubtle),
+          ],
+        ),
+      );
+}
+
+class _Bullet extends StatelessWidget {
+  const _Bullet(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('•  '),
+            Expanded(child: Text(text, style: AppText.bodySm)),
+          ],
+        ),
+      );
+}
+
 class _CodeView extends StatelessWidget {
   const _CodeView({required this.code, required this.vehicle});
 
@@ -184,22 +295,28 @@ class _CodeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final c = context.colors;
+    final services = vehicle.serviceCount;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpace.lg),
       children: [
-        const Text('מסרו לקונה את הקוד', style: AppText.h3),
-        const SizedBox(height: AppSpace.sm),
+        Text('מסרו לקונה את הקוד',
+            style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: AppSpace.xs),
         Text(
-          'הוא יזין אותו ב"הרכב שלי" והתיק יעבור אליו.',
+          'הקונה פותח את "הרכב שלי", בוחר "קניתי רכב דרך BonnetCheck" '
+          'ומקליד את הקוד.',
           style: context.text.bodyMuted,
         ),
         const SizedBox(height: AppSpace.xl),
-        AppCard(
-          color: colors.tealLight,
-          bordered: false,
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+        Container(
+          padding: const EdgeInsets.symmetric(
+              vertical: AppSpace.xl, horizontal: AppSpace.lg),
+          decoration: BoxDecoration(
+            color: c.tealFill,
+            borderRadius: BorderRadius.circular(AppRadius.xxl),
+          ),
           child: Column(
             children: [
               // LTR: a Latin code inside an RTL page reverses without this,
@@ -208,17 +325,23 @@ class _CodeView extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 child: SelectableText(
                   code,
+                  textAlign: TextAlign.center,
                   style: AppText.display.copyWith(
                     fontSize: 40,
                     letterSpacing: 8,
-                    color: colors.tealText,
+                    color: c.onBrand,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
               const SizedBox(height: AppSpace.md),
-              TextButton.icon(
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.onBrand,
+                  side: BorderSide(color: c.onBrand.withValues(alpha: 0.6)),
+                ),
                 icon: const Icon(Icons.copy, size: 18),
-                label: const Text('העתק'),
+                label: const Text('העתיקו'),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: code));
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -230,42 +353,26 @@ class _CodeView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpace.lg),
-        _Note(
+        FlowFact(
           icon: Icons.schedule,
-          text: 'הקוד תקף ${OwnershipTransfer.validFor.inDays} יום.',
+          text: 'הקוד תקף ${OwnershipTransfer.validFor.inDays} יום. '
+              'שמרו אותו עכשיו — אחרי שתצאו מהמסך הוא לא יוצג שוב.',
         ),
-        _Note(
+        FlowFact(
           icon: Icons.history,
-          text: vehicle.serviceCount == 1
-              ? 'רשומת טיפול אחת תעבור לקונה.'
-              : '${vehicle.serviceCount} רשומות טיפול יעברו לקונה.',
+          text: services == 0
+              ? 'אין רשומות טיפול שיעברו לקונה.'
+              : services == 1
+                  ? 'רשומת טיפול אחת תעבור לקונה.'
+                  : '$services רשומות טיפול יעברו לקונה.',
         ),
-        const _Note(
+        const FlowFact(
           icon: Icons.lock_outline,
-          text: 'ההוצאות שלכם והמסמכים הפרטיים לא עוברים.',
+          text: 'המסמכים, ההוצאות וצילומי החשבוניות נמחקו מהתיק ולא יעברו.',
         ),
         const SizedBox(height: AppSpace.xl),
         PrimaryButton(label: 'סיימתי', onPressed: () => context.go('/garage')),
       ],
     );
   }
-}
-
-class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.md),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: context.colors.textMuted),
-            const SizedBox(width: AppSpace.md),
-            Expanded(child: Text(text, style: AppText.bodySm)),
-          ],
-        ),
-      );
 }

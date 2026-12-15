@@ -17,6 +17,9 @@ class CreateListingState {
   final String price;
   final String km;
   final String area;
+
+  /// Which owner is selling. Null until asked — no dataset carries it.
+  final int? hand;
   final String reason;
   final String description; // "a few words about the car"
   /// 0 = the car, 1 = price & details, 2 = photos, 3 = publish.
@@ -30,6 +33,7 @@ class CreateListingState {
     this.price = '',
     this.km = '',
     this.area = '',
+    this.hand,
     this.reason = '',
     this.description = '',
     this.step = 0,
@@ -43,6 +47,7 @@ class CreateListingState {
     String? price,
     String? km,
     String? area,
+    int? hand,
     String? reason,
     String? description,
     int? step,
@@ -56,6 +61,7 @@ class CreateListingState {
       price: price ?? this.price,
       km: km ?? this.km,
       area: area ?? this.area,
+      hand: hand ?? this.hand,
       reason: reason ?? this.reason,
       description: description ?? this.description,
       step: step ?? this.step,
@@ -83,6 +89,7 @@ class CreateListingController extends Notifier<CreateListingState> {
   void setPrice(String v) => state = state.copyWith(price: v);
   void setKm(String v) => state = state.copyWith(km: v);
   void setArea(String v) => state = state.copyWith(area: v);
+  void setHand(int v) => state = state.copyWith(hand: v);
   void setReason(String v) => state = state.copyWith(reason: v);
   void setDescription(String v) => state = state.copyWith(description: v);
 
@@ -111,7 +118,10 @@ class CreateListingController extends Notifier<CreateListingState> {
   bool get detailsValid {
     final p = double.tryParse(state.price) ?? 0;
     final k = int.tryParse(state.km) ?? -1;
-    return p > 0 && k >= 0 && state.area.trim().isNotEmpty;
+    return p > 0 &&
+        k >= 0 &&
+        state.hand != null &&
+        state.area.trim().isNotEmpty;
   }
 
   /// Non-null when the entered km is below the official last-test reading.
@@ -140,7 +150,8 @@ class CreateListingController extends Notifier<CreateListingState> {
 
     final price = double.tryParse(state.price) ?? 0;
     final km = int.tryParse(state.km) ?? -1;
-    if (price <= 0 || km < 0) {
+    final hand = state.hand;
+    if (price <= 0 || km < 0 || hand == null) {
       state = state.copyWith(error: 'בדקו את המחיר והקילומטראז\'.');
       return;
     }
@@ -199,7 +210,7 @@ class CreateListingController extends Notifier<CreateListingState> {
         year: car.year,
         price: price,
         km: km,
-        hand: 1,
+        hand: hand,
         area: state.area.trim(),
         sellerId: uid,
         status: CarStatus.active,

@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart' show popOrHome;
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../data/models/ownership_transfer.dart';
 import '../../providers/vehicle_provider.dart';
-import '../../widgets/app_card.dart';
+import '../../widgets/error_note.dart';
+import '../../widgets/garage/flow_parts.dart';
 import '../../widgets/plate_text.dart';
 import '../../widgets/primary_button_widget.dart';
 
@@ -38,6 +40,11 @@ class _ClaimVehicleScreenState extends ConsumerState<ClaimVehicleScreen> {
 
   Future<void> _lookup() async {
     FocusScope.of(context).unfocus();
+    if (OwnershipTransfer.normaliseCode(_code.text).length !=
+        OwnershipTransfer.codeLength) {
+      setState(() => _error = 'הקוד הוא ${OwnershipTransfer.codeLength} תווים');
+      return;
+    }
     setState(() {
       _working = true;
       _error = null;
@@ -54,7 +61,7 @@ class _ClaimVehicleScreenState extends ConsumerState<ClaimVehicleScreen> {
         setState(() => _found = transfer);
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'לא הצלחנו לבדוק את הקוד');
+      if (mounted) setState(() => _error = 'לא הצלחנו לבדוק את הקוד. נסו שוב');
     }
     if (mounted) setState(() => _working = false);
   }
@@ -84,7 +91,10 @@ class _ClaimVehicleScreenState extends ConsumerState<ClaimVehicleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('קניתי רכב דרך BonnetCheck')),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('קניתי רכב דרך BonnetCheck'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
@@ -95,110 +105,104 @@ class _ClaimVehicleScreenState extends ConsumerState<ClaimVehicleScreen> {
   }
 
   List<Widget> _codeStep() => [
-        const Text('הזינו את קוד המסירה', style: AppText.h3),
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          'המוכר מקבל אותו באפליקציה כשהוא מסמן שהרכב נמכר. שישה תווים.',
-          style: context.text.bodyMuted,
-        ),
-        const SizedBox(height: AppSpace.xl),
-        Directionality(
-          // The code is Latin. In an RTL field it would render reversed as it
-          // is typed, and people correct what they see rather than what is
-          // stored.
-          textDirection: TextDirection.ltr,
-          child: TextField(
-            controller: _code,
-            textAlign: TextAlign.center,
-            textCapitalization: TextCapitalization.characters,
-            maxLength: OwnershipTransfer.codeLength,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
-              _UpperCaseFormatter(),
-            ],
-            style: AppText.display.copyWith(fontSize: 32, letterSpacing: 8),
-            decoration: const InputDecoration(hintText: '------'),
-            onSubmitted: (_) => _lookup(),
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: AppSpace.md),
-          Text(
-            _error!,
-            style: AppText.bodySm.copyWith(color: context.colors.errorRed),
-            textAlign: TextAlign.center,
-          ),
-        ],
-        const SizedBox(height: AppSpace.xl),
-        PrimaryButton(
-          label: 'בדקו קוד',
-          loading: _working,
-          onPressed: _lookup,
-        ),
-      ];
-
-  List<Widget> _confirmStep(OwnershipTransfer transfer) => [
-        const Text('זה הרכב שקניתם?', style: AppText.h3),
-        const SizedBox(height: AppSpace.lg),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                transfer.vehicleTitle.isEmpty
-                    ? 'רכב'
-                    : transfer.vehicleTitle,
-                style: AppText.title,
-              ),
-              const SizedBox(height: AppSpace.xs),
-              PlateText(transfer.plate),
-              const SizedBox(height: AppSpace.lg),
-              Row(
-                children: [
-                  Icon(Icons.history,
-                      size: 18, color: context.colors.textMuted),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      transfer.servicesCarried == 0
-                          ? 'לרכב אין רשומות טיפול מתועדות'
-                          : transfer.servicesCarried == 1
-                              ? 'רשומת טיפול אחת תעבור אליכם'
-                              : '${transfer.servicesCarried} רשומות טיפול '
-                                  'יעברו אליכם',
-                      style: AppText.bodySm,
-                    ),
-                  ),
+        FlowPanel(
+          title: 'הזינו את קוד המסירה',
+          body: 'המוכר מקבל אותו באפליקציה כשהוא מסמן שהרכב נמכר. '
+              '${OwnershipTransfer.codeLength} תווים, אותיות ומספרים.',
+          children: [
+            Directionality(
+              // The code is Latin. In an RTL field it would render reversed as
+              // it is typed, and people correct what they see rather than what
+              // is stored.
+              textDirection: TextDirection.ltr,
+              child: TextField(
+                controller: _code,
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: OwnershipTransfer.codeLength,
+                autocorrect: false,
+                enableSuggestions: false,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                  _UpperCaseFormatter(),
                 ],
+                style: AppText.display.copyWith(
+                  fontSize: 30,
+                  letterSpacing: 10,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                decoration: const InputDecoration(
+                  hintText: '······',
+                  counterText: '',
+                ),
+                onSubmitted: (_) => _lookup(),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        Text(
-          'ההיסטוריה נשארת כפי שהיא — היא נכתבה על ידי הבעלים הקודם ואי אפשר '
-          'היה לשנות אותה. מהיום תוכלו להמשיך לתעד את הרכב בעצמכם.',
-          style: context.text.bodyMuted,
+            ),
+            const SizedBox(height: AppSpace.md),
+            PrimaryButton(
+              label: 'בדקו קוד',
+              loading: _working,
+              onPressed: _lookup,
+            ),
+          ],
         ),
         if (_error != null) ...[
           const SizedBox(height: AppSpace.lg),
-          Text(
-            _error!,
-            style: AppText.bodySm.copyWith(color: context.colors.errorRed),
-          ),
+          ErrorNote(message: _error!),
         ],
-        const SizedBox(height: AppSpace.xl),
-        PrimaryButton(
-          label: 'קבל את הרכב',
-          loading: _working,
-          onPressed: _claim,
-        ),
-        const SizedBox(height: AppSpace.sm),
-        TextButton(
-          onPressed: _working ? null : () => setState(() => _found = null),
-          child: const Text('זה לא הרכב שלי'),
-        ),
       ];
+
+  List<Widget> _confirmStep(OwnershipTransfer transfer) {
+    final services = transfer.servicesCarried;
+    return [
+      Text('זה הרכב שקניתם?',
+          style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: AppSpace.md),
+      FlowCarHeader(
+        title: transfer.vehicleTitle.isEmpty ? 'רכב' : transfer.vehicleTitle,
+        footer: PlateText(
+          transfer.plate,
+          style: AppText.bodySm.copyWith(color: context.colors.onBrand),
+        ),
+      ),
+      const SizedBox(height: AppSpace.lg),
+      FlowFact(
+        icon: Icons.history,
+        text: services == 0
+            ? 'לרכב אין רשומות טיפול מתועדות'
+            : services == 1
+                ? 'רשומת טיפול אחת תעבור אליכם'
+                : '$services רשומות טיפול יעברו אליכם',
+      ),
+      // Not "could not be changed" — an owner may correct a record since
+      // 25/08. What holds is that none can be deleted and every correction
+      // carries its date on the timeline.
+      const FlowFact(
+        icon: Icons.edit_note_outlined,
+        text: 'הרשומות נכתבו על ידי הבעלים הקודם. אי אפשר היה למחוק אותן, '
+            'ורשומה שתוקנה מסומנת בתאריך התיקון.',
+      ),
+      const FlowFact(
+        icon: Icons.lock_outline,
+        text: 'המסמכים, ההוצאות וצילומי החשבוניות של הבעלים הקודם לא עוברים.',
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: AppSpace.md),
+        ErrorNote(message: _error!),
+      ],
+      const SizedBox(height: AppSpace.xl),
+      PrimaryButton(
+        label: 'קבלו את הרכב',
+        loading: _working,
+        onPressed: _claim,
+      ),
+      const SizedBox(height: AppSpace.sm),
+      TextButton(
+        onPressed: _working ? null : () => setState(() => _found = null),
+        child: const Text('זה לא הרכב שלי'),
+      ),
+    ];
+  }
 }
 
 class _UpperCaseFormatter extends TextInputFormatter {
