@@ -12,10 +12,10 @@ enum SellerType {
 
 extension SellerTypeX on SellerType {
   String get label => switch (this) {
-        SellerType.private => 'בעלים פרטי',
-        SellerType.agent => 'סוכן',
-        SellerType.dealer => 'סוחר',
-      };
+    SellerType.private => 'בעלים פרטי',
+    SellerType.agent => 'סוכן',
+    SellerType.dealer => 'סוחר',
+  };
 }
 
 class CarModel {
@@ -26,7 +26,21 @@ class CarModel {
   final int year;
   final double price;
   final int km;
-  final int hand; // number of previous owners
+
+  /// How many owners the car has had, the seller included.
+  ///
+  /// **Only meaningful when [handStated].** Until 0.9.35 neither publish path
+  /// asked: both wrote 1 for every listing, and apps not yet updated still do.
+  /// A 1 without the flag is therefore not the seller's answer, and showing it
+  /// as "יד 1" told buyers something nobody had said.
+  final int hand;
+
+  /// The seller chose [hand] themselves. Written by the publish paths and by
+  /// the seller's own correction; absent on everything older.
+  final bool handStated;
+
+  /// What to print for the hand: the number only when somebody said it.
+  String get handLabel => handStated ? 'יד $hand' : 'יד לא צוינה';
   final String area;
   final String sellerId;
   final CarStatus status;
@@ -100,6 +114,7 @@ class CarModel {
     required this.price,
     required this.km,
     required this.hand,
+    this.handStated = false,
     required this.area,
     required this.sellerId,
     required this.status,
@@ -156,7 +171,9 @@ class CarModel {
       return 'אדום';
     }
     if (c.contains('ירוק') || c.contains('זית')) return 'ירוק';
-    if (c.contains('חום') || c.contains('בז') || c.contains('שמפניה') ||
+    if (c.contains('חום') ||
+        c.contains('בז') ||
+        c.contains('שמפניה') ||
         c.contains('זהב')) {
       return 'חום';
     }
@@ -172,16 +189,20 @@ class CarModel {
       plate: data['plate'] ?? '',
       make: data['make'] ?? '',
       model: data['model'] ?? '',
-      year: (data['year'] ?? 0) is int
-          ? (data['year'] ?? 0)
-          : int.tryParse('${data['year']}') ?? 0,
+      year:
+          (data['year'] ?? 0) is int
+              ? (data['year'] ?? 0)
+              : int.tryParse('${data['year']}') ?? 0,
       price: (data['price'] ?? 0).toDouble(),
-      km: (data['km'] ?? 0) is int
-          ? (data['km'] ?? 0)
-          : int.tryParse('${data['km']}') ?? 0,
-      hand: (data['hand'] ?? 1) is int
-          ? (data['hand'] ?? 1)
-          : int.tryParse('${data['hand']}') ?? 1,
+      km:
+          (data['km'] ?? 0) is int
+              ? (data['km'] ?? 0)
+              : int.tryParse('${data['km']}') ?? 0,
+      hand:
+          (data['hand'] ?? 1) is int
+              ? (data['hand'] ?? 1)
+              : int.tryParse('${data['hand']}') ?? 1,
+      handStated: data['handStated'] == true,
       area: data['area'] ?? '',
       sellerId: data['sellerId'] ?? '',
       status: CarStatus.values.firstWhere(
@@ -190,9 +211,10 @@ class CarModel {
       ),
       govData: (data['govData'] as Map?)?.cast<String, dynamic>(),
       govSnapshot: (data['govSnapshot'] as Map?)?.cast<String, dynamic>(),
-      plateHistorySnapshot: (data['plateHistorySnapshot'] as List?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
+      plateHistorySnapshot:
+          (data['plateHistorySnapshot'] as List?)
+              ?.map((e) => Map<String, dynamic>.from(e as Map))
+              .toList(),
       govCheckedAt: (data['govCheckedAt'] as dynamic)?.toDate(),
       photos: List<String>.from(data['photos'] ?? const []),
       reasonForSelling: data['reasonForSelling'] ?? '',
@@ -202,23 +224,27 @@ class CarModel {
         orElse: () => SellerType.private,
       ),
       createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
-      reviewCount: (data['reviewCount'] ?? 0) is int
-          ? (data['reviewCount'] ?? 0)
-          : int.tryParse('${data['reviewCount']}') ?? 0,
+      reviewCount:
+          (data['reviewCount'] ?? 0) is int
+              ? (data['reviewCount'] ?? 0)
+              : int.tryParse('${data['reviewCount']}') ?? 0,
       fuel: data['fuel'] ?? '',
       color: data['color'] ?? '',
       ownership: data['ownership'] ?? '',
-      spec: data['spec'] is Map
-          ? ModelSpec.fromMap(Map<String, dynamic>.from(data['spec']))
-          : null,
+      spec:
+          data['spec'] is Map
+              ? ModelSpec.fromMap(Map<String, dynamic>.from(data['spec']))
+              : null,
       vehicleId: data['vehicleId'],
       hasDocumentedHistory: data['hasDocumentedHistory'] == true,
-      serviceCount: (data['serviceCount'] ?? 0) is int
-          ? (data['serviceCount'] ?? 0)
-          : int.tryParse('${data['serviceCount']}') ?? 0,
-      historySpanMonths: (data['historySpanMonths'] ?? 0) is int
-          ? (data['historySpanMonths'] ?? 0)
-          : int.tryParse('${data['historySpanMonths']}') ?? 0,
+      serviceCount:
+          (data['serviceCount'] ?? 0) is int
+              ? (data['serviceCount'] ?? 0)
+              : int.tryParse('${data['serviceCount']}') ?? 0,
+      historySpanMonths:
+          (data['historySpanMonths'] ?? 0) is int
+              ? (data['historySpanMonths'] ?? 0)
+              : int.tryParse('${data['historySpanMonths']}') ?? 0,
       isDemo: data['demo'] == true,
     );
   }
@@ -231,38 +257,39 @@ class CarModel {
   /// seller can reach it. Masking the plate on screen while shipping it in
   /// this map was decoration.
   Map<String, dynamic> toFirestore() => {
-        'make': make,
-        'model': model,
-        'year': year,
-        'price': price,
-        'km': km,
-        'hand': hand,
-        'area': area,
-        'sellerId': sellerId,
-        'status': status.name,
-        'govData': govData,
-        'govSnapshot': govSnapshot,
-        'plateHistorySnapshot': plateHistorySnapshot,
-        'govCheckedAt': govCheckedAt,
-        'photos': photos,
-        'reasonForSelling': reasonForSelling,
-        'description': description,
-        'sellerType': sellerType.name,
-        'createdAt': createdAt,
-        'reviewCount': reviewCount,
-        'fuel': fuel,
-        'color': color,
-        'ownership': ownership,
-        if (spec != null) 'spec': spec!.toMap(),
-        if (vehicleId != null) 'vehicleId': vehicleId,
-        'hasDocumentedHistory': hasDocumentedHistory,
-        'serviceCount': serviceCount,
-        'historySpanMonths': historySpanMonths,
-        // Only when true. A real listing must not carry the key at all —
-        // `demo: false` on every document invites the next reader to write
-        // `data['demo'] != null` and label the whole marketplace.
-        if (isDemo) 'demo': true,
-      };
+    'make': make,
+    'model': model,
+    'year': year,
+    'price': price,
+    'km': km,
+    'hand': hand,
+    if (handStated) 'handStated': true,
+    'area': area,
+    'sellerId': sellerId,
+    'status': status.name,
+    'govData': govData,
+    'govSnapshot': govSnapshot,
+    'plateHistorySnapshot': plateHistorySnapshot,
+    'govCheckedAt': govCheckedAt,
+    'photos': photos,
+    'reasonForSelling': reasonForSelling,
+    'description': description,
+    'sellerType': sellerType.name,
+    'createdAt': createdAt,
+    'reviewCount': reviewCount,
+    'fuel': fuel,
+    'color': color,
+    'ownership': ownership,
+    if (spec != null) 'spec': spec!.toMap(),
+    if (vehicleId != null) 'vehicleId': vehicleId,
+    'hasDocumentedHistory': hasDocumentedHistory,
+    'serviceCount': serviceCount,
+    'historySpanMonths': historySpanMonths,
+    // Only when true. A real listing must not carry the key at all —
+    // `demo: false` on every document invites the next reader to write
+    // `data['demo'] != null` and label the whole marketplace.
+    if (isDemo) 'demo': true,
+  };
 
   String get title => '$make $model'.trim();
   String? get coverPhoto => photos.isNotEmpty ? photos.first : null;

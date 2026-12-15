@@ -204,8 +204,10 @@ List<CompareSection> buildComparison(
         CompareRow(
           label: 'יד',
           advantage: Advantage.lower,
-          cells: cells((_, c) =>
-              CompareCell('יד ${c.hand}', rank: c.hand.toDouble())),
+          // An unstated hand is unknown, and an unknown never wins or loses.
+          cells: cells((_, c) => c.handStated
+              ? CompareCell('יד ${c.hand}', rank: c.hand.toDouble())
+              : const CompareCell('לא צוינה')),
         ),
         CompareRow(
           label: 'אזור',

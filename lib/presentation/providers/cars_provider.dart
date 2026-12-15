@@ -236,7 +236,11 @@ final filteredCarsProvider = Provider<AsyncValue<List<CarModel>>>((ref) {
       if (f.area != null && c.area != f.area) return false;
       if (f.make != null && c.make != f.make) return false;
       if (f.model != null && c.model != f.model) return false;
-      if (f.maxHand != null && c.hand > f.maxHand!) return false;
+      // "Up to hand 2" is a promise; a listing whose hand nobody stated
+      // cannot be said to keep it.
+      if (f.maxHand != null && (!c.handStated || c.hand > f.maxHand!)) {
+        return false;
+      }
       if (f.fuel != null && c.fuelCategory != f.fuel) return false;
       if (f.colorCat != null && c.colorCategory != f.colorCat) return false;
       if (f.ownership == 'פרטית' && !c.isPrivateOwnership) return false;

@@ -109,5 +109,5 @@ class AppConfig {
   /// fails if the two drift.
   static const operatorEmail = 'davidmalede@gmail.com';
 
-  static const appVersion = '0.9.38+52';
+  static const appVersion = '0.9.39+53';
 }

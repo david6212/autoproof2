@@ -16,6 +16,7 @@ import '../../widgets/error_retry.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/icon_tile.dart';
 import '../../providers/chat_provider.dart';
+import '../../widgets/listing_fields.dart';
 
 class MyListingScreen extends ConsumerWidget {
   const MyListingScreen({super.key});
@@ -65,6 +66,7 @@ class _Content extends ConsumerWidget {
         // The seller is the only one who can refresh what buyers see from the
         // registry, because the refresh needs the plate.
         RegistryRefreshCard(car: car),
+        if (!car.handStated) _StateHandCard(car: car),
         AppCard(
           padding: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
@@ -222,8 +224,8 @@ class _LivePill extends StatelessWidget {
             days == 0
                 ? 'פעילה · עלתה היום'
                 : days == 1
-                    ? 'פעילה · יום אחד'
-                    : 'פעילה · $days ימים',
+                ? 'פעילה · יום אחד'
+                : 'פעילה · $days ימים',
             style: TextStyle(
               color: context.colors.onBrand,
               fontSize: 12.5,
@@ -392,6 +394,81 @@ class _SellerActions extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Listings published before the app asked show "יד לא צוינה" to buyers.
+/// The seller is the only one who knows, so the question goes to them.
+class _StateHandCard extends ConsumerStatefulWidget {
+  const _StateHandCard({required this.car});
+  final CarModel car;
+
+  @override
+  ConsumerState<_StateHandCard> createState() => _StateHandCardState();
+}
+
+class _StateHandCardState extends ConsumerState<_StateHandCard> {
+  int? _hand;
+  bool _busy = false;
+
+  Future<void> _save() async {
+    final hand = _hand;
+    if (hand == null) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(carRepositoryProvider).setHand(widget.car.id, hand);
+      ref.invalidate(
+        carByIdProvider(widget.car.id),
+      ); // the live list updates itself
+      messenger.showSnackBar(
+        const SnackBar(content: Text('היד עודכנה במודעה')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('לא הצלחנו לעדכן. נסו שוב.')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconTile(icon: Icons.people_outline, size: 36),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('כמה ידיים היו לרכב?', style: AppText.subtitle),
+                    Text(
+                      'קונים רואים כרגע "יד לא צוינה", והמודעה לא מופיעה '
+                      'בחיפוש לפי יד.',
+                      style: context.text.bodySmMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          HandField(value: _hand, onChanged: (v) => setState(() => _hand = v)),
+          const SizedBox(height: AppSpace.md),
+          FilledButton(
+            onPressed: _hand == null || _busy ? null : _save,
+            child: Text(_busy ? 'שומרים…' : 'עדכנו במודעה'),
+          ),
+        ],
+      ),
     );
   }
 }

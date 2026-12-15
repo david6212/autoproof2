@@ -297,7 +297,7 @@ class _StatsRow extends StatelessWidget {
     final items = [
       (Icons.speed, '${_fmt.format(car.km)} ק"מ'),
       (Icons.event, '${car.year}'),
-      (Icons.people_outline, 'יד ${car.hand}'),
+      (Icons.people_outline, car.handLabel),
       (Icons.place_outlined, car.area),
     ];
     return AppCard(

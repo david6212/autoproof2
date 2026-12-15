@@ -231,6 +231,11 @@ class CarRepository {
     });
   }
 
+  /// The seller states how many owners the car has had.
+  Future<void> setHand(String carId, int hand) {
+    return _cars.doc(carId).update({'hand': hand, 'handStated': true});
+  }
+
   Future<void> updatePhotos(String carId, List<String> photos) {
     return _cars.doc(carId).update({'photos': photos});
   }

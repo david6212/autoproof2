@@ -88,6 +88,7 @@ class VehiclePublisher {
       price: price,
       km: km,
       hand: hand,
+      handStated: true,
       area: area,
       sellerId: uid,
       status: CarStatus.active,

@@ -272,7 +272,7 @@ class CarCard extends StatelessWidget {
 
   /// What the chips do not already say: where the car is and how many owners
   /// it has had. Km and year moved up into the chips and the title.
-  String _subtitle() => '${car.area} · יד ${car.hand}';
+  String _subtitle() => '${car.area} · ${car.handLabel}';
 
   Widget _photo(BuildContext context) {
     return Stack(

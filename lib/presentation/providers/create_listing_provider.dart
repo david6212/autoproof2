@@ -211,6 +211,7 @@ class CreateListingController extends Notifier<CreateListingState> {
         price: price,
         km: km,
         hand: hand,
+        handStated: true,
         area: state.area.trim(),
         sellerId: uid,
         status: CarStatus.active,
