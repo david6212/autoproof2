@@ -289,7 +289,7 @@ List<CompareSection> buildComparison(
     CompareSection(
       CompareSectionId.official,
       'רשומות משרד התחבורה',
-      note: 'נשלף בזמן אמת לפי מספר הרישוי',
+      note: 'מתוך מרשם הרכב, לפי הבדיקה האחרונה של כל מודעה',
       [
         CompareRow(
           label: 'בעלות',
@@ -335,7 +335,7 @@ List<CompareSection> buildComparison(
           cells: cells((i, _) {
             final d = govFor(i)?.licenseExpiry;
             if (d == null) return CompareCell.unknown;
-            final expired = d.isBefore(DateTime.now());
+            final expired = DateFormatter.daysUntil(d) < 0;
             return CompareCell(DateFormatter.format(d),
                 tone: expired ? CellTone.bad : CellTone.good);
           }),
@@ -344,7 +344,11 @@ List<CompareSection> buildComparison(
           label: 'שינוי מבנה',
           cells: cells((i, _) {
             final g = govFor(i);
-            if (g == null) return CompareCell.unknown;
+            // "Not recorded" is only true if the record was read.
+            if (g == null ||
+                !(g.structuralChange || g.answered(GovDataset.history))) {
+              return CompareCell.unknown;
+            }
             return g.structuralChange
                 ? const CompareCell('נרשם', tone: CellTone.bad)
                 : const CompareCell('לא נרשם', tone: CellTone.good);
@@ -355,7 +359,9 @@ List<CompareSection> buildComparison(
           advantage: Advantage.lower,
           cells: cells((i, _) {
             final g = govFor(i);
-            if (g == null) return CompareCell.unknown;
+            if (g == null || !g.answered(GovDataset.recalls)) {
+              return CompareCell.unknown;
+            }
             final n = g.recalls.length;
             return CompareCell(
               n == 0 ? 'אין' : '$n',
@@ -368,7 +374,10 @@ List<CompareSection> buildComparison(
           label: 'ירידה מהכביש',
           cells: cells((i, _) {
             final g = govFor(i);
-            if (g == null) return CompareCell.unknown;
+            if (g == null ||
+                !(g.offRoad || g.answered(GovDataset.offRoad))) {
+              return CompareCell.unknown;
+            }
             return g.offRoad
                 ? const CompareCell('כן', tone: CellTone.bad)
                 : const CompareCell('לא', tone: CellTone.good);

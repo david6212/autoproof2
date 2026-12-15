@@ -4,11 +4,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_dimens.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../data/models/gov_data_model.dart';
 import 'app_card.dart';
+import 'icon_tile.dart';
 
 final _kmFmt = NumberFormat('#,###', 'en');
 
@@ -124,25 +124,32 @@ class _ShareCheckResultState extends State<ShareCheckResult> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('שלחו את הממצאים', style: AppText.subtitle),
-          const SizedBox(height: AppSpace.xxs),
+          Row(
+            children: [
+              const IconTile(icon: Icons.ios_share),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text('שלחו את הממצאים',
+                    style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
           Text(
             'למי שקונה איתכם, או למי שמבין ברכבים. ההודעה כוללת את מה '
             'שהמרשם רשם ואת המקור.',
-            style: context.text.micro,
+            style: context.text.bodySmMuted,
           ),
           const SizedBox(height: AppSpace.sm),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _includePlate,
             onChanged: (v) => setState(() => _includePlate = v),
-            title: const Text('לצרף את מספר הרישוי', style: AppText.bodySm),
+            title: const Text('לצרף את מספר הרישוי', style: AppText.body),
             subtitle: Text(
               'כבוי כברירת מחדל. מספר רישוי מזהה רכב ואת בעליו, והודעה '
               'שנשלחה ממשיכה הלאה בלי שליטה.',
@@ -152,7 +159,6 @@ class _ShareCheckResultState extends State<ShareCheckResult> {
           const SizedBox(height: AppSpace.sm),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: colors.tealFill,
               minimumSize: const Size.fromHeight(48),
             ),
             icon: const Icon(Icons.ios_share, size: 18),

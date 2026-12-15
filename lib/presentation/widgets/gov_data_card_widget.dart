@@ -4,74 +4,71 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../core/theme/app_palette.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/utils/date_formatter.dart';
 import '../../core/utils/plate_formatter.dart';
 import '../../data/models/gov_data_model.dart';
 import '../../core/theme/app_text.dart';
 import 'app_card.dart';
+import 'icon_tile.dart';
+import 'spec_tile.dart';
 
-/// Displays official government vehicle data:
-/// official-source banner → dark header → license-validity strip →
-/// 2×2 stat grid → VIN → usage-type banner → safety → disclaimer.
+/// Displays official government vehicle data: what the car is and who says so,
+/// then the findings, then the figures, then every field.
 class GovDataCard extends StatelessWidget {
   const GovDataCard({super.key, required this.data});
 
   final GovData data;
 
-
   @override
   Widget build(BuildContext context) {
+    const gap = SizedBox(height: AppSpace.md);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SourceBanner(),
-        const SizedBox(height: 12),
         _Header(data: data),
-        const SizedBox(height: 12),
+        gap,
         _ValidityStrip(expiry: data.licenseExpiry),
         // Critical: vehicle scrapped / finally cancelled.
         if (data.offRoad) ...[
-          const SizedBox(height: 12),
-          _WarnBanner(
+          _Finding(
+            tone: _Tone.bad,
             icon: Icons.block,
             text: data.offRoadDate.isEmpty
                 ? 'הרכב ירד מהכביש / בוטל סופית'
                 : 'הרכב ירד מהכביש / בוטל סופית · ${data.offRoadDate}',
           ),
+          gap,
         ],
         // High-priority flags from the history + recall datasets.
         if (data.recalls.isNotEmpty) ...[
-          const SizedBox(height: 12),
           _RecallBanner(recalls: data.recalls),
+          gap,
         ],
         if (data.structuralChange) ...[
-          const SizedBox(height: 12),
-          const _WarnBanner(
+          const _Finding(
+            tone: _Tone.bad,
             icon: Icons.warning_amber_rounded,
             text: 'בוצע שינוי מבנה ברכב (מדווח למשרד התחבורה)',
           ),
+          gap,
         ],
+        _UsageBanner(data: data),
+        _Unanswered(data: data),
         // Always present, saying which of four answers the registry gave.
         // It used to vanish when there was no reading, which read as the app
         // failing; and it printed "0 ק"מ" for a car never tested yet.
-        const SizedBox(height: 12),
         _OdometerCard(data: data),
-        const SizedBox(height: 12),
+        gap,
         _StatsGrid(data: data),
-        const SizedBox(height: 12),
+        gap,
         _FullSpecs(data: data),
-        const SizedBox(height: 12),
-        _UsageBanner(data: data),
-        if (data.safetyRating != null) ...[
-          const SizedBox(height: 12),
-          _SafetyCard(rating: data.safetyRating!),
-        ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
         Text(
           AppStrings.govDisclaimer,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: context.colors.textSubtle),
+          style: context.text.captionSubtle,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
         // Under the figures, not in a policy nobody opens. An open dataset can
         // be incomplete and is not an official confirmation — a reader who
         // takes it for one is the reader this app exists to protect.
@@ -81,6 +78,105 @@ class GovDataCard extends StatelessWidget {
           style: context.text.micro,
         ),
       ],
+    );
+  }
+}
+
+/// How a finding reads on its own.
+enum _Tone { good, warn, bad }
+
+/// One finding on a tinted band.
+///
+/// The words are in the ordinary ink, not in the tone's colour: the light
+/// theme's red on its own pink is about 3:1, and these are the lines a buyer
+/// most needs to be able to read. The icon and the band carry the tone.
+class _Finding extends StatelessWidget {
+  const _Finding({
+    required this.tone,
+    required this.icon,
+    required this.text,
+    this.details = const [],
+  });
+
+  final _Tone tone;
+  final IconData icon;
+  final String text;
+  final List<String> details;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (bg, iconColor, ink) = switch (tone) {
+      _Tone.good => (c.tealLight, c.tealText2, c.tealText),
+      _Tone.warn => (c.warnBg, c.warnText, c.warnText),
+      _Tone.bad => (c.errorBg, c.errorRed, c.textPrimary),
+    };
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (tone == _Tone.bad)
+            IconTile(icon: icon, tone: IconTileTone.danger, size: 30)
+          else
+            SizedBox(
+                width: 30, height: 30, child: Icon(icon, color: iconColor)),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(text,
+                      style: AppText.body
+                          .copyWith(color: ink, fontWeight: FontWeight.w700)),
+                  for (final d in details) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Text(d, style: AppText.bodySm.copyWith(color: ink)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The datasets that did not reply.
+///
+/// Everything above is silent when there is nothing to report, so without
+/// this a recall list that never answered looked the same as a car with no
+/// open recalls — and the reader would take the silence for a clean check.
+class _Unanswered extends StatelessWidget {
+  const _Unanswered({required this.data});
+  final GovData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = [
+      if (!data.answered(GovDataset.recalls)) 'קריאות שירות פתוחות (ריקול)',
+      if (!data.answered(GovDataset.offRoad)) 'ירידה מהכביש',
+      if (!data.answered(GovDataset.history)) 'היסטוריית הטסטים ושינוי מבנה',
+    ];
+    if (missing.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: _Finding(
+        tone: _Tone.warn,
+        icon: Icons.cloud_off_outlined,
+        text: 'חלק מהמאגרים לא ענו',
+        details: [
+          for (final m in missing) '• $m',
+          'מה שלא נענה לא נבדק, ולכן אינו מופיע כאן.',
+        ],
+      ),
     );
   }
 }
@@ -120,64 +216,25 @@ class _OdometerCard extends StatelessWidget {
                 ? noRecord
                 : notAnswered;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.tealLight,
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return AppCard(
       child: Row(
         children: [
-          Icon(Icons.speed, color: c.teal),
-          const SizedBox(width: 10),
+          const IconTile(icon: Icons.speed, size: 42),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('מד אוץ רשמי (בטסט האחרון)',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: c.tealText)),
-                if (note != null) ...[
-                  const SizedBox(height: 2),
-                  Text(note, style: TextStyle(fontSize: 12.5, color: c.tealText)),
-                ],
+                    style: context.text.bodySmMuted),
+                const SizedBox(height: 2),
+                if (reading)
+                  Text('${_fmt.format(km)} ק"מ',
+                      style: AppText.h3.copyWith(
+                          fontWeight: FontWeight.w800, color: c.tealText)),
+                if (note != null) Text(note, style: AppText.bodySm),
               ],
             ),
-          ),
-          if (reading)
-            Text('${_fmt.format(km)} ק"מ',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: c.tealText)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A red warning banner (structural change, etc.).
-class _WarnBanner extends StatelessWidget {
-  const _WarnBanner({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.colors.errorBg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: context.colors.errorRed),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    color: context.colors.errorRed, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -190,85 +247,23 @@ class _RecallBanner extends StatelessWidget {
   const _RecallBanner({required this.recalls});
   final List<RecallItem> recalls;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.colors.errorBg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.campaign_outlined, color: context.colors.errorRed),
-              const SizedBox(width: 8),
-              Text(
-                  'ריקול פתוח · ${recalls.length == 1 ? 'קריאת שירות אחת שלא בוצעה' : '${recalls.length} קריאות שירות שלא בוצעו'}',
-                  style: TextStyle(
-                      color: context.colors.errorRed,
-                      fontWeight: FontWeight.bold)),
-            ],
-          ),
-          for (final r in recalls.take(4)) ...[
-            const SizedBox(height: 8),
-            Text(
-              '• ${r.system.isNotEmpty ? '${r.system}: ' : ''}${r.description}',
-              style: TextStyle(fontSize: 12.5, color: context.colors.errorRed),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// A trust banner that makes the official source explicit — this is the whole
-/// selling point of BonnetCheck, so we surface it prominently.
-class _SourceBanner extends StatelessWidget {
-  const _SourceBanner();
+  static const _shown = 4;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.colors.tealLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.colors.teal.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: context.colors.teal,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.verified_user,
-                color: context.colors.onBrand, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('נתונים רשמיים · משרד התחבורה',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: context.colors.tealText)),
-                const SizedBox(height: 2),
-                Text('מקור: מרשם הרכב הממשלתי (data.gov.il)',
-                    style:
-                        TextStyle(fontSize: 12.5, color: context.colors.tealText2)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final more = recalls.length - _shown;
+    return _Finding(
+      tone: _Tone.bad,
+      icon: Icons.campaign_outlined,
+      text: 'ריקול פתוח · '
+          '${recalls.length == 1 ? 'קריאת שירות אחת שלא בוצעה' : '${recalls.length} קריאות שירות שלא בוצעו'}',
+      details: [
+        for (final r in recalls.take(_shown))
+          '• ${r.system.isNotEmpty ? '${r.system}: ' : ''}${r.description}',
+        // The count in the heading and the lines under it have to agree.
+        if (more == 1) 'ועוד קריאה אחת',
+        if (more > 1) 'ועוד $more קריאות',
+      ],
     );
   }
 }
@@ -283,6 +278,8 @@ String _maskVin(String vin) {
   return '*' * v.length;
 }
 
+/// What the car is, and — in the same block, so it cannot be scrolled apart
+/// from it — that the registry is the one saying so.
 class _Header extends StatelessWidget {
   const _Header({required this.data});
 
@@ -290,35 +287,49 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    // Not `tealLight`: in the dark theme that is a dark green, and this line
+    // disappeared into the panel.
+    final soft = c.onBrand.withValues(alpha: 0.85);
+    final facts = [
+      if (data.year > 0) '${data.year}',
+      if (data.color.isNotEmpty) data.color,
+    ].join(' · ');
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(AppSpace.xl),
       decoration: BoxDecoration(
-        color: context.colors.tealDark,
-        borderRadius: BorderRadius.circular(16),
+        color: c.tealDark,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Icon(Icons.account_balance, color: soft, size: 15),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('נתונים רשמיים · משרד התחבורה',
+                    style: AppText.bodySm
+                        .copyWith(color: soft, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
           Text(
             data.title,
-            style: TextStyle(
-              color: context.colors.onBrand,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppText.h2
+                .copyWith(color: c.onBrand, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${data.year} · ${data.color}',
-            style: TextStyle(color: context.colors.tealLight, fontSize: 14),
-          ),
-          const SizedBox(height: 12),
+          if (facts.isNotEmpty)
+            Text(facts, style: AppText.body.copyWith(color: soft)),
+          const SizedBox(height: AppSpace.md),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
             children: [
               _Chip(text: PlateFormatter.masked(data.plate)),
-              _Chip(text: data.fuelType),
+              if (data.fuelType.isNotEmpty) _Chip(text: data.fuelType),
               if (data.trim.isNotEmpty) _Chip(text: data.trim),
             ],
           ),
@@ -338,7 +349,7 @@ class _Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: context.colors.onBrand.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         text,
@@ -361,57 +372,25 @@ class _ValidityStrip extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final now = DateTime.now();
-    final valid = expiry!.isAfter(now);
-    final days = expiry!.difference(now).inDays;
-    final dateStr =
-        '${expiry!.day.toString().padLeft(2, '0')}/${expiry!.month.toString().padLeft(2, '0')}/${expiry!.year}';
+    final days = DateFormatter.daysUntil(expiry!);
+    final date = DateFormatter.format(expiry!);
 
-    // Green when valid, orange when expiring within 30 days, red when expired.
-    final Color bg;
-    final Color fg;
-    final IconData icon;
-    final String label;
-
-    if (!valid) {
-      bg = context.colors.errorBg;
-      fg = context.colors.errorRed;
-      icon = Icons.cancel_outlined;
-      label = 'רישיון פג תוקף · $dateStr';
-    } else if (days <= 30) {
-      bg = context.colors.warnBg;
-      fg = context.colors.warnText;
-      icon = Icons.access_time;
-      label = days == 0
-          ? 'הרישיון פג היום · $dateStr'
-          : days == 1
-              ? 'הרישיון פג מחר · $dateStr'
-              : 'הרישיון פג בעוד $days ימים · $dateStr';
-    } else {
-      bg = context.colors.tealLight;
-      fg = context.colors.tealText;
-      icon = Icons.check_circle;
-      label = 'רישיון בתוקף · עד $dateStr';
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: fg),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: fg, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
+    // Green when valid, amber inside the last 30 days, red once it has passed.
+    final (tone, icon, label) = switch (days) {
+      < 0 => (_Tone.bad, Icons.event_busy, 'הרישיון פג ב-$date'),
+      0 => (_Tone.warn, Icons.access_time, 'הרישיון בתוקף עד היום · $date'),
+      <= 30 => (
+          _Tone.warn,
+          Icons.access_time,
+          days == 1
+              ? 'הרישיון בתוקף עד מחר · $date'
+              : 'הרישיון פג בעוד $days ימים · $date'
+        ),
+      _ => (_Tone.good, Icons.check_circle, 'רישיון בתוקף · עד $date'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: _Finding(tone: tone, icon: icon, text: label),
     );
   }
 }
@@ -422,56 +401,30 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      ('בעלות', data.ownershipType.isEmpty ? '—' : data.ownershipType),
-      ('טסט אחרון', data.lastTestDisplay),
-      ('תוקף רישיון', data.licenseExpiryDisplay),
-      ('דגם', data.model.isEmpty ? '—' : data.model),
-    ];
-
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 2.4,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      children: [
-        for (final it in items) _StatTile(label: it.$1, value: it.$2),
+    String or(String v) => v.isEmpty ? '—' : v;
+    return SpecTileGrid(
+      tiles: [
+        SpecTile(
+            icon: Icons.person_outline,
+            label: 'בעלות',
+            value: or(data.ownershipType)),
+        SpecTile(
+            icon: Icons.fact_check_outlined,
+            label: 'טסט אחרון',
+            value: data.lastTestDisplay),
+        SpecTile(
+            icon: Icons.event_outlined,
+            label: 'תוקף רישיון',
+            value: data.licenseExpiryDisplay),
+        SpecTile(
+            icon: Icons.shield_outlined,
+            label: 'אבזור בטיחותי',
+            value: or(data.safetyRating ?? '')),
       ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      radius: AppRadius.md,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 12.5, color: context.colors.textSubtle)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: AppText.title,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Full-width row for the VIN / chassis number (too long for a grid tile).
 /// Full table of every field the Ministry of Transport provides.
 class _FullSpecs extends StatelessWidget {
   const _FullSpecs({required this.data});
@@ -515,114 +468,68 @@ class _FullSpecs extends StatelessWidget {
     ].where((r) => r.$2.isNotEmpty && r.$2 != '—').toList();
 
     return AppCard(
-      padding: EdgeInsets.zero,
-      radius: AppRadius.md,
-      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xs),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            color: context.colors.tealLight,
-            child: Text('כל הפרטים הרשמיים',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: context.colors.tealText)),
-          ),
-          for (var i = 0; i < rows.length; i++)
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              color: i.isOdd ? context.colors.background : context.colors.surface,
+          Text('כל הפרטים הרשמיים',
+              style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: AppSpace.sm),
+          for (final (i, r) in rows.indexed) ...[
+            if (i > 0) Divider(height: 1, color: context.colors.cardBorder),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(rows[i].$1,
-                      style: TextStyle(
-                          fontSize: 13, color: context.colors.textMuted)),
-                  const Spacer(),
-                  Flexible(
+                  Expanded(
+                      flex: 2,
+                      child: Text(r.$1, style: context.text.bodySmMuted)),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    flex: 3,
                     child: Text(
-                      rows[i].$2,
-                      textAlign: TextAlign.end,
+                      r.$2,
+                      // The trailing edge of the row in both cases: `end`
+                      // would follow the Latin value to the other side.
+                      textAlign: TextAlign.left,
                       textDirection:
-                          rows[i].$3 ? TextDirection.ltr : TextDirection.rtl,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: context.colors.textPrimary),
+                          r.$3 ? TextDirection.ltr : TextDirection.rtl,
+                      style:
+                          AppText.bodySm.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
               ),
             ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// Who the registry says owns the car. Says nothing when the registry did:
+/// a blank field used to come out as "commercial use", a finding nobody made.
 class _UsageBanner extends StatelessWidget {
   const _UsageBanner({required this.data});
   final GovData data;
 
   @override
   Widget build(BuildContext context) {
-    final private = data.isPrivate;
-    final bg = private ? context.colors.tealLight : context.colors.errorBg;
-    final fg = private ? context.colors.tealText : context.colors.errorRed;
-    final icon = private ? Icons.check_circle : Icons.warning_amber_rounded;
-    final label = private
-        ? 'רכב פרטי'
-        : 'שימוש מסחרי: ${data.ownershipType}';
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: fg),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: fg, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SafetyCard extends StatelessWidget {
-  const _SafetyCard({required this.rating});
-  final String rating;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      radius: AppRadius.md,
-      child: Row(
-        children: [
-          Icon(Icons.shield_outlined, color: context.colors.teal),
-          const SizedBox(width: 10),
-          Text('רמת אבזור בטיחותי: ',
-              style: TextStyle(color: context.colors.textMuted)),
-          Expanded(
-            child: Text(
-              rating,
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: context.colors.textPrimary),
-            ),
-          ),
-        ],
-      ),
+    if (data.ownershipType.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: data.isPrivate
+          ? const _Finding(
+              tone: _Tone.good,
+              icon: Icons.person_outline,
+              text: 'רשום בבעלות פרטית')
+          : _Finding(
+              tone: _Tone.warn,
+              icon: Icons.business_center_outlined,
+              text: 'הבעלות הרשומה אינה פרטית: ${data.ownershipType}'),
     );
   }
 }

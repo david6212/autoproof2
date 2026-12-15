@@ -15,6 +15,7 @@ import '../../providers/compare_provider.dart';
 import '../../providers/gov_api_provider.dart';
 import '../../widgets/app_bar_action.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/icon_tile.dart';
 
 /// Two or three shortlisted listings, side by side.
 ///
@@ -45,15 +46,12 @@ class CompareScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => popOrHome(context),
-        ),
+        leading: BackButton(onPressed: () => popOrHome(context)),
         title: const Text('השוואת רכבים'),
         actions: [
           if (cars.isNotEmpty)
             AppBarAction(
-              label: 'נקה',
+              label: 'נקו',
               onPressed: () {
                 ref.read(compareSelectionProvider.notifier).clear();
                 popOrHome(context);
@@ -86,6 +84,19 @@ class _CompareTable extends ConsumerWidget {
     final stillLoading = lookups.any((l) => l.isLoading);
 
     final sections = buildComparison(cars, gov: gov);
+    final status = _RegistryStatus(
+      loading: stillLoading,
+      failed: [
+        for (final (i, l) in lookups.indexed)
+          if (l.hasError && !l.isLoading) cars[i],
+      ],
+      nothingFound: gov.every((g) => g == null),
+      onRetry: () {
+        for (final (i, l) in lookups.indexed) {
+          if (l.hasError) ref.invalidate(govDataForPlateProvider(cars[i].plate));
+        }
+      },
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -116,7 +127,10 @@ class _CompareTable extends ConsumerWidget {
                         AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xl),
                     children: [
                       for (final s in sections) ...[
-                        _Section(section: s, cellWidth: cellWidth),
+                        _Section(
+                            section: s,
+                            cellWidth: cellWidth,
+                            status: status),
                         const SizedBox(height: AppSpace.md),
                       ],
                       const _NoScoreNote(),
@@ -134,7 +148,26 @@ class _CompareTable extends ConsumerWidget {
   }
 }
 
-/// The pinned top row: each car's photo, name and price.
+/// What became of the registry lookups behind the official section.
+///
+/// Three different things used to come out as "no records found": a lookup
+/// still running, one that failed, and one that truly found nothing. Only the
+/// last is a statement about the car.
+class _RegistryStatus {
+  const _RegistryStatus({
+    required this.loading,
+    required this.failed,
+    required this.nothingFound,
+    required this.onRetry,
+  });
+
+  final bool loading;
+  final List<CarModel> failed;
+  final bool nothingFound;
+  final VoidCallback onRetry;
+}
+
+/// The pinned top row: each car's photo and name.
 class _HeaderRow extends ConsumerWidget {
   const _HeaderRow({required this.cars, required this.cellWidth});
 
@@ -183,15 +216,15 @@ class _HeaderCell extends ConsumerWidget {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: SizedBox(
-                    height: 52,
+                    height: 68,
                     width: double.infinity,
                     child: car.coverPhoto == null
                         ? Container(
                             color: context.colors.tealLight,
                             child: Icon(Icons.directions_car,
-                                size: 24, color: context.colors.teal),
+                                size: 26, color: context.colors.tealText2),
                           )
                         : CachedNetworkImage(
                             imageUrl: car.coverPhoto!,
@@ -201,26 +234,30 @@ class _HeaderCell extends ConsumerWidget {
                             errorWidget: (_, __, ___) => Container(
                               color: context.colors.tealLight,
                               child: Icon(Icons.directions_car,
-                                  size: 24, color: context.colors.teal),
+                                  size: 26, color: context.colors.tealText2),
                             ),
                           ),
                   ),
                 ),
                 PositionedDirectional(
-                  top: -6,
-                  end: -6,
+                  top: 0,
+                  end: 0,
                   child: IconButton(
-                    iconSize: 16,
-                    visualDensity: VisualDensity.compact,
+                    // Inside the photo, all of it: the part of a button that
+                    // hangs outside its Stack is drawn but cannot be tapped.
+                    constraints:
+                        const BoxConstraints.tightFor(width: 40, height: 40),
+                    padding: const EdgeInsets.all(5),
+                    alignment: AlignmentDirectional.topEnd,
                     tooltip: 'הסירו מההשוואה',
                     icon: Container(
-                      padding: const EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
+                        color: Colors.black.withValues(alpha: 0.6),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.close,
-                          size: 12, color: context.colors.onBrand),
+                          size: 14, color: context.colors.onBrand),
                     ),
                     onPressed: () => ref
                         .read(compareSelectionProvider.notifier)
@@ -235,7 +272,7 @@ class _HeaderCell extends ConsumerWidget {
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: AppText.bodySm.copyWith(fontWeight: FontWeight.bold),
+              style: AppText.bodySm.copyWith(fontWeight: FontWeight.w800),
             ),
             // The official section's badge belongs to the whole section, so a
             // demo column has to carry its own mark: without it, an invented
@@ -255,8 +292,13 @@ class _HeaderCell extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.section, required this.cellWidth});
+  const _Section({
+    required this.section,
+    required this.cellWidth,
+    required this.status,
+  });
 
+  final _RegistryStatus status;
   final CompareSection section;
   final double cellWidth;
 
@@ -292,17 +334,19 @@ class _Section extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(_icon, size: 16, color: context.colors.teal),
-                    const SizedBox(width: AppSpace.sm - 2),
+                    IconTile(icon: _icon, size: 30),
+                    const SizedBox(width: AppSpace.sm),
                     // Expanded: "רשומות משרד התחבורה" is 1.8px too wide for a
                     // two-column table on a 360px phone.
                     Expanded(
-                      child: Text(section.title, style: AppText.subtitle),
+                      child: Text(section.title,
+                          style: AppText.title
+                              .copyWith(fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
                 if (section.id == CompareSectionId.official) ...[
-                  const SizedBox(height: AppSpace.sm - 2),
+                  const SizedBox(height: AppSpace.sm),
                   const DataSourceBadge(source: DataSource.official),
                 ],
                 if (section.note != null) ...[
@@ -312,27 +356,57 @@ class _Section extends StatelessWidget {
               ],
             ),
           ),
-          if (rows.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpace.md, 0, AppSpace.md, AppSpace.md),
-              child: Text(
-                'לא נמצאו רשומות במרשם עבור הרכבים האלה.',
-                style: context.text.captionSubtle,
-              ),
-            )
-          else
-            for (var i = 0; i < rows.length; i++)
-              _TableRow(
-                row: rows[i],
-                cellWidth: cellWidth,
-                // Zebra striping: with three columns of numbers the eye loses
-                // the row it is on halfway across.
-                striped: i.isEven,
-              ),
+          if (isOfficial) _RegistryNote(status: status),
+          for (var i = 0; i < rows.length; i++)
+            _TableRow(
+              row: rows[i],
+              cellWidth: cellWidth,
+              // Zebra striping: with three columns of numbers the eye loses
+              // the row it is on halfway across.
+              striped: i.isEven,
+            ),
         ],
       ),
     );
+  }
+}
+
+class _RegistryNote extends StatelessWidget {
+  const _RegistryNote({required this.status});
+  final _RegistryStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    const inset =
+        EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md);
+    if (status.failed.isNotEmpty) {
+      final names = {for (final c in status.failed) c.title}.join(', ');
+      return Padding(
+        padding: inset,
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined,
+                size: 18, color: context.colors.warnText),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Text('לא קיבלנו תשובה מהמרשם: $names',
+                  style: context.text.caption
+                      .copyWith(color: context.colors.warnText)),
+            ),
+            TextButton(
+                onPressed: status.onRetry, child: const Text('נסו שוב')),
+          ],
+        ),
+      );
+    }
+    final text = status.loading
+        ? 'בודקים במרשם…'
+        : status.nothingFound
+            ? 'לא נמצאו רשומות במרשם עבור הרכבים האלה.'
+            : null;
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+        padding: inset, child: Text(text, style: context.text.caption));
   }
 }
 
@@ -358,7 +432,8 @@ class _TableRow extends StatelessWidget {
           SizedBox(
             width: CompareScreen._labelWidth,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              padding: const EdgeInsetsDirectional.only(
+                  start: AppSpace.sm, end: AppSpace.xxs),
               child: Text(row.label, style: context.text.micro),
             ),
           ),
@@ -389,8 +464,10 @@ class _Cell extends StatelessWidget {
     // a green "best price" pill on that cell would bury the thing that matters.
     final (bg, fg, bold) = switch ((cell.tone, isBest)) {
       (CellTone.bad, _) => (
-          context.colors.errorBg,
-          context.colors.errorRed,
+          // Amber, not the brand red: red words on its own pink are 3:1 here,
+          // and these are the cells that most need reading.
+          context.colors.warnBg,
+          context.colors.warnText,
           true,
         ),
       (_, true) => (
@@ -405,8 +482,7 @@ class _Cell extends StatelessWidget {
     final text = Text(
       cell.text,
       textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+      // Never cut short: a warning ending in three dots is half a warning.
       style: AppText.bodySm.copyWith(
         color: cell.isKnown ? fg : context.colors.textSubtle,
         fontWeight: bold ? FontWeight.bold : FontWeight.normal,
@@ -427,7 +503,7 @@ class _Cell extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 3),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(AppRadius.xs),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: text,
       ),
@@ -446,7 +522,7 @@ class _NoScoreNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: context.colors.background,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: context.colors.cardBorder),
       ),
       child: Row(
@@ -456,7 +532,8 @@ class _NoScoreNote extends StatelessWidget {
           const SizedBox(width: AppSpace.sm - 2),
           Expanded(
             child: Text(
-              'הסימון הירוק מציין את הערך העדיף בשורה אחת בלבד. '
+              'ירוק מציין את הערך העדיף בשורה אחת בלבד, וכתום — נתון '
+              'שכדאי לברר. '
               'האפליקציה לא מדרגת רכבים ולא ממליצה על אחד מהם — '
               'שקלול בין מחיר להיסטוריה הוא שיקול שלכם.',
               style: context.text.micro,
@@ -479,21 +556,19 @@ class _NotEnoughCars extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.compare_arrows,
-                size: 56, color: context.colors.textSubtle),
-            const SizedBox(height: AppSpace.md),
-            const Text('צריך לפחות שני רכבים להשוואה',
-                style: AppText.subtitle, textAlign: TextAlign.center),
+            const HeroIcon(icon: Icons.compare_arrows),
+            const SizedBox(height: AppSpace.lg),
+            Text('צריך לפחות שני רכבים להשוואה',
+                style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center),
             const SizedBox(height: AppSpace.sm),
             Text(
-              'בחרו רכבים מהרשימה השמורה ולחצו "השווה".',
-              style: context.text.caption,
+              'ברשימת הרכבים השמורים לחצו "השוואה" ובחרו שניים או שלושה.',
+              style: context.text.bodyMuted,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpace.lg),
             FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: context.colors.tealFill),
               onPressed: () => context.go('/saved'),
               child: const Text('לרכבים השמורים'),
             ),

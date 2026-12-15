@@ -42,4 +42,17 @@ class DateFormatter {
     final mm = d.month.toString().padLeft(2, '0');
     return '$dd/$mm/${d.year}';
   }
+
+  /// Whole calendar days from today to [date]: 0 today, 1 tomorrow, negative
+  /// once it has passed.
+  ///
+  /// Counted on dates, not on elapsed hours. A registry date arrives as
+  /// midnight, so `difference(now).inDays` called tomorrow "today" from one
+  /// minute past midnight, and called today already expired.
+  static int daysUntil(DateTime date, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    return DateTime.utc(date.year, date.month, date.day)
+        .difference(DateTime.utc(n.year, n.month, n.day))
+        .inDays;
+  }
 }

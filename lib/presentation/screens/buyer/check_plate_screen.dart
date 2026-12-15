@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
@@ -13,9 +14,11 @@ import '../../providers/analytics_provider.dart';
 import '../../providers/gov_api_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/gov_data_card_widget.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/plate_field.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/share_check_result.dart';
+import '../../widgets/skeleton.dart';
 
 /// Check any car, by its plate. No account, no listing, no ownership claim.
 ///
@@ -82,6 +85,11 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
     // asked about the digits.
     final digits = PlateFormatter.digitsOnly(_plate.text);
     final error = Validators.plate(digits);
+    // The provider remembers a failure like any other answer, so pressing the
+    // button again after an outage would only show the old failure again.
+    if (error == null && ref.read(govDataForPlateProvider(digits)).hasError) {
+      ref.invalidate(govDataForPlateProvider(digits));
+    }
     setState(() {
       _error = error;
       _asked = error == null ? digits : null;
@@ -94,33 +102,67 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
     final asked = _asked;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('בדיקת רכב')),
+      appBar: AppBar(
+        // Also reached from a bare link, with nothing behind it to go back to.
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('בדיקת רכב'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
           children: [
-            Text(
-              'ראיתם רכב? הקלידו את מספר הרישוי ותראו מה רשום עליו במרשם '
-              'הרכב — גם אם הוא לא מפורסם כאן ולא שייך לכם.',
-              style: context.text.bodyMuted,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            PlateField(
-              controller: _plate,
-              autofocus: widget.initialPlate == null,
-              errorText: _error,
-              onSubmitted: (_) => _check(),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            PrimaryButton(label: 'בדקו', onPressed: _check),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              'מספר הרישוי משמש לשאילתה אחת מול המרשם ואינו נשמר — לא אצלנו '
-              'ולא במכשיר.',
-              style: context.text.micro,
+            Container(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              decoration: BoxDecoration(
+                color: context.colors.headerTint,
+                borderRadius: BorderRadius.circular(AppRadius.xxl),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The introduction makes way once there is an answer: what
+                  // was asked for is further down the same page.
+                  if (asked == null) ...[
+                    Text('מה רשום על הרכב?',
+                        style:
+                            AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      'הקלידו מספר רישוי ותראו מה רשום במרשם הרכב — גם אם '
+                      'הרכב לא מפורסם כאן ולא שייך לכם.',
+                      style: context.text.bodyMuted,
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  PlateField(
+                    controller: _plate,
+                    autofocus: widget.initialPlate == null,
+                    errorText: _error,
+                    onSubmitted: (_) => _check(),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  PrimaryButton(label: 'בדקו', onPressed: _check),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.lock_outline,
+                          size: 15, color: context.colors.tealText2),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'מספר הרישוי משמש לשאילתה אחת מול המרשם ואינו נשמר '
+                          '— לא אצלנו ולא במכשיר.',
+                          style: context.text.caption,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             if (asked != null) ...[
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               _Result(plate: asked),
             ],
           ],
@@ -140,10 +182,7 @@ class _Result extends ConsumerWidget {
     final result = ref.watch(govDataForPlateProvider(plate));
 
     return result.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpace.xxl),
-        child: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const _Loading(),
       // A plate the registry has never heard of is an answer, and a different
       // one from "the registry did not reply". The provider already separates
       // them; this shows the difference rather than flattening it.
@@ -187,16 +226,28 @@ class _Result extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('מה עכשיו?', style: AppText.subtitle),
-                  const SizedBox(height: AppSpace.xs),
+                  Row(
+                    children: [
+                      const IconTile(icon: Icons.engineering_outlined),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: Text('מה עכשיו?',
+                            style: AppText.title
+                                .copyWith(fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.sm),
                   Text(
                     'הנתונים כאן הם מה שהמרשם רשם, ולא בדיקה של הרכב עצמו. '
                     'לפני קנייה כדאי לבדוק אותו פיזית.',
-                    style: context.text.micro,
+                    style: context.text.bodySmMuted,
                   ),
                   const SizedBox(height: AppSpace.md),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.engineering_outlined, size: 18),
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48)),
+                    icon: const Icon(Icons.map_outlined, size: 18),
                     label: const Text('מכוני בדיקה מורשים'),
                     // The screen takes a listing id to pre-fill an area; there
                     // is no listing here, and it already treats an unknown id
@@ -210,6 +261,28 @@ class _Result extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The shape of the answer while it is on its way.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'בודקים במרשם הרכב',
+      child: const Column(
+        children: [
+          Skeleton(
+              width: double.infinity, height: 150, radius: AppRadius.xxl),
+          SizedBox(height: AppSpace.md),
+          Skeleton(width: double.infinity, height: 54, radius: AppRadius.lg),
+          SizedBox(height: AppSpace.md),
+          Skeleton(width: double.infinity, height: 76, radius: AppRadius.xl),
+        ],
+      ),
     );
   }
 }
@@ -232,16 +305,19 @@ class _Note extends StatelessWidget {
     return AppCard(
       child: Column(
         children: [
-          Icon(icon, size: 34, color: context.colors.textSubtle),
-          const SizedBox(height: AppSpace.md),
-          Text(title, style: AppText.subtitle, textAlign: TextAlign.center),
+          HeroIcon(icon: icon, size: 60),
+          const SizedBox(height: AppSpace.lg),
+          Text(title,
+              style: AppText.title.copyWith(fontWeight: FontWeight.w800),
+              textAlign: TextAlign.center),
           const SizedBox(height: AppSpace.xs),
-          Text(body, style: context.text.micro, textAlign: TextAlign.center),
+          Text(body,
+              style: context.text.bodySmMuted, textAlign: TextAlign.center),
           if (onRetry != null) ...[
             const SizedBox(height: AppSpace.md),
-            TextButton(onPressed: onRetry, child: const Text('נסו שוב')),
+            OutlinedButton(onPressed: onRetry, child: const Text('נסו שוב')),
           ],
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.md),
           Text(AppStrings.registrySourceNote,
               style: context.text.micro, textAlign: TextAlign.center),
         ],
