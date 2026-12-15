@@ -260,13 +260,49 @@ final activeCarsProvider = StreamProvider<List<CarModel>>((ref) {
   return ref.watch(carRepositoryProvider).streamActiveCars();
 });
 
-/// Active listings after applying the filter sheet AND the text search.
+/// How the listings are ordered. Newest first is the feed's own order.
+enum CarSort { newest, priceLow, priceHigh, kmLow, yearNew }
+
+extension CarSortX on CarSort {
+  String get label => switch (this) {
+    CarSort.newest => 'החדשות ביותר',
+    CarSort.priceLow => 'מחיר: מהנמוך לגבוה',
+    CarSort.priceHigh => 'מחיר: מהגבוה לנמוך',
+    CarSort.kmLow => 'קילומטראז\' נמוך',
+    CarSort.yearNew => 'שנת ייצור: מהחדשה',
+  };
+}
+
+final carSortProvider = StateProvider<CarSort>((ref) => CarSort.newest);
+
+/// [cars] in [sort] order, ties broken newest first. A new list; the input is
+/// left alone.
+List<CarModel> sortCars(List<CarModel> cars, CarSort sort) {
+  int newest(CarModel a, CarModel b) => b.createdAt.compareTo(a.createdAt);
+  int by(int c, CarModel a, CarModel b) => c != 0 ? c : newest(a, b);
+  final out = [...cars];
+  out.sort(switch (sort) {
+    CarSort.newest => newest,
+    CarSort.priceLow => (a, b) => by(a.price.compareTo(b.price), a, b),
+    CarSort.priceHigh => (a, b) => by(b.price.compareTo(a.price), a, b),
+    CarSort.kmLow => (a, b) => by(a.km.compareTo(b.km), a, b),
+    CarSort.yearNew => (a, b) => by(b.year.compareTo(a.year), a, b),
+  });
+  return out;
+}
+
+/// Active listings after the filter sheet AND the text search, in the order
+/// the buyer chose.
 final filteredCarsProvider = Provider<AsyncValue<List<CarModel>>>((ref) {
   final cars = ref.watch(activeCarsProvider);
   final f = ref.watch(carFiltersProvider);
+  final sort = ref.watch(carSortProvider);
   final query = ref.watch(carSearchProvider).trim().toLowerCase();
   return cars.whenData(
-    (list) => list.where((c) => carMatchesFilters(c, f, query)).toList(),
+    (list) => sortCars(
+      list.where((c) => carMatchesFilters(c, f, query)).toList(),
+      sort,
+    ),
   );
 });
 

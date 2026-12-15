@@ -69,8 +69,10 @@ void main() {
     await t.pump();
     expect(t.takeException(), isNull);
 
-    expect(find.text('חיפוש רכב'), findsOneWidget);
-    expect(find.text('מצאו את הרכב הבא שלכם, ללא הפתעות'), findsOneWidget);
+    // The title and slogan above the field were dropped (12/2026): they
+    // repeated "מודעות למכירה". The field and the sort control replace them.
+    expect(find.text('חיפוש לפי יצרן, דגם או אזור'), findsOneWidget);
+    expect(find.text('החדשות ביותר'), findsOneWidget);
   });
 
   testWidgets('nothing filtered, nothing to summarise', (t) async {
@@ -80,7 +82,8 @@ void main() {
     await t.pumpWidget(host());
     await t.pump();
 
-    expect(find.text('חיפוש רכב'), findsOneWidget, reason: 'card is there');
+    expect(find.text('חיפוש לפי יצרן, דגם או אזור'), findsOneWidget,
+        reason: 'the search is there');
     for (final label in ['אזור', 'מחיר', 'שנה']) {
       expect(find.text(label), findsNothing, reason: label);
     }
@@ -172,7 +175,7 @@ void main() {
     expect(button.bottom, lessThan(screen.height),
         reason: 'the button ends at ${button.bottom} of ${screen.height}');
     expect(t.getRect(find.byType(PlateField)).top,
-        lessThan(t.getRect(find.text('חיפוש רכב')).top),
+        lessThan(t.getRect(find.text('חיפוש לפי יצרן, דגם או אזור')).top),
         reason: 'the plate comes before the listings search');
   });
 

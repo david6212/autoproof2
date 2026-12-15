@@ -19,6 +19,7 @@ import '../../widgets/publish_fab.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/car_card_widget.dart';
 import '../../widgets/fact_chip.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/login_required_sheet.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/search_filter_sheet.dart';
@@ -40,6 +41,18 @@ class HomeScreen extends ConsumerWidget {
     'ספורט',
   ];
 
+  /// The section's count. While narrowing it says how many of how many, so
+  /// "2" is never read as all there is.
+  static String? _countLabel(int? shown, int? total, bool filtering) {
+    if (shown == null) return null;
+    if (filtering && total != null && total != shown) {
+      if (shown == 1) return 'רכב אחד מתוך $total';
+      return '$shown מתוך $total';
+    }
+    if (shown == 1) return 'מודעה אחת';
+    return '$shown מודעות';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final carsAsync = ref.watch(filteredCarsProvider);
@@ -47,6 +60,7 @@ class HomeScreen extends ConsumerWidget {
     final query = ref.watch(carSearchProvider);
     final savedIds = ref.watch(savedIdsProvider).valueOrNull ?? const {};
     final filtering = !filters.isDefault || query.trim().isNotEmpty;
+    final total = ref.watch(activeCarsProvider).valueOrNull?.length;
 
     void toggleType(String f) {
       final types = {...filters.types};
@@ -57,8 +71,9 @@ class HomeScreen extends ConsumerWidget {
       } else if (types.length < 4) {
         types.add(f);
       }
-      ref.read(carFiltersProvider.notifier).state =
-          filters.copyWith(types: types);
+      ref.read(carFiltersProvider.notifier).state = filters.copyWith(
+        types: types,
+      );
     }
 
     // Everything above the cards, in every state of the list: the plate check
@@ -66,39 +81,35 @@ class HomeScreen extends ConsumerWidget {
     // scroll away together — the plate check is the reason most people open
     // the app, and the listings are what they find below it.
     List<Widget> leading(int? count) => [
-          const SliverToBoxAdapter(child: _PlateHero()),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionHeader(
-                    title: 'מודעות למכירה',
-                    actionLabel: count == null
-                        ? null
-                        : count == 1
-                            ? 'מודעה אחת'
-                            : '$count מודעות',
-                    onAction: null,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  const _SearchCard(),
-                ],
+      const SliverToBoxAdapter(child: _PlateHero()),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(
+                title: 'מודעות למכירה',
+                actionLabel: _countLabel(count, total, filtering),
+                onAction: null,
               ),
-            ),
+              const SizedBox(height: AppSpace.md),
+              const _SearchCard(),
+            ],
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpace.sm),
-              child: _FilterPills(
-                filters: _filters,
-                selectedTypes: filters.types,
-                onToggle: toggleType,
-              ),
-            ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: _FilterPills(
+            filters: _filters,
+            selectedTypes: filters.types,
+            onToggle: toggleType,
           ),
-        ];
+        ),
+      ),
+    ];
 
     return Scaffold(
       // Lifted by hand: under a shell that extends its body behind the nav
@@ -118,35 +129,48 @@ class HomeScreen extends ConsumerWidget {
             _Header(),
             Expanded(
               child: carsAsync.when(
-                loading: () => _Scroll(
-                  leading: leading(null),
-                  child: const _LoadingCards(),
-                ),
-                error: (e, _) => _Scroll(
-                  leading: leading(null),
-                  fill: true,
-                  child: _ErrorState(
-                    onRetry: () => ref.invalidate(activeCarsProvider),
-                  ),
-                ),
-                data: (cars) => cars.isEmpty
-                    ? _Scroll(
-                        leading: leading(0),
-                        fill: true,
-                        child: _EmptyState(
-                          filtering: filtering,
-                          onClear: () {
-                            ref.read(carFiltersProvider.notifier).state =
-                                const CarFilters();
-                            ref.read(carSearchProvider.notifier).state = '';
-                          },
-                        ),
-                      )
-                    : _CarList(
-                        cars: cars,
-                        savedIds: savedIds,
-                        leading: leading(cars.length),
+                loading:
+                    () => _Scroll(
+                      leading: leading(null),
+                      child: const _LoadingCards(),
+                    ),
+                error:
+                    (e, _) => _Scroll(
+                      leading: leading(null),
+                      fill: true,
+                      child: _ErrorState(
+                        onRetry: () => ref.invalidate(activeCarsProvider),
                       ),
+                    ),
+                data:
+                    (cars) =>
+                        cars.isEmpty
+                            ? _Scroll(
+                              leading: leading(0),
+                              fill: true,
+                              child: _EmptyState(
+                                filtering: filtering,
+                                onEdit:
+                                    () => showSearchFilterSheet(
+                                      context,
+                                      ref
+                                              .read(activeCarsProvider)
+                                              .valueOrNull ??
+                                          const [],
+                                    ),
+                                onClear: () {
+                                  ref.read(carFiltersProvider.notifier).state =
+                                      const CarFilters();
+                                  ref.read(carSearchProvider.notifier).state =
+                                      '';
+                                },
+                              ),
+                            )
+                            : _CarList(
+                              cars: cars,
+                              savedIds: savedIds,
+                              leading: leading(cars.length),
+                            ),
               ),
             ),
           ],
@@ -191,7 +215,10 @@ class _Header extends StatelessWidget {
               // the comparison with it, two screens deep and unguessable.
               _HeaderButton(
                 icon: Icons.check_rounded,
-                iconWidget: SavedCheckIcon(size: 19, color: context.colors.textMuted),
+                iconWidget: SavedCheckIcon(
+                  size: 19,
+                  color: context.colors.textMuted,
+                ),
                 tooltip: 'רכבים שמורים',
                 onTap: () => context.push('/saved'),
               ),
@@ -280,11 +307,13 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
             children: [
               _Assurance(icon: Icons.person_off_outlined, text: 'בלי חשבון'),
               _Assurance(
-                  icon: Icons.visibility_off_outlined,
-                  text: 'המספר לא נשמר'),
+                icon: Icons.visibility_off_outlined,
+                text: 'המספר לא נשמר',
+              ),
               _Assurance(
-                  icon: Icons.account_balance_outlined,
-                  text: 'מקור: data.gov.il'),
+                icon: Icons.account_balance_outlined,
+                text: 'מקור: data.gov.il',
+              ),
             ],
           ),
         ],
@@ -316,7 +345,11 @@ class _Assurance extends StatelessWidget {
 /// an error — so the plate check stays on top whatever the listings are doing.
 /// A registry lookup does not need the feed to have loaded.
 class _Scroll extends StatelessWidget {
-  const _Scroll({required this.leading, required this.child, this.fill = false});
+  const _Scroll({
+    required this.leading,
+    required this.child,
+    this.fill = false,
+  });
 
   final List<Widget> leading;
   final Widget child;
@@ -461,9 +494,10 @@ class _NotificationBell extends ConsumerWidget {
                 count > 9 ? '9+' : '$count',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: context.colors.onBrand,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold),
+                  color: context.colors.onBrand,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -490,59 +524,71 @@ class _SearchCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final active = _activeFilters(ref.watch(carFiltersProvider));
+    final filters = ref.watch(carFiltersProvider);
+    final active = _activeFilters(filters);
+    final sort = ref.watch(carSortProvider);
 
     void openFilters() => showSearchFilterSheet(
-          context,
-          ref.read(activeCarsProvider).valueOrNull ?? const [],
-        );
+      context,
+      ref.read(activeCarsProvider).valueOrNull ?? const [],
+    );
+    void set(CarFilters f) => ref.read(carFiltersProvider.notifier).state = f;
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md + 2),
-      elevated: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    // No card, no title, no slogan. "חיפוש רכב · מצאו את הרכב הבא שלכם"
+    // under a heading that already said "מודעות למכירה" was the same thing
+    // said three times above a field that says it a fourth.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SearchField(),
+        const SizedBox(height: AppSpace.sm + 2),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _SortButton(sort: sort),
+              ),
+            ),
+            if (active.length > 1)
+              TextButton(
+                onPressed: () => set(CarFilters(types: filters.types)),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: context.colors.textMuted,
+                ),
+                child: const Text('נקו סינון'),
+              ),
+          ],
+        ),
+        // A summary of what is narrowed, each with its own way out. They used
+        // to all reopen the whole sheet — removing one meant finding it again
+        // among twelve controls.
+        if (active.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xs),
+          Wrap(
+            spacing: AppSpace.sm - 2,
+            runSpacing: AppSpace.sm - 2,
             children: [
-              const Text('חיפוש רכב', style: AppText.subtitle),
-              const SizedBox(width: AppSpace.xs + 2),
-              Icon(Icons.auto_awesome, size: 14, color: context.colors.teal),
+              for (final chip in active)
+                _ActiveFilter(
+                  icon: chip.$1,
+                  label: chip.$2,
+                  onTap: openFilters,
+                  onRemove: () => set(chip.$3(ref.read(carFiltersProvider))),
+                ),
             ],
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Text('מצאו את הרכב הבא שלכם, ללא הפתעות',
-              style: context.text.micro),
-          const SizedBox(height: AppSpace.md),
-          const _SearchField(),
-          // The row is a SUMMARY of an active search, not a set of controls —
-          // so it only exists once there is something to summarise. Three
-          // empty buttons that all opened the same sheet were three ways of
-          // saying "no filters", above a list that was already showing
-          // everything.
-          if (active.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm + 2),
-            Wrap(
-              spacing: AppSpace.sm - 2,
-              runSpacing: AppSpace.sm - 2,
-              children: [
-                for (final chip in active)
-                  _ActiveFilter(
-                    icon: chip.$1,
-                    label: chip.$2,
-                    onTap: openFilters,
-                  ),
-              ],
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 
   /// What the buyer has actually narrowed by, in reading order. Empty until
   /// they narrow something.
-  List<(IconData, String)> _activeFilters(CarFilters f) {
+  List<(IconData, String, CarFilters Function(CarFilters))> _activeFilters(
+    CarFilters f,
+  ) {
     final fmt = NumberFormat('#,###', 'en');
 
     /// Says only what was actually set. A range with one end open reads as
@@ -562,29 +608,198 @@ class _SearchCard extends ConsumerWidget {
       return null;
     }
 
-    final price = range(f.minPrice, f.maxPrice, CarFilters.priceFloor,
-        CarFilters.priceCap,
-        show: (v) => MoneyFormatter.format(v.round()));
+    final price = range(
+      f.minPrice,
+      f.maxPrice,
+      CarFilters.priceFloor,
+      CarFilters.priceCap,
+      show: (v) => MoneyFormatter.format(v.round()),
+    );
     final year = range(
-        f.minYear, f.maxYear, CarFilters.yearFloor, CarFilters.yearCap,
-        show: (v) => '${v.round()}');
-    final km = range(f.minKm, f.maxKm, CarFilters.kmFloor, CarFilters.kmCap,
-        show: (v) => '${fmt.format(v.round())} ק"מ');
+      f.minYear,
+      f.maxYear,
+      CarFilters.yearFloor,
+      CarFilters.yearCap,
+      show: (v) => '${v.round()}',
+    );
+    final km = range(
+      f.minKm,
+      f.maxKm,
+      CarFilters.kmFloor,
+      CarFilters.kmCap,
+      show: (v) => '${fmt.format(v.round())} ק"מ',
+    );
 
     return [
-      if (f.area != null) (Icons.place_outlined, f.area!),
-      if (f.make != null) (Icons.directions_car_outlined, f.model ?? f.make!),
-      if (price != null) (Icons.payments_outlined, price),
-      if (year != null) (Icons.event_outlined, year),
-      if (km != null) (Icons.speed_outlined, km),
-      if (f.fuel != null) (Icons.local_gas_station_outlined, f.fuel!),
-      if (f.colorCat != null) (Icons.palette_outlined, f.colorCat!),
-      if (f.maxHand != null) (Icons.people_outline, 'עד יד ${f.maxHand}'),
-      if (f.ownership != null) (Icons.badge_outlined, f.ownership!),
-      if (f.drivetrain != null) (Icons.route_outlined, f.drivetrain!),
-      if (f.minSeats != null) (Icons.event_seat_outlined, '${f.minSeats}+ מושבים'),
-      if (f.engineRange != null) (Icons.settings_outlined, '${f.engineRange} סמ"ק'),
+      if (f.area != null)
+        (Icons.place_outlined, f.area!, (x) => x.copyWith(clearArea: true)),
+      if (f.make != null)
+        (
+          Icons.directions_car_outlined,
+          f.model ?? f.make!,
+          (x) => x.copyWith(clearMake: true, clearModel: true),
+        ),
+      if (price != null)
+        (
+          Icons.payments_outlined,
+          price,
+          (x) => x.copyWith(
+            minPrice: CarFilters.priceFloor,
+            maxPrice: CarFilters.priceCap,
+          ),
+        ),
+      if (year != null)
+        (
+          Icons.event_outlined,
+          year,
+          (x) => x.copyWith(
+            minYear: CarFilters.yearFloor,
+            maxYear: CarFilters.yearCap,
+          ),
+        ),
+      if (km != null)
+        (
+          Icons.speed_outlined,
+          km,
+          (x) => x.copyWith(minKm: CarFilters.kmFloor, maxKm: CarFilters.kmCap),
+        ),
+      if (f.fuel != null)
+        (
+          Icons.local_gas_station_outlined,
+          f.fuel!,
+          (x) => x.copyWith(clearFuel: true),
+        ),
+      if (f.colorCat != null)
+        (
+          Icons.palette_outlined,
+          f.colorCat!,
+          (x) => x.copyWith(clearColor: true),
+        ),
+      if (f.maxHand != null)
+        (
+          Icons.people_outline,
+          f.maxHand == 1 ? 'יד 1 בלבד' : 'עד יד ${f.maxHand}',
+          (x) => x.copyWith(clearHand: true),
+        ),
+      if (f.ownership != null)
+        (
+          Icons.badge_outlined,
+          f.ownership!,
+          (x) => x.copyWith(clearOwnership: true),
+        ),
+      if (f.drivetrain != null)
+        (
+          Icons.route_outlined,
+          f.drivetrain!,
+          (x) => x.copyWith(clearDrivetrain: true),
+        ),
+      if (f.minSeats != null)
+        (
+          Icons.event_seat_outlined,
+          '${f.minSeats}+ מושבים',
+          (x) => x.copyWith(clearSeats: true),
+        ),
+      if (f.engineRange != null)
+        (
+          Icons.settings_outlined,
+          '${f.engineRange} סמ"ק',
+          (x) => x.copyWith(clearEngine: true),
+        ),
     ];
+  }
+}
+
+/// The current order, and the way to change it.
+class _SortButton extends ConsumerWidget {
+  const _SortButton({required this.sort});
+  final CarSort sort;
+
+  Future<void> _choose(BuildContext context, WidgetRef ref) async {
+    final picked = await showModalBottomSheet<CarSort>(
+      context: context,
+      backgroundColor: context.colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (c) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.lg,
+                    AppSpace.lg,
+                    AppSpace.sm,
+                  ),
+                  child: Text(
+                    'מיון',
+                    style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                for (final o in CarSort.values)
+                  ListTile(
+                    title: Text(
+                      o.label,
+                      style: TextStyle(
+                        fontWeight:
+                            o == sort ? FontWeight.w800 : FontWeight.w500,
+                      ),
+                    ),
+                    trailing:
+                        o == sort
+                            ? Icon(Icons.check, color: c.colors.teal)
+                            : null,
+                    onTap: () => Navigator.of(c).pop(o),
+                  ),
+                const SizedBox(height: AppSpace.sm),
+              ],
+            ),
+          ),
+    );
+    if (picked != null) ref.read(carSortProvider.notifier).state = picked;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      label: 'מיון: ${sort.label}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => _choose(context, ref),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.xs,
+            vertical: AppSpace.xs + 2,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.swap_vert, size: 18, color: colors.textPrimary),
+              const SizedBox(width: AppSpace.xs),
+              Text(
+                'מיון: ',
+                style: AppText.bodySm.copyWith(color: colors.textMuted),
+              ),
+              Flexible(
+                child: Text(
+                  sort.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySm.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Icon(Icons.expand_more, size: 18, color: colors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -595,39 +810,66 @@ class _ActiveFilter extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    required this.onRemove,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.sm + 2, vertical: AppSpace.sm - 1),
-        decoration: BoxDecoration(
-          color: context.colors.tealLight,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: context.colors.tealText),
-            const SizedBox(width: AppSpace.xs + 1),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                color: context.colors.tealText,
+    final colors = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.tealLight,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpace.sm + 2,
+                top: 7,
+                bottom: 7,
+                end: 2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 14, color: colors.tealText),
+                  const SizedBox(width: AppSpace.xs + 1),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: colors.tealText,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          Semantics(
+            button: true,
+            label: 'הסרת $label',
+            excludeSemantics: true,
+            child: InkResponse(
+              onTap: onRemove,
+              radius: 16,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(Icons.close, size: 14, color: colors.tealText),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -714,10 +956,11 @@ class _SearchFieldState extends ConsumerState<_SearchField> {
             ),
           _FilterButton(
             count: count,
-            onTap: () => showSearchFilterSheet(
-              context,
-              ref.read(activeCarsProvider).valueOrNull ?? const [],
-            ),
+            onTap:
+                () => showSearchFilterSheet(
+                  context,
+                  ref.read(activeCarsProvider).valueOrNull ?? const [],
+                ),
           ),
         ],
       ),
@@ -735,9 +978,10 @@ class _FilterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: count == 0
-          ? 'סינון'
-          : count == 1
+      label:
+          count == 0
+              ? 'סינון'
+              : count == 1
               ? 'סינון · מסנן אחד פעיל'
               : 'סינון · $count מסננים פעילים',
       excludeSemantics: true,
@@ -866,58 +1110,102 @@ class _CarList extends StatelessWidget {
       // The section heading, with its count, is in [leading] — above the
       // search, so it names the whole section and not just the cards.
       leading: leading,
-      cardBuilder: (car) => Consumer(builder: (context, ref, _) {
-        return CarCard(
-          car: car,
-          saved: savedIds.contains(car.id),
-          onToggleSave: () {
-            // Guests can't save — invite them to sign in.
-            if (ref.read(authStateProvider).valueOrNull == null) {
-              ref.read(analyticsHelperProvider).guestPrompt('save');
-              showLoginRequired(context, action: 'לשמור רכבים');
-              return;
-            }
-            ref.read(toggleSavedProvider).call(
-                  car.id,
-                  !savedIds.contains(car.id),
-                  price: car.price,
-                );
-          },
-          onTap: () => context.push('/car/${car.id}'),
-        );
-      }),
+      cardBuilder:
+          (car) => Consumer(
+            builder: (context, ref, _) {
+              return CarCard(
+                car: car,
+                saved: savedIds.contains(car.id),
+                onToggleSave: () {
+                  // Guests can't save — invite them to sign in.
+                  if (ref.read(authStateProvider).valueOrNull == null) {
+                    ref.read(analyticsHelperProvider).guestPrompt('save');
+                    showLoginRequired(context, action: 'לשמור רכבים');
+                    return;
+                  }
+                  ref
+                      .read(toggleSavedProvider)
+                      .call(
+                        car.id,
+                        !savedIds.contains(car.id),
+                        price: car.price,
+                      );
+                },
+                onTap: () => context.push('/car/${car.id}'),
+              );
+            },
+          ),
     );
   }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.filtering = false, this.onClear});
+  const _EmptyState({this.filtering = false, this.onClear, this.onEdit});
 
   final bool filtering;
   final VoidCallback? onClear;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(filtering ? Icons.search_off : Icons.directions_car_outlined,
-              size: 64, color: context.colors.textSubtle),
-          const SizedBox(height: 12),
-          Text(
-            filtering ? 'לא נמצאו רכבים תואמים' : 'אין רכבים להצגה כרגע',
-            style: TextStyle(color: context.colors.textMuted),
-          ),
-          if (filtering && onClear != null) ...[
-            const SizedBox(height: 16),
-            TextButton.icon(
-              onPressed: onClear,
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('נקה חיפוש וסינון'),
+    // Bottom room for the publish button, which floats over this corner.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.lg,
+        96,
+      ),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HeroIcon(
+              icon:
+                  filtering ? Icons.search_off : Icons.directions_car_outlined,
+              size: 60,
             ),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              filtering ? 'לא נמצאו רכבים תואמים' : 'אין רכבים להצגה כרגע',
+              textAlign: TextAlign.center,
+              style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              filtering
+                  ? 'אפשר להרחיב את הסינון או לנקות אותו ולראות את כל המודעות.'
+                  : 'מודעות חדשות יופיעו כאן ברגע שיפורסמו.',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMuted,
+            ),
+            if (filtering && onClear != null) ...[
+              const SizedBox(height: AppSpace.lg),
+              Row(
+                children: [
+                  if (onEdit != null) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.tune, size: 18),
+                        label: const Text('שנו סינון'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                  ],
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onClear,
+                      icon: const Icon(Icons.close, size: 18),
+                      label: const Text('נקו הכל'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -935,8 +1223,10 @@ class _ErrorState extends StatelessWidget {
         children: [
           Icon(Icons.error_outline, size: 48, color: context.colors.errorRed),
           const SizedBox(height: 12),
-          Text(AppStrings.errorGeneric,
-              style: TextStyle(color: context.colors.textMuted)),
+          Text(
+            AppStrings.errorGeneric,
+            style: TextStyle(color: context.colors.textMuted),
+          ),
           const SizedBox(height: 12),
           TextButton(onPressed: onRetry, child: const Text(AppStrings.retry)),
         ],
