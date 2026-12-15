@@ -162,8 +162,9 @@ class CarFilters {
       (drivetrain != null ? 1 : 0);
 }
 
-final carFiltersProvider =
-    StateProvider<CarFilters>((ref) => const CarFilters());
+final carFiltersProvider = StateProvider<CarFilters>(
+  (ref) => const CarFilters(),
+);
 
 /// Body-type category for the filter pills.
 ///
@@ -189,16 +190,53 @@ String carBodyType(CarModel c) {
 
   final s = '${c.make} ${c.model}'.toLowerCase();
   bool has(List<String> ks) => ks.any((k) => s.contains(k));
-  if (has(['cx', 'טוסון', 'tucson', 'קרוסאובר', 'rav', 'x1', 'x3', 'x5',
-      'q3', 'q5', 'glc', 'tiguan', 'קאשקאי', 'qashqai', 'sportage', 'סורנטו'])) {
+  if (has([
+    'cx',
+    'טוסון',
+    'tucson',
+    'קרוסאובר',
+    'rav',
+    'x1',
+    'x3',
+    'x5',
+    'q3',
+    'q5',
+    'glc',
+    'tiguan',
+    'קאשקאי',
+    'qashqai',
+    'sportage',
+    'סורנטו',
+  ])) {
     return 'קרוסאובר';
   }
-  if (has(['חשמל', 'electric', ' ev', 'tesla', 'טסלה', 'ioniq', 'atto', 'אטו'])) {
+  if (has([
+    'חשמל',
+    'electric',
+    ' ev',
+    'tesla',
+    'טסלה',
+    'ioniq',
+    'atto',
+    'אטו',
+  ])) {
     return 'חשמלי';
   }
   if (has(['hybrid', 'היבר', 'phev', 'prius', 'פריוס'])) return 'היברידי';
-  if (has(['320', '330', 'm3', 'm4', 'coupe', 'קופה', ' gt', 'amg', 'ספורט',
-      'gti', 'golf r', 'rs'])) {
+  if (has([
+    '320',
+    '330',
+    'm3',
+    'm4',
+    'coupe',
+    'קופה',
+    ' gt',
+    'amg',
+    'ספורט',
+    'gti',
+    'golf r',
+    'rs',
+  ])) {
     return 'ספורט';
   }
   return 'משפחתי';
@@ -227,57 +265,66 @@ final filteredCarsProvider = Provider<AsyncValue<List<CarModel>>>((ref) {
   final cars = ref.watch(activeCarsProvider);
   final f = ref.watch(carFiltersProvider);
   final query = ref.watch(carSearchProvider).trim().toLowerCase();
-  return cars.whenData((list) {
-    return list.where((c) {
-      if (f.types.isNotEmpty && !f.types.contains(carBodyType(c))) return false;
-      if (c.price < f.minPrice || c.price > f.maxPrice) return false;
-      if (c.year < f.minYear || c.year > f.maxYear) return false;
-      if (c.km < f.minKm || c.km > f.maxKm) return false;
-      if (f.area != null && c.area != f.area) return false;
-      if (f.make != null && c.make != f.make) return false;
-      if (f.model != null && c.model != f.model) return false;
-      // "Up to hand 2" is a promise; a listing whose hand nobody stated
-      // cannot be said to keep it.
-      if (f.maxHand != null && (!c.handStated || c.hand > f.maxHand!)) {
-        return false;
-      }
-      if (f.fuel != null && c.fuelCategory != f.fuel) return false;
-      if (f.colorCat != null && c.colorCategory != f.colorCat) return false;
-      if (f.ownership == 'פרטית' && !c.isPrivateOwnership) return false;
-      if (f.ownership == 'ליסינג/חברה' && c.isPrivateOwnership) return false;
-
-      // Spec-backed filters. A listing without a spec is EXCLUDED when one of
-      // these is active — saying "1600-2000cc" and getting cars of unknown
-      // capacity would make the filter meaningless.
-      if (f.engineRange != null && !_engineInRange(c, f.engineRange!)) {
-        return false;
-      }
-      if (f.minSeats != null) {
-        final seats = c.spec?.seats;
-        if (seats == null || seats < f.minSeats!) return false;
-      }
-      if (f.drivetrain != null) {
-        final dt = c.spec?.drivetrain ?? '';
-        if (!dt.toUpperCase().contains(f.drivetrain!.toUpperCase())) {
-          return false;
-        }
-      }
-
-      if (query.isNotEmpty) {
-        // The plate is not searchable. Leaving it in would have made the
-        // masking cosmetic: type a number, and the one listing it belongs
-        // to falls out of a public search.
-        final haystack =
-            '${c.make} ${c.model} ${c.area}'.toLowerCase();
-        if (!haystack.contains(query)) return false;
-      }
-      return true;
-    }).toList();
-  });
+  return cars.whenData(
+    (list) => list.where((c) => carMatchesFilters(c, f, query)).toList(),
+  );
 });
 
-final carByIdProvider =
-    FutureProvider.family<CarModel?, String>((ref, id) async {
+/// Whether [c] passes [f] and the text search [query] (already trimmed and
+/// lower-cased).
+///
+/// One function for the list AND the filter sheet's live count. The sheet
+/// used to keep its own copy, which skipped engine size, seats, drivetrain and
+/// body type — so its button could promise "12 cars" and the list then show 4.
+bool carMatchesFilters(CarModel c, CarFilters f, String query) {
+  if (f.types.isNotEmpty && !f.types.contains(carBodyType(c))) return false;
+  if (c.price < f.minPrice || c.price > f.maxPrice) return false;
+  if (c.year < f.minYear || c.year > f.maxYear) return false;
+  if (c.km < f.minKm || c.km > f.maxKm) return false;
+  if (f.area != null && c.area != f.area) return false;
+  if (f.make != null && c.make != f.make) return false;
+  if (f.model != null && c.model != f.model) return false;
+  // "Up to hand 2" is a promise; a listing whose hand nobody stated
+  // cannot be said to keep it.
+  if (f.maxHand != null && (!c.handStated || c.hand > f.maxHand!)) {
+    return false;
+  }
+  if (f.fuel != null && c.fuelCategory != f.fuel) return false;
+  if (f.colorCat != null && c.colorCategory != f.colorCat) return false;
+  if (f.ownership == 'פרטית' && !c.isPrivateOwnership) return false;
+  if (f.ownership == 'ליסינג/חברה' && c.isPrivateOwnership) return false;
+
+  // Spec-backed filters. A listing without a spec is EXCLUDED when one of
+  // these is active — saying "1600-2000cc" and getting cars of unknown
+  // capacity would make the filter meaningless.
+  if (f.engineRange != null && !_engineInRange(c, f.engineRange!)) {
+    return false;
+  }
+  if (f.minSeats != null) {
+    final seats = c.spec?.seats;
+    if (seats == null || seats < f.minSeats!) return false;
+  }
+  if (f.drivetrain != null) {
+    final dt = c.spec?.drivetrain ?? '';
+    if (!dt.toUpperCase().contains(f.drivetrain!.toUpperCase())) {
+      return false;
+    }
+  }
+
+  if (query.isNotEmpty) {
+    // The plate is not searchable. Leaving it in would have made the
+    // masking cosmetic: type a number, and the one listing it belongs
+    // to falls out of a public search.
+    final haystack = '${c.make} ${c.model} ${c.area}'.toLowerCase();
+    if (!haystack.contains(query)) return false;
+  }
+  return true;
+}
+
+final carByIdProvider = FutureProvider.family<CarModel?, String>((
+  ref,
+  id,
+) async {
   return ref.watch(carRepositoryProvider).getCarById(id);
 });
 
@@ -311,18 +358,17 @@ String concurrentListingsKey(Iterable<String> carIds) =>
 /// in which to settle, the data state was never reached — **the duplicate
 /// listing warning this provider exists to raise never appeared at all.** A
 /// feature can pass its own unit tests, ship, and simply not exist on screen.
-final concurrentListingsProvider =
-    FutureProvider.autoDispose.family<Set<String>, String>(
-        (ref, carIdsKey) async {
-  if (carIdsKey.isEmpty) return const <String>{};
-  final repo = ref.watch(carRepositoryProvider);
-  final ids = carIdsKey.split(',').take(5).toList();
-  final found = await Future.wait(ids.map(repo.getCarById));
-  return {
-    for (final car in found)
-      if (car != null && car.status == CarStatus.active) car.id,
-  };
-});
+final concurrentListingsProvider = FutureProvider.autoDispose
+    .family<Set<String>, String>((ref, carIdsKey) async {
+      if (carIdsKey.isEmpty) return const <String>{};
+      final repo = ref.watch(carRepositoryProvider);
+      final ids = carIdsKey.split(',').take(5).toList();
+      final found = await Future.wait(ids.map(repo.getCarById));
+      return {
+        for (final car in found)
+          if (car != null && car.status == CarStatus.active) car.id,
+      };
+    });
 
 /// The current user's active listing (null if none or not signed in).
 final myActiveListingProvider = Provider<AsyncValue<CarModel?>>((ref) {
@@ -355,22 +401,23 @@ final savedCarsProvider = StreamProvider<List<CarModel>>((ref) {
 /// seller from the "My listing" screen.
 final updateListingStatusProvider =
     Provider<Future<void> Function(String carId, CarStatus status)>((ref) {
-  return (carId, status) {
-    return ref.read(carRepositoryProvider).updateStatus(carId, status);
-  };
-});
+      return (carId, status) {
+        return ref.read(carRepositoryProvider).updateStatus(carId, status);
+      };
+    });
 
-final priceWatchRepositoryProvider =
-    Provider<PriceWatchRepository>((ref) => PriceWatchRepository());
+final priceWatchRepositoryProvider = Provider<PriceWatchRepository>(
+  (ref) => PriceWatchRepository(),
+);
 
 /// Toggles saved state for a car. No-op if not signed in.
 ///
 /// Saving also records what the car costs right now, so the saved list can say
 /// later that the price came down. Unsaving forgets it, so re-saving next year
 /// compares against next year's price rather than this one.
-final toggleSavedProvider =
-    Provider<Future<void> Function(String carId, bool save, {double? price})>(
-        (ref) {
+final toggleSavedProvider = Provider<
+  Future<void> Function(String carId, bool save, {double? price})
+>((ref) {
   return (carId, save, {price}) async {
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null) return;
@@ -395,25 +442,25 @@ final toggleSavedProvider =
 final priceDropsProvider = FutureProvider<Map<String, double>>((ref) async {
   final saved = ref.watch(savedCarsProvider).valueOrNull ?? const <CarModel>[];
   if (saved.isEmpty) return const {};
-  return ref
-      .read(priceWatchRepositoryProvider)
-      .dropsFor({for (final c in saved) c.id: c.price});
+  return ref.read(priceWatchRepositoryProvider).dropsFor({
+    for (final c in saved) c.id: c.price,
+  });
 });
 
 // ---- Plate history (cross-listing memory) ----
 
 /// Past listing snapshots for a plate (newest first), for buyer cross-checks.
-final plateHistoryProvider =
-    FutureProvider.family<List<PlateSnapshot>, String>((ref, plate) {
-  return ref.watch(carRepositoryProvider).getPlateHistory(plate);
-});
+final plateHistoryProvider = FutureProvider.family<List<PlateSnapshot>, String>(
+  (ref, plate) {
+    return ref.watch(carRepositoryProvider).getPlateHistory(plate);
+  },
+);
 
 // ---- Buyer journey progress ----
 
 /// The buyer's current journey stage for a car (defaults to 1). Guests see the
 /// default view read-only.
-final journeyStageProvider =
-    StreamProvider.family<int, String>((ref, carId) {
+final journeyStageProvider = StreamProvider.family<int, String>((ref, carId) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(1);
   return ref.watch(carRepositoryProvider).streamJourneyStage(carId, user.uid);
@@ -422,75 +469,86 @@ final journeyStageProvider =
 /// Advances (or sets) the buyer's stage for a car. No-op if not signed in.
 final setJourneyStageProvider =
     Provider<Future<void> Function(String carId, int stage)>((ref) {
-  return (carId, stage) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return;
-    await ref.read(carRepositoryProvider).setJourneyStage(carId, user.uid, stage);
-  };
-});
+      return (carId, stage) async {
+        final user = ref.read(authStateProvider).valueOrNull;
+        if (user == null) return;
+        await ref
+            .read(carRepositoryProvider)
+            .setJourneyStage(carId, user.uid, stage);
+      };
+    });
 
 // ---- Visitor notes ----
 
 /// Public stream of visitor notes for a car (visible to everyone).
-final carNotesProvider =
-    StreamProvider.family<List<CarNote>, String>((ref, carId) {
+final carNotesProvider = StreamProvider.family<List<CarNote>, String>((
+  ref,
+  carId,
+) {
   return ref.watch(carRepositoryProvider).streamNotes(carId);
 });
 
 /// Adds a note as the current user. No-op if not signed in.
 final addNoteProvider =
     Provider<Future<void> Function(String carId, List<NoteTag> tags)>((ref) {
-  return (carId, tags) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return;
-    final profile = ref.read(currentUserModelProvider).valueOrNull;
-    final name = (profile?.name.trim().isNotEmpty ?? false)
-        ? profile!.name
-        : (user.displayName?.trim().isNotEmpty ?? false)
-            ? user.displayName!
-            : 'מבקר';
-    await ref.read(carRepositoryProvider).addNote(
-          carId: carId,
-          authorUid: user.uid,
-          // Shortened BEFORE it is written: a note is readable without an
-          // account, and the rules refuse a full name (SEC-18).
-          authorName: publicName(name),
-          tags: tags,
-        );
-  };
-});
+      return (carId, tags) async {
+        final user = ref.read(authStateProvider).valueOrNull;
+        if (user == null) return;
+        final profile = ref.read(currentUserModelProvider).valueOrNull;
+        final name =
+            (profile?.name.trim().isNotEmpty ?? false)
+                ? profile!.name
+                : (user.displayName?.trim().isNotEmpty ?? false)
+                ? user.displayName!
+                : 'מבקר';
+        await ref
+            .read(carRepositoryProvider)
+            .addNote(
+              carId: carId,
+              authorUid: user.uid,
+              // Shortened BEFORE it is written: a note is readable without an
+              // account, and the rules refuse a full name (SEC-18).
+              authorName: publicName(name),
+              tags: tags,
+            );
+      };
+    });
 
 /// Deletes a note (author only — enforced by security rules).
 final deleteNoteProvider =
     Provider<Future<void> Function(String carId, String noteId)>((ref) {
-  return (carId, noteId) =>
-      ref.read(carRepositoryProvider).deleteNote(carId, noteId);
-});
+      return (carId, noteId) =>
+          ref.read(carRepositoryProvider).deleteNote(carId, noteId);
+    });
 
 /// Reports a note for review. False when not signed in, or when this person
 /// already has a report on it waiting for an answer.
 final reportNoteProvider =
     Provider<Future<bool> Function(String carId, String noteId)>((ref) {
-  return (carId, noteId) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return false;
-    return ref.read(carRepositoryProvider).reportNote(
-          carId: carId,
-          noteId: noteId,
-          reporterUid: user.uid,
-        );
-  };
-});
+      return (carId, noteId) async {
+        final user = ref.read(authStateProvider).valueOrNull;
+        if (user == null) return false;
+        return ref
+            .read(carRepositoryProvider)
+            .reportNote(carId: carId, noteId: noteId, reporterUid: user.uid);
+      };
+    });
 
 /// Submits a correction request about a listing. False when not signed in, or
 /// when this person already has one of this kind open on this listing.
 final submitCorrectionProvider = Provider<
-    Future<bool> Function(
-        {required String kind, required String carId, String note})>((ref) {
+  Future<bool> Function({
+    required String kind,
+    required String carId,
+    String note,
+  })
+>((ref) {
   return ({required kind, required carId, note = ''}) async {
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null) return false;
-    final filed = await ref.read(carRepositoryProvider).submitCorrection(
+    final filed = await ref
+        .read(carRepositoryProvider)
+        .submitCorrection(
           kind: kind,
           carId: carId,
           note: note,
