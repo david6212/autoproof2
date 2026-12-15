@@ -3,78 +3,107 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/theme/app_palette.dart';
+import '../../../app/router.dart' show popOrHome;
 import '../../../core/theme/app_dimens.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
-import '../../../data/models/chat_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/alert_prefs_provider.dart';
-import '../../providers/chat_provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/notifications_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/common/collapsible_section.dart';
 import '../../widgets/guest_prompt_view.dart';
+import '../../widgets/icon_tile.dart';
 
-/// Unread messages, and nothing else.
-///
-/// This screen used to list three hardcoded notifications — one of them
-/// announced "המוכר השיב להודעתך" to users nobody had written to. Everything
-/// here now comes from a real chat document; when there is nothing to report
-/// it says so rather than filling the space.
+/// What needs the reader's attention: the four kinds of alert the app allows,
+/// each under its own switch. See [noticesProvider].
 ///
 /// There is no push notification behind this. `firebase_messaging` is in
-/// pubspec.yaml but nothing imports it, so the badge only updates while the
-/// app is open. Real push needs a server to send it, i.e. the Blaze plan.
+/// pubspec.yaml but nothing imports it, so this list is what the app knows
+/// while it is open. Real push needs a server to send it, i.e. the Blaze plan.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isGuest = ref.watch(authStateProvider).valueOrNull == null;
-    final unread = ref.watch(unreadChatsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('התראות')),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('התראות'),
+      ),
       body: SafeArea(
         child: isGuest
             ? const GuestPromptView(
                 icon: Icons.notifications_none,
                 title: 'ההתראות שלכם',
-                body: 'התחברו כדי לקבל עדכון כשמוכר ישיב לכם.',
+                body: 'התחברו כדי לראות כאן תשובות ממוכרים, תזכורות לרכב '
+                    'שלכם, קריאות שירות וירידות מחיר ברכבים ששמרתם.',
               )
-            : ListView(
-                padding: const EdgeInsets.all(AppSpace.md),
-                children: [
-                  const _AlertSettings(),
-                  const SizedBox(height: AppSpace.md),
-                  if (!ref.watch(alertEnabledProvider(AlertKind.chatReplies)))
-                    const _AlertsOff()
-                  else if (unread.isEmpty)
-                    const _NoNotifications()
-                  else
-                    for (final chat in unread) _MessageTile(chat: chat),
-                ],
-              ),
+            : const _Feed(),
       ),
     );
   }
 }
 
-class _MessageTile extends StatelessWidget {
-  const _MessageTile({required this.chat});
+class _Feed extends ConsumerWidget {
+  const _Feed();
 
-  final ChatModel chat;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notices = ref.watch(noticesProvider);
+    final allOff = ref.watch(alertPrefsProvider).isEmpty;
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      children: [
+        if (allOff)
+          const _Empty(
+            icon: Icons.notifications_off_outlined,
+            title: 'כל ההתראות כבויות',
+            body: 'אפשר להפעיל אותן כאן למטה, אחת אחת. ההודעות עצמן ממתינות '
+                'בלשונית הצ\'אטים, והתזכורות בתיק הרכב.',
+          )
+        else if (notices.isEmpty)
+          const _Empty(
+            icon: Icons.notifications_none,
+            title: 'אין כרגע מה לעדכן',
+            body: 'כאן יופיעו תשובות ממוכרים, תזכורות שמתקרבות, קריאות שירות '
+                'פתוחות וירידות מחיר ברכבים ששמרתם.',
+          )
+        else
+          for (final n in notices) ...[
+            _NoticeTile(notice: n),
+            const SizedBox(height: AppSpace.sm),
+          ],
+        const SizedBox(height: AppSpace.lg),
+        const _AlertSettings(),
+      ],
+    );
+  }
+}
+
+class _NoticeTile extends StatelessWidget {
+  const _NoticeTile({required this.notice});
+
+  final Notice notice;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = switch (notice.tone) {
+      NoticeTone.bad => IconTileTone.danger,
+      _ => IconTileTone.brand,
+    };
+
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      padding: const EdgeInsets.all(14),
-      color: context.colors.tealLight,
-      onTap: () => context.push('/chat/${chat.id}'),
+      padding: const EdgeInsets.all(AppSpace.md),
+      onTap: () => context.push(notice.route),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.chat_bubble_outline, color: context.colors.teal),
+          IconTile(icon: notice.icon, tone: tone, size: 40),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
@@ -84,18 +113,24 @@ class _MessageTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        chat.carTitle.isEmpty ? 'הודעה חדשה' : chat.carTitle,
-                        maxLines: 1,
+                        notice.title,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.subtitle,
+                        style: AppText.bodySm.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: notice.tone == NoticeTone.warn
+                              ? c.warnText
+                              : c.textPrimary,
+                        ),
                       ),
                     ),
-                    Text(_ago(chat.lastMessageAt), style: context.text.micro),
+                    if (notice.at != null)
+                      Text(_ago(notice.at!), style: context.text.micro),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(
-                  chat.lastMessage,
+                  notice.body,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.bodySmMuted,
@@ -103,23 +138,14 @@ class _MessageTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: AppSpace.sm),
-          Container(
-            width: 10,
-            height: 10,
-            margin: const EdgeInsets.only(top: 4),
-            decoration: BoxDecoration(
-              color: context.colors.teal,
-              shape: BoxShape.circle,
-            ),
-          ),
+          const SizedBox(width: AppSpace.xs),
+          Icon(Icons.chevron_left, color: c.textSubtle),
         ],
       ),
     );
   }
 
-  static String _ago(DateTime? at) {
-    if (at == null) return '';
+  static String _ago(DateTime at) {
     final d = DateTime.now().difference(at);
     if (d.inMinutes < 1) return 'עכשיו';
     if (d.inMinutes == 1) return 'לפני דקה';
@@ -132,34 +158,30 @@ class _MessageTile extends StatelessWidget {
   }
 }
 
-class _NoNotifications extends StatelessWidget {
-  const _NoNotifications();
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon, required this.title, required this.body});
+
+  final IconData icon;
+  final String title;
+  final String body;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
+  Widget build(BuildContext context) => AppCard(
         padding: const EdgeInsets.all(AppSpace.xl),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.notifications_none,
-                size: 64, color: context.colors.textSubtle),
-            const SizedBox(height: AppSpace.md),
-            Text('אין התראות חדשות', style: context.text.bodyMuted),
+            HeroIcon(icon: icon, size: 64),
+            const SizedBox(height: AppSpace.lg),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: AppSpace.xs),
-            Text(
-              'כשמוכר ישיב להודעה שלכם, היא תופיע כאן.',
-              textAlign: TextAlign.center,
-              style: context.text.caption,
-            ),
+            Text(body,
+                textAlign: TextAlign.center, style: context.text.bodyMuted),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
-
 
 /// A switch per alert, and what each one costs to turn off.
 ///
@@ -191,7 +213,9 @@ class _AlertSettings extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(kind.label, style: AppText.bodySm),
+                      Text(kind.label,
+                          style: AppText.bodySm
+                              .copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: AppSpace.xxs),
                       Text(kind.cost, style: context.text.micro),
                     ],
@@ -206,34 +230,6 @@ class _AlertSettings extends ConsumerWidget {
               ],
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown instead of the feed when the reader has switched replies off.
-///
-/// Says which switch is doing it, so an empty screen is never a mystery.
-class _AlertsOff extends StatelessWidget {
-  const _AlertsOff();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xxl),
-      child: Column(
-        children: [
-          Icon(Icons.notifications_off_outlined,
-              size: 44, color: context.colors.textSubtle),
-          const SizedBox(height: AppSpace.md),
-          const Text('תשובות מהמוכר כבויות', style: AppText.h3),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            'ההודעות עצמן ממתינות לכם בלשונית הצ\'אטים.',
-            textAlign: TextAlign.center,
-            style: context.text.bodyMuted,
-          ),
         ],
       ),
     );

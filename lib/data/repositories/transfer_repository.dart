@@ -123,6 +123,7 @@ class TransferRepository {
         servicesLogged: vehicle.serviceCount,
         ownedFrom: vehicle.purchaseDate ?? vehicle.createdAt,
         soldAt: now,
+        handoverCode: code,
       ).toFirestore(),
     );
 

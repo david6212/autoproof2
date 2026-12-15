@@ -554,6 +554,13 @@ class TransferActions {
 
 final transferActionsProvider = Provider<TransferActions>(TransferActions.new);
 
+/// Whether a handover code has been spent, read from the transfer itself.
+/// Null when there is no such transfer.
+final handoverStatusProvider =
+    FutureProvider.autoDispose.family<OwnershipTransfer?, String>(
+  (ref, code) => ref.watch(transferRepositoryProvider).findByCode(code),
+);
+
 /// Cars this user has handed on. Empty for a guest.
 final pastVehiclesProvider = StreamProvider<List<PastVehicle>>((ref) {
   final uid = ref.watch(authStateProvider).valueOrNull?.uid;

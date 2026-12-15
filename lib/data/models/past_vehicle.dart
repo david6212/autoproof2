@@ -19,6 +19,12 @@ class PastVehicle {
   final DateTime? ownedFrom;
   final DateTime soldAt;
 
+  /// The handover code, kept in the SELLER's own private document so they can
+  /// find it again. The sell screen shows it once; a seller who left it used
+  /// to have no way back, because the listing was already down. The transfer
+  /// document still never stores its code as a field — its id is the code.
+  final String? handoverCode;
+
   const PastVehicle({
     required this.id,
     required this.plate,
@@ -26,6 +32,7 @@ class PastVehicle {
     this.servicesLogged = 0,
     this.ownedFrom,
     required this.soldAt,
+    this.handoverCode,
   });
 
   /// How long they had it, in whole months. Null when the start is unknown —
@@ -46,6 +53,7 @@ class PastVehicle {
           : int.tryParse('${data['servicesLogged']}') ?? 0,
       ownedFrom: (data['ownedFrom'] as dynamic)?.toDate(),
       soldAt: (data['soldAt'] as dynamic)?.toDate() ?? DateTime.now(),
+      handoverCode: data['handoverCode'] as String?,
     );
   }
 
@@ -55,5 +63,6 @@ class PastVehicle {
         'servicesLogged': servicesLogged,
         'ownedFrom': ownedFrom,
         'soldAt': soldAt,
+        if (handoverCode != null) 'handoverCode': handoverCode,
       };
 }

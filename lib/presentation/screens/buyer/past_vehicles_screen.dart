@@ -1,23 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart' show popOrHome;
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../data/models/ownership_transfer.dart';
 import '../../../data/models/past_vehicle.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
-import '../../widgets/plate_text.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/garage/flow_parts.dart';
+import '../../widgets/icon_tile.dart';
+import '../../widgets/plate_text.dart';
 import '../../widgets/skeleton.dart';
 
-/// Cars the user used to own.
+/// Cars the user handed on, and the handovers still waiting for a buyer.
 ///
-/// Read-only and frozen, and the screen says so. Once a car is handed over the
-/// previous owner cannot see it any more — that is the same rule that makes
-/// the history worth trusting, working in the direction that costs them
-/// something. What they keep is a record of what they logged, not a window
-/// into what the new owner does with it.
+/// Read-only and frozen once the buyer has the car. Before that it is the one
+/// place a seller can find their handover code again: the sell screen shows it
+/// once, and a seller who left that screen used to have no way back to it —
+/// the listing was already down, so "סמנו כנמכר" was gone too.
 class PastVehiclesScreen extends ConsumerWidget {
   const PastVehiclesScreen({super.key});
 
@@ -26,137 +31,234 @@ class PastVehiclesScreen extends ConsumerWidget {
     final pastAsync = ref.watch(pastVehiclesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('רכבים שהיו בבעלותי')),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('רכבים שהיו בבעלותי'),
+      ),
       body: SafeArea(
         child: pastAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Skeleton(width: 170, height: 18),
-                SizedBox(height: AppSpace.md),
-                Skeleton(width: 110),
-              ],
-            ),
+          loading: () => ListView(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            children: const [
+              Skeleton(
+                  width: double.infinity, height: 150, radius: AppRadius.xl),
+              SizedBox(height: AppSpace.md),
+              Skeleton(
+                  width: double.infinity, height: 150, radius: AppRadius.xl),
+            ],
           ),
           error: (_, __) => ErrorRetry(
             message: 'לא הצלחנו לטעון את הרשימה',
             onRetry: () => ref.invalidate(pastVehiclesProvider),
           ),
-          data: (past) =>
-              past.isEmpty ? const _Empty() : _List(vehicles: past),
+          data: (past) => past.isEmpty
+              ? const FlowMessage(
+                  icon: Icons.history,
+                  title: 'עוד לא מסרתם רכב',
+                  body: 'רכב שתמסרו לקונה דרך BonnetCheck יופיע כאן, יחד עם '
+                      'מה שתיעדתם עליו.',
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(AppSpace.lg),
+                  children: [
+                    for (final v in past) ...[
+                      _PastCard(vehicle: v),
+                      const SizedBox(height: AppSpace.md),
+                    ],
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      'אחרי שהקונה מקבל את הרכב, התיק שייך לו ואינו נגיש '
+                      'לכם. כאן נשאר מה שתיעדתם עד יום המסירה.',
+                      style: context.text.caption,
+                    ),
+                  ],
+                ),
         ),
       ),
     );
   }
 }
 
-class _List extends StatelessWidget {
-  const _List({required this.vehicles});
-
-  final List<PastVehicle> vehicles;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      itemCount: vehicles.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpace.md),
-      itemBuilder: (_, i) {
-        if (i == vehicles.length) {
-          return Text(
-            'הרשומות כאן מציגות את מה שתיעדתם עד יום המסירה. אחרי ההעברה '
-            'התיק שייך לבעלים החדש ואינו נגיש לכם.',
-            style: context.text.caption,
-          );
-        }
-        return _PastCard(vehicle: vehicles[i]);
-      },
-    );
-  }
-}
-
-class _PastCard extends StatelessWidget {
+class _PastCard extends ConsumerWidget {
   const _PastCard({required this.vehicle});
 
   final PastVehicle vehicle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final months = vehicle.ownedMonths;
+    final code = vehicle.handoverCode;
+    // Asked, not assumed: only the transfer itself knows whether the buyer
+    // has spent the code. A keepsake from before codes were kept has none,
+    // and says nothing about it.
+    final transfer =
+        code == null ? null : ref.watch(handoverStatusProvider(code));
+    final t = transfer?.valueOrNull;
+    final waiting = t != null && t.isClaimable;
+    final lapsed =
+        transfer is AsyncData && (t == null || t.isExpired) && !_claimed(t);
 
+    final services = vehicle.servicesLogged;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            vehicle.title.isEmpty ? 'רכב' : vehicle.title,
-            style: AppText.title,
+          Row(
+            children: [
+              const IconTile(icon: Icons.directions_car_rounded, size: 44),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      vehicle.title.isEmpty ? 'רכב' : vehicle.title,
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    PlateText(vehicle.plate),
+                  ],
+                ),
+              ),
+              if (t != null) _StatusPill(waiting: waiting, claimed: _claimed(t)),
+            ],
           ),
-          const SizedBox(height: AppSpace.xs),
-          PlateText(vehicle.plate),
           const SizedBox(height: AppSpace.md),
-          _Row(
+          FlowFact(
             icon: Icons.build_outlined,
-            text: vehicle.servicesLogged == 0
+            text: services == 0
                 ? 'לא תועדו טיפולים'
-                : vehicle.servicesLogged == 1
-                    ? 'טיפול אחד תועד ועבר עם הרכב'
-                    : '${vehicle.servicesLogged} טיפולים תועדו ועברו עם הרכב',
+                : services == 1
+                    ? 'טיפול אחד תועד'
+                    : '$services טיפולים תועדו',
           ),
-          const SizedBox(height: AppSpace.sm),
-          _Row(
+          FlowFact(
             icon: Icons.swap_horiz,
-            text: 'נמסר ב-${_date(vehicle.soldAt)}'
-                '${months == null || months <= 0 ? '' : months == 1 ? ' · אחרי חודש' : ' · אחרי $months חודשים'}',
+            text: 'קוד המסירה נוצר ב-${_date(vehicle.soldAt)}'
+                '${months == null || months <= 0 ? '' : months == 1 ? ' · אחרי חודש בבעלותכם' : ' · אחרי $months חודשים בבעלותכם'}',
           ),
+          if (waiting) ...[
+            const SizedBox(height: AppSpace.sm),
+            _CodeRow(code: t.claimCode, until: t.expiresAt),
+          ],
+          if (lapsed) ...[
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: context.colors.warnBg,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'הקוד פג לפני שהקונה הזין אותו, ולכן הרכב עדיין רשום '
+                    'אצלכם ב"הרכב שלי".',
+                    style: AppText.bodySm.copyWith(
+                      color: context.colors.warnText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  OutlinedButton(
+                    onPressed: () =>
+                        context.push('/vehicle/${vehicle.id}/sell'),
+                    child: const Text('צרו קוד חדש'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  static bool _claimed(OwnershipTransfer? t) =>
+      t?.status == TransferStatus.claimed;
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.waiting, required this.claimed});
+
+  final bool waiting;
+  final bool claimed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!waiting && !claimed) return const SizedBox.shrink();
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: claimed ? c.tealLight : c.warnBg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        claimed ? 'נמסר' : 'ממתין לקונה',
+        style: context.text.micro.copyWith(
+          color: claimed ? c.tealText : c.warnText,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.text});
+class _CodeRow extends StatelessWidget {
+  const _CodeRow({required this.code, required this.until});
 
-  final IconData icon;
-  final String text;
+  final String code;
+  final DateTime until;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.tealFill,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
         children: [
-          Icon(icon, size: 16, color: context.colors.textMuted),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(text, style: context.text.bodySmMuted)),
-        ],
-      );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.xxl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.history, size: 48, color: context.colors.textSubtle),
-              const SizedBox(height: AppSpace.lg),
-              const Text('עוד לא מסרתם רכב', style: AppText.h3),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                'רכב שתמסרו לקונה דרך BonnetCheck יופיע כאן, יחד עם מה '
-                'שתיעדתם עליו.',
-                textAlign: TextAlign.center,
-                style: context.text.bodyMuted,
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('קוד המסירה · תקף עד ${_date(until)}',
+                    style: AppText.bodySm.copyWith(color: c.onBrand)),
+                const SizedBox(height: AppSpace.xxs),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(
+                    code,
+                    style: AppText.display.copyWith(
+                      color: c.onBrand,
+                      letterSpacing: 6,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      );
+          IconButton(
+            tooltip: 'העתיקו את הקוד',
+            color: c.onBrand,
+            icon: const Icon(Icons.copy),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('הקוד הועתק')),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _date(DateTime d) => '${d.day}/${d.month}/${d.year}';

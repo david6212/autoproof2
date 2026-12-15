@@ -130,7 +130,7 @@ class _VehicleMenu extends ConsumerWidget {
             'לרכב יש ${vehicle.serviceCount == 1 ? 'רשומת טיפול אחת' : '${vehicle.serviceCount} רשומות טיפול'}, ורשומות טיפול לא '
             'נמחקות לעולם. אם אפשר היה להסיר רכב ולהוסיף אותו מחדש, זו הייתה '
             'דרך למחוק היסטוריה — וכל התיק היה מאבד את ערכו.\n\n'
-            'אם מכרתם את הרכב, השתמשו ב"סמנו כנמכר".',
+            'אם מכרתם את הרכב, בחרו "מכרתי את הרכב" בתפריט.',
             style: AppText.body,
           ),
           actions: [
@@ -184,9 +184,11 @@ class _VehicleMenu extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: 'עוד',
       onSelected: (value) {
+        if (value == 'sold') context.push('/vehicle/${vehicle.id}/sell');
         if (value == 'delete') _delete(context, ref);
       },
       itemBuilder: (_) => const [
+        PopupMenuItem(value: 'sold', child: Text('מכרתי את הרכב')),
         PopupMenuItem(value: 'delete', child: Text('הסירו רכב')),
       ],
     );

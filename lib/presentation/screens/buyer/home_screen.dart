@@ -12,10 +12,9 @@ import '../../../core/utils/plate_formatter.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/car_model.dart';
 import '../../providers/analytics_provider.dart';
-import '../../providers/alert_prefs_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
-import '../../providers/chat_provider.dart';
+import '../../providers/notifications_provider.dart';
 import '../../widgets/publish_fab.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/car_card_widget.dart';
@@ -425,16 +424,15 @@ class _HeaderButton extends StatelessWidget {
   }
 }
 
-/// Bell with a count of genuinely unread messages. No badge when there are
-/// none — the count comes from chat documents, never from a placeholder.
+/// Bell with a count of what the notifications screen lists — the same
+/// list, so the number and the screen cannot disagree. No badge when there
+/// is nothing; every item comes from real data, never a placeholder.
 class _NotificationBell extends ConsumerWidget {
   const _NotificationBell();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(alertEnabledProvider(AlertKind.chatReplies))
-        ? ref.watch(unreadCountProvider)
-        : 0;
+    final count = ref.watch(noticesProvider).length;
 
     return Stack(
       alignment: Alignment.center,
