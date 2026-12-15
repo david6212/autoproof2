@@ -7,7 +7,10 @@ import '../../../core/theme/app_text.dart';
 import '../../../data/models/place.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/place_provider.dart';
+import '../../widgets/error_note.dart';
+import '../../widgets/form_section.dart';
 import '../../widgets/primary_button_widget.dart';
+import '../../../app/router.dart' show popOrHome;
 
 /// Adding a garage or a car wash that is not in the directory yet.
 ///
@@ -17,11 +20,7 @@ import '../../widgets/primary_button_widget.dart';
 /// whoever typed it — and the next reader is entitled to know that is what
 /// they are reading.
 class AddPlaceScreen extends ConsumerStatefulWidget {
-  const AddPlaceScreen({
-    super.key,
-    this.initialCategory,
-    this.initialName,
-  });
+  const AddPlaceScreen({super.key, this.initialCategory, this.initialName});
 
   /// The stored id of a [PlaceCategory], when the screen was opened from a
   /// context that already knows — the washes row passes `car_wash`.
@@ -48,7 +47,8 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
   void initState() {
     super.initState();
     _name.text = widget.initialName ?? '';
-    _category = PlaceCategoryX.fromId(widget.initialCategory ?? '') ??
+    _category =
+        PlaceCategoryX.fromId(widget.initialCategory ?? '') ??
         PlaceCategory.garageMechanical;
   }
 
@@ -72,28 +72,35 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     }
 
     final uid = ref.read(authStateProvider).valueOrNull?.uid;
-    if (uid == null) return;
+    if (uid == null) {
+      // Used to return without a word, and the button simply did nothing.
+      setState(() => _error = 'צריך להתחבר כדי להוסיף מקום');
+      return;
+    }
 
     // Said before the write, not after. Somebody who did not mean to publish
     // gets to stop here.
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('להוסיף לרשימה?'),
-        content: const Text(
-          'המקום יסומן "נוסף על ידי הקהילה" ויוצג לכל מי שמחפש. אנחנו לא '
-          'בודקים את הפרטים — ודאו שהם נכונים.',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('ביטול')),
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('הוסיפו')),
-        ],
-      ),
+      builder:
+          (c) => AlertDialog(
+            title: const Text('להוסיף לרשימה?'),
+            content: const Text(
+              'המקום יסומן "נוסף על ידי הקהילה" ויוצג לכל מי שמחפש. אנחנו לא '
+              'בודקים את הפרטים — ודאו שהם נכונים.',
+              style: AppText.body,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('ביטול'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('הוסיפו'),
+              ),
+            ],
+          ),
     );
     if (confirmed != true) return;
 
@@ -103,7 +110,9 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     });
 
     try {
-      final id = await ref.read(placeRepositoryProvider).addCommunityPlace(
+      final id = await ref
+          .read(placeRepositoryProvider)
+          .addCommunityPlace(
             uid: uid,
             category: _category,
             name: _name.text,
@@ -131,7 +140,10 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     final colors = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('הוספת מקום')),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('הוספת מקום'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
@@ -140,74 +152,98 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
               padding: const EdgeInsets.all(AppSpace.md),
               decoration: BoxDecoration(
                 color: colors.warnBg,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
-              child: Text(
-                'מקומות שנוספים כאן מסומנים "נוסף על ידי הקהילה". אנחנו לא '
-                'מאמתים אותם מול שום מרשם.',
-                style: AppText.bodySm.copyWith(color: colors.warnText),
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'שם המקום'),
-            ),
-            const SizedBox(height: AppSpace.lg),
-
-            Text('סוג', style: context.text.caption),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
-              children: [
-                for (final c in PlaceCategory.values)
-                  ChoiceChip(
-                    label: Text(c.label),
-                    selected: _category == c,
-                    showCheckmark: false,
-                    selectedColor: colors.teal,
-                    backgroundColor: colors.background,
-                    labelStyle: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: _category == c
-                          ? colors.onBrand
-                          : colors.textMuted,
+              child: Row(
+                children: [
+                  Icon(Icons.groups_outlined, color: colors.warnText),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      'מקומות שנוספים כאן מסומנים "נוסף על ידי הקהילה". אנחנו '
+                      'לא מאמתים אותם מול שום מרשם.',
+                      style: AppText.bodySm.copyWith(
+                        color: colors.warnText,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    onSelected: (_) => setState(() => _category = c),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.lg),
+
+            FormSection(
+              icon: Icons.storefront_outlined,
+              title: 'המקום',
+              children: [
+                TextField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'שם המקום'),
+                ),
+                const SizedBox(height: AppSpace.lg),
+
+                Text('סוג', style: context.text.caption),
+                const SizedBox(height: AppSpace.sm),
+                Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.sm,
+                  children: [
+                    for (final c in PlaceCategory.values)
+                      ChoiceChip(
+                        label: Text(c.label),
+                        selected: _category == c,
+                        showCheckmark: false,
+                        // tealFill: white on `teal` is 3.96:1.
+                        selectedColor: colors.tealFill,
+                        backgroundColor: colors.background,
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              _category == c
+                                  ? colors.onBrand
+                                  : colors.textMuted,
+                        ),
+                        onSelected: (_) => setState(() => _category = c),
+                      ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: AppSpace.lg),
 
-            TextField(
-              controller: _city,
-              decoration: const InputDecoration(labelText: 'עיר'),
-            ),
-            const SizedBox(height: AppSpace.lg),
+            FormSection(
+              icon: Icons.place_outlined,
+              title: 'איפה ואיך להשיג',
+              children: [
+                TextField(
+                  controller: _city,
+                  decoration: const InputDecoration(labelText: 'עיר'),
+                ),
+                const SizedBox(height: AppSpace.lg),
 
-            TextField(
-              controller: _address,
-              decoration:
-                  const InputDecoration(labelText: 'כתובת (לא חובה)'),
-            ),
-            const SizedBox(height: AppSpace.lg),
+                TextField(
+                  controller: _address,
+                  decoration: const InputDecoration(
+                    labelText: 'כתובת (לא חובה)',
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
 
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration:
-                  const InputDecoration(labelText: 'טלפון (לא חובה)'),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'טלפון (לא חובה)',
+                  ),
+                ),
+              ],
             ),
 
             if (_error != null) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(_error!,
-                  style: AppText.bodySm.copyWith(color: colors.errorRed)),
+              ErrorNote(message: _error!),
+              const SizedBox(height: AppSpace.lg),
             ],
-            const SizedBox(height: AppSpace.xl),
 
             PrimaryButton(
               label: 'הוסיפו לרשימה',

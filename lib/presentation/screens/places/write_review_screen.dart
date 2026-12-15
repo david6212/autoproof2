@@ -10,7 +10,12 @@ import '../../../data/models/place_review.dart';
 import '../../providers/place_provider.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/garage/star_rating.dart';
+import '../../widgets/error_note.dart';
+import '../../widgets/form_section.dart';
+import '../../widgets/garage/flow_parts.dart';
+import '../../widgets/icon_tile.dart';
 import '../../widgets/primary_button_widget.dart';
+import '../../../app/router.dart' show popOrHome;
 
 /// Writing or replacing your own review of a place.
 ///
@@ -94,7 +99,9 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
     });
 
     try {
-      await ref.read(placeReviewActionsProvider).save(
+      await ref
+          .read(placeReviewActionsProvider)
+          .save(
             placeId: widget.placeId,
             rating: _rating,
             text: _text.text,
@@ -124,21 +131,24 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('למחוק את הביקורת?'),
-        content: const Text(
-          'הביקורת תוסר, והדירוג שנתתם ירד מהממוצע של המקום.',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('ביטול')),
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('מחקו')),
-        ],
-      ),
+      builder:
+          (c) => AlertDialog(
+            title: const Text('למחוק את הביקורת?'),
+            content: const Text(
+              'הביקורת תוסר, והדירוג שנתתם ירד מהממוצע של המקום.',
+              style: AppText.body,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('ביטול'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('מחקו'),
+              ),
+            ],
+          ),
     );
     if (ok != true) return;
 
@@ -164,90 +174,125 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(mineAsync.valueOrNull == null
-            ? 'כתיבת ביקורת'
-            : 'עריכת הביקורת שלכם'),
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: Text(
+          mineAsync.valueOrNull == null ? 'כתיבת ביקורת' : 'עריכת הביקורת שלכם',
+        ),
       ),
       body: SafeArea(
         child: placeAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => ErrorRetry(
-            message: 'לא הצלחנו לטעון את המקום',
-            onRetry: () => ref.invalidate(placeByIdProvider(widget.placeId)),
-          ),
+          loading: () => const FlowLoading(),
+          error:
+              (_, __) => ErrorRetry(
+                message: 'לא הצלחנו לטעון את המקום',
+                onRetry:
+                    () => ref.invalidate(placeByIdProvider(widget.placeId)),
+              ),
           data: (place) {
             if (place == null) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.xxl),
-                  child: Text('המקום הזה כבר לא ברשימה.',
-                      style: context.text.bodyMuted),
-                ),
+              return const FlowMessage(
+                icon: Icons.storefront_outlined,
+                title: 'המקום הזה כבר לא ברשימה',
+                body: 'ייתכן שהוסר לאחר שכמה אנשים דיווחו שאינו קיים.',
               );
             }
-            if (mineAsync.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
+            if (mineAsync.isLoading) return const FlowLoading();
             _prefill(mineAsync.valueOrNull);
 
             return ListView(
               padding: const EdgeInsets.all(AppSpace.lg),
               children: [
-                Text(place.name, style: AppText.h2),
-                Text(place.category.label, style: context.text.bodyMuted),
-                const SizedBox(height: AppSpace.lg),
-
-                StarPicker(
-                  rating: _rating,
-                  onChanged: (v) => setState(() => _rating = v),
+                Row(
+                  children: [
+                    IconTile(
+                      icon:
+                          place.category.id == 'car_wash'
+                              ? Icons.local_car_wash_outlined
+                              : Icons.build_outlined,
+                      size: 44,
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            place.name,
+                            style: AppText.h2.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            place.category.label,
+                            style: context.text.bodyMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpace.lg),
 
-                TextField(
-                  controller: _service,
-                  decoration: const InputDecoration(
-                    labelText: 'מה נעשה שם (לא חובה)',
-                    hintText: 'טיפול 60,000 · בלמים · פוליש',
-                  ),
+                FormSection(
+                  icon: Icons.star_outline_rounded,
+                  title: 'הדירוג שלכם',
+                  children: [
+                    StarPicker(
+                      rating: _rating,
+                      onChanged: (v) => setState(() => _rating = v),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpace.lg),
 
-                TextField(
-                  controller: _cost,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'כמה שילמתם (לא חובה)',
-                    prefixText: '₪ ',
-                  ),
-                ),
-                const SizedBox(height: AppSpace.lg),
+                FormSection(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'פרטי הביקור',
+                  children: [
+                    TextField(
+                      controller: _service,
+                      decoration: const InputDecoration(
+                        labelText: 'מה נעשה שם (לא חובה)',
+                        hintText: 'טיפול 60,000 · בלמים · פוליש',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
 
-                TextField(
-                  controller: _model,
-                  decoration: const InputDecoration(
-                    labelText: 'דגם הרכב (לא חובה)',
-                    hintText: 'מאזדה CX-5 2017',
-                  ),
-                ),
-                const SizedBox(height: AppSpace.lg),
+                    TextField(
+                      controller: _cost,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'כמה שילמתם (לא חובה)',
+                        prefixText: '₪ ',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
 
-                TextField(
-                  controller: _text,
-                  maxLines: 4,
-                  maxLength: PlaceReview.maxTextLength,
-                  decoration: const InputDecoration(
-                    labelText: 'מה היה שם (לא חובה)',
-                    alignLabelWithHint: true,
-                  ),
+                    TextField(
+                      controller: _model,
+                      decoration: const InputDecoration(
+                        labelText: 'דגם הרכב (לא חובה)',
+                        hintText: 'מאזדה CX-5 2017',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+
+                    TextField(
+                      controller: _text,
+                      maxLines: 4,
+                      maxLength: PlaceReview.maxTextLength,
+                      decoration: const InputDecoration(
+                        labelText: 'מה היה שם (לא חובה)',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ],
                 ),
 
                 if (_error != null) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Text(_error!,
-                      style: AppText.bodySm.copyWith(color: colors.errorRed)),
+                  ErrorNote(message: _error!),
+                  const SizedBox(height: AppSpace.lg),
                 ],
-                const SizedBox(height: AppSpace.lg),
 
                 PrimaryButton(
                   label: 'שמרו ביקורת',
@@ -260,7 +305,8 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
                     child: TextButton(
                       onPressed: _saving ? null : _delete,
                       style: TextButton.styleFrom(
-                          foregroundColor: colors.errorRed),
+                        foregroundColor: colors.errorRed,
+                      ),
                       child: const Text('מחקו את הביקורת שלי'),
                     ),
                   ),

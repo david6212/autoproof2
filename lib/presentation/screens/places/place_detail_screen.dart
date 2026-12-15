@@ -18,6 +18,10 @@ import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/navigate_sheet.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/garage/flow_parts.dart';
+import '../../widgets/icon_tile.dart';
+import '../../widgets/skeleton.dart';
+import '../../../app/router.dart' show popOrHome;
 import '../../widgets/garage/star_rating.dart';
 import '../../widgets/login_required_sheet.dart';
 
@@ -41,17 +45,17 @@ class PlaceDetailScreen extends ConsumerWidget {
     final placeAsync = ref.watch(placeByIdProvider(placeId));
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(leading: BackButton(onPressed: () => popOrHome(context))),
       body: SafeArea(
         child: placeAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => ErrorRetry(
-            message: 'לא הצלחנו לטעון את המקום',
-            onRetry: () => ref.invalidate(placeByIdProvider(placeId)),
-          ),
-          data: (place) => place == null
-              ? const _Missing()
-              : _Body(place: place),
+          loading: () => const FlowLoading(),
+          error:
+              (_, __) => ErrorRetry(
+                message: 'לא הצלחנו לטעון את המקום',
+                onRetry: () => ref.invalidate(placeByIdProvider(placeId)),
+              ),
+          data:
+              (place) => place == null ? const _Missing() : _Body(place: place),
         ),
       ),
     );
@@ -62,17 +66,11 @@ class _Missing extends StatelessWidget {
   const _Missing();
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.xxl),
-          child: Text(
-            'המקום הזה כבר לא ברשימה. ייתכן שהוסר לאחר שכמה אנשים דיווחו '
-            'שאינו קיים.',
-            textAlign: TextAlign.center,
-            style: context.text.bodyMuted,
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => const FlowMessage(
+    icon: Icons.storefront_outlined,
+    title: 'המקום הזה כבר לא ברשימה',
+    body: 'ייתכן שהוסר לאחר שכמה אנשים דיווחו שאינו קיים.',
+  );
 }
 
 class _Body extends ConsumerWidget {
@@ -87,7 +85,11 @@ class _Body extends ConsumerWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-          AppSpace.lg, 0, AppSpace.lg, AppSpace.xxl),
+        AppSpace.lg,
+        0,
+        AppSpace.lg,
+        AppSpace.xxl,
+      ),
       children: [
         _Header(place: place),
         const SizedBox(height: AppSpace.lg),
@@ -97,8 +99,10 @@ class _Body extends ConsumerWidget {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            icon: Icon(mine == null ? Icons.star_outline_rounded
-                : Icons.edit_outlined, size: 18),
+            icon: Icon(
+              mine == null ? Icons.star_outline_rounded : Icons.edit_outlined,
+              size: 18,
+            ),
             label: Text(mine == null ? 'כתבו ביקורת' : 'ערכו את הביקורת שלכם'),
             onPressed: () {
               if (ref.read(authStateProvider).valueOrNull == null) {
@@ -111,20 +115,24 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpace.lg),
         reviewsAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (_, __) => ErrorRetry(
-            compact: true,
-            message: 'לא הצלחנו לטעון את הביקורות',
-            onRetry: () => ref.invalidate(placeReviewsProvider(place.id)),
-          ),
-          data: (reviews) => _Reviews(
-            place: place,
-            reviews: reviews,
-            myUid: ref.watch(authStateProvider).valueOrNull?.uid,
-          ),
+          loading:
+              () => const Skeleton(
+                width: double.infinity,
+                height: 110,
+                radius: AppRadius.xl,
+              ),
+          error:
+              (_, __) => ErrorRetry(
+                compact: true,
+                message: 'לא הצלחנו לטעון את הביקורות',
+                onRetry: () => ref.invalidate(placeReviewsProvider(place.id)),
+              ),
+          data:
+              (reviews) => _Reviews(
+                place: place,
+                reviews: reviews,
+                myUid: ref.watch(authStateProvider).valueOrNull?.uid,
+              ),
         ),
         const SizedBox(height: AppSpace.lg),
         const _Disclaimer(),
@@ -142,65 +150,94 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(place.name, style: AppText.h1),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(
-          spacing: AppSpace.xs + 2,
-          runSpacing: AppSpace.xs,
-          children: [
-            // Where the entry came from. Never optional: a community entry and
-            // an official one are different claims, and the name alone does
-            // not tell them apart.
-            _Chip(
-              text: place.isCommunity
-                  ? 'נוסף על ידי הקהילה'
-                  : 'רשום במשרד התחבורה',
-              fg: place.isCommunity ? colors.dealerOrange : colors.agentBlue,
-              bg: place.isCommunity
-                  ? colors.dealerOrangeBg
-                  : colors.agentBlueBg,
-            ),
-            _Chip(
-              text: place.category.label,
-              fg: colors.tealText,
-              bg: colors.tealLight,
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.headerTint,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTile(
+                icon:
+                    place.category.id == 'car_wash'
+                        ? Icons.local_car_wash_outlined
+                        : Icons.build_outlined,
+                size: 48,
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
+                  place.name,
+                  style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Wrap(
+            spacing: AppSpace.xs + 2,
+            runSpacing: AppSpace.xs,
+            children: [
+              // Where the entry came from. Never optional: a community entry and
+              // an official one are different claims, and the name alone does
+              // not tell them apart.
+              _Chip(
+                text:
+                    place.isCommunity
+                        ? 'נוסף על ידי הקהילה'
+                        : 'רשום במשרד התחבורה',
+                fg: place.isCommunity ? colors.dealerOrange : colors.agentBlue,
+                bg:
+                    place.isCommunity
+                        ? colors.dealerOrangeBg
+                        : colors.agentBlueBg,
+              ),
+              _Chip(
+                text: place.category.label,
+                fg: colors.tealText,
+                bg: colors.tealLight,
+              ),
+            ],
+          ),
+          if (place.address.isNotEmpty || place.city.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              [place.address, place.city].where((s) => s.isNotEmpty).join(', '),
+              style: context.text.bodyMuted,
             ),
           ],
-        ),
-        if (place.address.isNotEmpty || place.city.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            [place.address, place.city].where((s) => s.isNotEmpty).join(', '),
-            style: context.text.bodyMuted,
-          ),
+          const SizedBox(height: AppSpace.md),
+          // Below three reviews there is no average, only a count — and an
+          // invitation, because the honest thing to say is that nobody has
+          // rated this yet.
+          if (place.hasEnoughRatings)
+            Row(
+              children: [
+                Text(place.ratingAvg.toStringAsFixed(1), style: AppText.h2),
+                const SizedBox(width: AppSpace.sm),
+                StarRating(rating: place.ratingAvg, size: 18),
+                const SizedBox(width: AppSpace.sm),
+                Text(
+                  '${place.ratingCount} ביקורות',
+                  style: context.text.bodyMuted,
+                ),
+              ],
+            )
+          else
+            Text(
+              place.ratingCount == 0
+                  ? 'עדיין אין ביקורות. היו הראשונים לדרג.'
+                  : '${place.ratingCount == 1 ? 'יש ביקורת אחת' : 'יש ${place.ratingCount} ביקורות'}. '
+                      'נציג ממוצע מ-${Place.minRatingsToShow} ומעלה.',
+              style: context.text.bodyMuted,
+            ),
         ],
-        const SizedBox(height: AppSpace.md),
-        // Below three reviews there is no average, only a count — and an
-        // invitation, because the honest thing to say is that nobody has
-        // rated this yet.
-        if (place.hasEnoughRatings)
-          Row(
-            children: [
-              Text(place.ratingAvg.toStringAsFixed(1), style: AppText.h2),
-              const SizedBox(width: AppSpace.sm),
-              StarRating(rating: place.ratingAvg, size: 18),
-              const SizedBox(width: AppSpace.sm),
-              Text('${place.ratingCount} ביקורות',
-                  style: context.text.bodyMuted),
-            ],
-          )
-        else
-          Text(
-            place.ratingCount == 0
-                ? 'עדיין אין ביקורות. היו הראשונים לדרג.'
-                : '${place.ratingCount == 1 ? 'יש ביקורת אחת' : 'יש ${place.ratingCount} ביקורות'}. '
-                    'נציג ממוצע מ-${Place.minRatingsToShow} ומעלה.',
-            style: context.text.bodyMuted,
-          ),
-      ],
+      ),
     );
   }
 }
@@ -214,15 +251,16 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(AppRadius.xs),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: 11.5, fontWeight: FontWeight.bold, color: fg)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: fg),
+    ),
+  );
 }
 
 class _Actions extends StatelessWidget {
@@ -263,15 +301,18 @@ class _Actions extends StatelessWidget {
           child: OutlinedButton.icon(
             icon: const Icon(Icons.navigation_outlined, size: 18),
             label: const Text('נווטו'),
-            onPressed: () => NavigateSheet.show(
-              context,
-              lat: place.lat,
-              lng: place.lng,
-              query: [place.name, place.address, place.city]
-                  .where((p) => p.trim().isNotEmpty)
-                  .join(' '),
-              label: place.name,
-            ),
+            onPressed:
+                () => NavigateSheet.show(
+                  context,
+                  lat: place.lat,
+                  lng: place.lng,
+                  query: [
+                    place.name,
+                    place.address,
+                    place.city,
+                  ].where((p) => p.trim().isNotEmpty).join(' '),
+                  label: place.name,
+                ),
           ),
         ),
       ],
@@ -301,29 +342,39 @@ class _ReportRow extends ConsumerWidget {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('המקום הזה לא קיים?'),
-        content: const Text(
-          'אחרי שלושה דיווחים המקום יפסיק להופיע ברשימות. '
-          'אי אפשר לבטל דיווח.',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('ביטול')),
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('דווחו')),
-        ],
-      ),
+      builder:
+          (c) => AlertDialog(
+            title: const Text('המקום הזה לא קיים?'),
+            content: const Text(
+              'אחרי שלושה דיווחים המקום יפסיק להופיע ברשימות. '
+              'אי אפשר לבטל דיווח.',
+              style: AppText.body,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('ביטול'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('דווחו'),
+              ),
+            ],
+          ),
     );
-    if (ok != true) return;
+    if (ok != true || !context.mounted) return;
 
-    await ref.read(reportPlaceProvider)(place.id);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+    // A failure used to escape from here unhandled: no message, and the
+    // reader left believing the report had been filed.
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(reportPlaceProvider)(place.id);
+      messenger.showSnackBar(
         const SnackBar(content: Text('תודה. הדיווח נרשם.')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('לא הצלחנו לשלוח את הדיווח. נסו שוב.')),
       );
     }
   }
@@ -355,7 +406,8 @@ class _ReportRow extends ConsumerWidget {
               icon: const Icon(Icons.flag_outlined, size: 16),
               label: const Text('המקום לא קיים'),
               style: TextButton.styleFrom(
-                  foregroundColor: context.colors.textMuted),
+                foregroundColor: context.colors.textMuted,
+              ),
               onPressed: () => _report(context, ref),
             ),
         ],
@@ -397,8 +449,7 @@ class _UsedHere extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.directions_car_outlined,
-                    size: 17, color: context.colors.teal),
+                const IconTile(icon: Icons.directions_car_outlined, size: 30),
                 const SizedBox(width: AppSpace.sm),
                 Text(
                   records.length == 1
@@ -434,8 +485,20 @@ class _Reviews extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (reviews.isEmpty) {
-      return Text('אין עדיין ביקורות על המקום הזה.',
-          style: context.text.bodyMuted);
+      return AppCard(
+        child: Row(
+          children: [
+            const IconTile(icon: Icons.rate_review_outlined, size: 34),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                'אין עדיין ביקורות על המקום הזה.',
+                style: context.text.bodyMuted,
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     // The reader's own review first, always. Everything else newest first.
@@ -482,7 +545,9 @@ class _ReviewTile extends ConsumerWidget {
             if (review.hiddenByOperator) ...[
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.sm, vertical: 2),
+                  horizontal: AppSpace.sm,
+                  vertical: 2,
+                ),
                 decoration: BoxDecoration(
                   color: colors.warnBg,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -502,8 +567,10 @@ class _ReviewTile extends ConsumerWidget {
                     style: AppText.subtitle,
                   ),
                 ),
-                Text(DateFormatter.format(review.createdAt),
-                    style: context.text.micro),
+                Text(
+                  DateFormatter.format(review.createdAt),
+                  style: context.text.micro,
+                ),
               ],
             ),
             const SizedBox(height: AppSpace.xs),
@@ -536,27 +603,32 @@ class _ReviewTile extends ConsumerWidget {
             ],
             if (review.wasEdited) ...[
               const SizedBox(height: AppSpace.xs),
-              Text('עודכנה ב-${DateFormatter.format(review.editedAt!)}',
-                  style: context.text.micro),
+              Text(
+                'עודכנה ב-${DateFormatter.format(review.editedAt!)}',
+                style: context.text.micro,
+              ),
             ],
             if (!isMine || isOperator)
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: isOperator
-                    ? TextButton(
-                        onPressed: () => _toggleHidden(ref),
-                        style: _quiet(colors),
-                        child: Text(
-                          review.hiddenByOperator ? 'החזר לתצוגה' : 'הסתר',
-                          style: const TextStyle(fontSize: 12),
+                child:
+                    isOperator
+                        ? TextButton(
+                          onPressed: () => _toggleHidden(ref),
+                          style: _quiet(colors),
+                          child: Text(
+                            review.hiddenByOperator ? 'החזר לתצוגה' : 'הסתר',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        )
+                        : TextButton(
+                          onPressed: () => _report(context, ref),
+                          style: _quiet(colors),
+                          child: const Text(
+                            'דווחו על הביקורת',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
-                      )
-                    : TextButton(
-                        onPressed: () => _report(context, ref),
-                        style: _quiet(colors),
-                        child: const Text('דווחו על הביקורת',
-                            style: TextStyle(fontSize: 12)),
-                      ),
               ),
           ],
         ),
@@ -565,10 +637,10 @@ class _ReviewTile extends ConsumerWidget {
   }
 
   ButtonStyle _quiet(AppPalette colors) => TextButton.styleFrom(
-        foregroundColor: colors.textSubtle,
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-      );
+    foregroundColor: colors.textSubtle,
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+  );
 
   Future<void> _toggleHidden(WidgetRef ref) {
     final repo = ref.read(placeRepositoryProvider);
@@ -594,51 +666,64 @@ class _ReviewTile extends ConsumerWidget {
     final reason = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('לדווח על הביקורת?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'נבדוק את הדיווח ונחזור אליכם תוך 14 יום. '
-              'ביקורת שנמצאת פוגענית או שקרית מוסתרת — היא לא נמחקת.',
-              style: AppText.bodySm,
+      builder:
+          (c) => AlertDialog(
+            title: const Text('לדווח על הביקורת?'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'נבדוק את הדיווח ונחזור אליכם תוך 14 יום. '
+                  'ביקורת שנמצאת פוגענית או שקרית מוסתרת — היא לא נמחקת.',
+                  style: AppText.bodySm,
+                ),
+                const SizedBox(height: AppSpace.md),
+                TextField(
+                  controller: reason,
+                  maxLength: 300,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'מה לא בסדר בה? (לא חובה)',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: reason,
-              maxLength: 300,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'מה לא בסדר בה? (לא חובה)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('ביטול')),
-          TextButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('דווחו')),
-        ],
-      ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('ביטול'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('דווחו'),
+              ),
+            ],
+          ),
     );
     if (confirmed != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final filed = await ref.read(placeRepositoryProvider).reportReview(
+      final filed = await ref
+          .read(placeRepositoryProvider)
+          .reportReview(
             placeId: placeId,
             reviewUid: review.uid,
             reporterUid: uid,
             reason: reason.text,
           );
-      messenger.showSnackBar(SnackBar(
-        // A second report is said to be a second report, not pretended to be
-        // a new one.
-        content: Text(filed ? 'הדיווח התקבל. נחזור אליכם תוך 14 יום.' : 'כבר דיווחתם על הביקורת הזאת.'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          // A second report is said to be a second report, not pretended to be
+          // a new one.
+          content: Text(
+            filed
+                ? 'הדיווח התקבל. נחזור אליכם תוך 14 יום.'
+                : 'כבר דיווחתם על הביקורת הזאת.',
+          ),
+        ),
+      );
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('לא הצלחנו לשלוח את הדיווח. נסו שוב.')),
@@ -652,16 +737,16 @@ class _Disclaimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(AppSpace.md),
-        decoration: BoxDecoration(
-          color: context.colors.background,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: context.colors.cardBorder),
-        ),
-        child: Text(
-          'הדירוגים נכתבו על ידי משתמשים ומשקפים את חווייתם האישית. '
-          'BonnetCheck אינה בודקת מוסכים ואינה ממליצה עליהם.',
-          style: context.text.micro,
-        ),
-      );
+    padding: const EdgeInsets.all(AppSpace.md),
+    decoration: BoxDecoration(
+      color: context.colors.background,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      border: Border.all(color: context.colors.cardBorder),
+    ),
+    child: Text(
+      'הדירוגים נכתבו על ידי משתמשים ומשקפים את חווייתם האישית. '
+      'BonnetCheck אינה בודקת מוסכים ואינה ממליצה עליהם.',
+      style: context.text.micro,
+    ),
+  );
 }
