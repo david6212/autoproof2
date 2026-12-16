@@ -119,9 +119,10 @@ class CarCard extends StatelessWidget {
 
   /// Shekels the asking price has fallen since this card's listing was saved.
   ///
-  /// Drawn over the photo rather than in the text block on purpose:
-  /// [heightFor] budgets the text lines exactly, and an extra row there would
-  /// overflow a grid cell on a wide window.
+  /// Shown on the footer line, in place of the posting age. It used to sit
+  /// on the photo's bottom corner, which is also where the review count
+  /// sits, and a saved car with both drew one pill on top of the other. The
+  /// footer line already exists, so this adds no height to [heightFor].
   final double? priceDrop;
 
   /// Non-null puts the card in selection mode (comparison picking): the save
@@ -250,17 +251,7 @@ class CarCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpace.sm),
-                  // `textMuted`, not `textSubtle`: subtle measures 4.23:1 on
-                  // white, below the 4.5 floor for text this size.
-                  // `palette_test` pins subtle at only 3.0 precisely because it
-                  // is for incidental print.
-                  Text(
-                    _subtitle(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _subtitleStyle.copyWith(
-                        color: context.colors.textMuted),
-                  ),
+                  _footer(context),
                 ],
               ),
             ),
@@ -273,6 +264,74 @@ class CarCard extends StatelessWidget {
   /// What the chips do not already say: where the car is and how many owners
   /// it has had. Km and year moved up into the chips and the title.
   String _subtitle() => '${car.area} · ${car.handLabel}';
+
+  /// How long the listing has been up, by calendar day. Public so the
+  /// wording is pinned by a test rather than by eye.
+  ///
+  /// Says when it was PUBLISHED, which the app recorded. It is not a claim
+  /// about the car, and it is not "new" or "hot": those would be judgements.
+  static String postedLabel(DateTime created, DateTime now) {
+    final days = DateUtils.dateOnly(now)
+        .difference(DateUtils.dateOnly(created))
+        .inDays;
+    if (days <= 0) return 'פורסם היום';
+    if (days == 1) return 'פורסם אתמול';
+    if (days < 7) return 'פורסם לפני $days ימים';
+    if (days < 14) return 'פורסם לפני שבוע';
+    if (days < 60) return 'פורסם לפני ${days ~/ 7} שבועות';
+    return 'פורסם לפני יותר מחודשיים';
+  }
+
+  /// One line: where and which hand at the start; at the end, the price
+  /// drop if there is one, otherwise how long the listing has been up.
+  ///
+  /// Every piece is a single line of [_subtitleStyle] with an icon smaller
+  /// than that line, so the row costs exactly the line [heightFor] measures.
+  Widget _footer(BuildContext context) {
+    // `textMuted`, not `textSubtle`: subtle measures 4.23:1 on white, below
+    // the 4.5 floor for text this size. `palette_test` pins subtle at only
+    // 3.0 precisely because it is for incidental print.
+    final muted = context.colors.textMuted;
+    final drop = priceDrop != null && priceDrop! > 0;
+    final endInk = drop ? context.colors.tealText2 : muted;
+    return LayoutBuilder(builder: (context, constraints) {
+    final width = constraints.maxWidth;
+    return Row(
+      children: [
+        Icon(Icons.place_outlined, size: 13, color: muted),
+        const SizedBox(width: 3),
+        Expanded(
+          child: Text(
+            _subtitle(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _subtitleStyle.copyWith(color: muted),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Icon(drop ? Icons.trending_down : Icons.schedule,
+            size: 13, color: endInk),
+        const SizedBox(width: 3),
+        // Capped at just over half the row, so on a narrow card at large
+        // text neither end can push the other off the card.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width * 0.55),
+          child: Text(
+            drop
+                ? 'ירד ב-${MoneyFormatter.format(priceDrop!)}'
+                : postedLabel(car.createdAt, DateTime.now()),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _subtitleStyle.copyWith(
+              color: endInk,
+              fontWeight: drop ? FontWeight.w700 : null,
+            ),
+          ),
+        ),
+      ],
+    );
+    });
+  }
 
   Widget _photo(BuildContext context) {
     return Stack(
@@ -301,6 +360,29 @@ class CarCard extends StatelessWidget {
                   ),
                 ),
         ),
+        // A soft shade along the top and bottom of a real photo, so the pills
+        // and the save button stay readable on a white car or a bright sky.
+        // Not on the placeholder: there is nothing to read them against.
+        if (car.coverPhoto != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.22),
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.28),
+                    ],
+                    stops: const [0, 0.32, 0.6, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
         // Badge at the foot, save button at the head, both on the leading
         // edge — the two never share a corner, and the middle of the photo
         // (which is the car) stays clear.
@@ -342,15 +424,6 @@ class CarCard extends StatelessWidget {
                   tone: (context.colors.surface, context.colors.tealText),
                 ),
         ),
-        if (priceDrop != null && priceDrop! > 0)
-          PositionedDirectional(
-            bottom: 10,
-            end: 10,
-            child: FactChip(
-              'ירד ב-${MoneyFormatter.format(priceDrop!)}',
-              tone: (context.colors.tealFill, context.colors.onBrand),
-            ),
-          ),
         if (selected != null)
           PositionedDirectional(
             top: 10,

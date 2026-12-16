@@ -78,6 +78,10 @@ final _num = NumberFormat('#,###', 'en');
 /// The facts a listing can put on chips, in reading order, skipping whatever
 /// it does not know.
 ///
+/// Seats are not among them (12/2026). Four chips did not fit a phone-width
+/// card: the last one, usually ownership, was cut to `בעלות פר…`, and a half
+/// word is worse than none. The seat count is still on the listing page.
+///
 /// Ownership is worded `בעלות פרטית`, not `בעלים פרטי` — the latter is the
 /// SELLER-type badge's label, and the two are different claims. The badge says
 /// who is selling; this says how the vehicle is registered. A car registered to
@@ -85,9 +89,6 @@ final _num = NumberFormat('#,###', 'en');
 /// for both would flatten exactly the distinction the app exists to show.
 List<String> carFacts(CarModel car) {
   final facts = <String>['${_num.format(car.km)} ק"מ'];
-
-  final seats = car.spec?.seats;
-  if (seats != null) facts.add('$seats מושבים');
 
   if (car.spec != null) {
     facts.add(car.spec!.automatic ? 'אוטומטי' : 'ידני');
