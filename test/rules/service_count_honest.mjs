@@ -160,6 +160,19 @@ await allowed('an older record leaves both dates where they were', () =>
     lastServiceId: 's3',
   }));
 
+await allowed('a record older than the first moves firstServiceAt to it', () =>
+  addService(mine(), VEHICLE, 's3', day(2024, 3, 1), {
+    serviceCount: 3,
+    lastServiceId: 's3',
+    firstServiceAt: day(2024, 3, 1),
+  }));
+
+await allowed('an app from before that rule leaves firstServiceAt alone', () =>
+  addService(mine(), VEHICLE, 's3', day(2024, 3, 1), {
+    serviceCount: 3,
+    lastServiceId: 's3',
+  }));
+
 await allowed('an ordinary edit with the count held', () =>
   updateDoc(doc(mine(), 'vehicles', VEHICLE), { nickname: 'הלבנה' }));
 
@@ -214,6 +227,27 @@ await refused('a real record, but firstServiceAt back-dated beside it', () =>
     lastServiceId: 's3',
     lastServiceAt: day(2026, 8, 1),
     firstServiceAt: day(2024, 0, 1),
+  }));
+
+await refused('an old record, but firstServiceAt earlier still', () =>
+  addService(mine(), VEHICLE, 's3', day(2024, 3, 1), {
+    serviceCount: 3,
+    lastServiceId: 's3',
+    firstServiceAt: day(2020, 0, 1),
+  }));
+
+await refused('firstServiceAt moved forward to a newer record', () =>
+  addService(mine(), VEHICLE, 's3', day(2026, 3, 1), {
+    serviceCount: 3,
+    lastServiceId: 's3',
+    firstServiceAt: day(2026, 3, 1),
+  }));
+
+await refused('firstServiceAt erased beside an old record', () =>
+  addService(mine(), VEHICLE, 's3', day(2024, 3, 1), {
+    serviceCount: 3,
+    lastServiceId: 's3',
+    firstServiceAt: null,
   }));
 
 await refused('back-dating firstServiceAt with the count held', () =>

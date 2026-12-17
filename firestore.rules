@@ -615,9 +615,15 @@ service cloud.firestore {
                && after.get('lastServiceAt', null)
                   == ((last0 == null || newServiceAfter().date > last0)
                       ? newServiceAfter().date : last0)
-               && after.get('firstServiceAt', null)
-                  == ((before.serviceCount == 0 || first0 == null)
-                      ? newServiceAfter().date : first0));
+               && (after.get('firstServiceAt', null)
+                     == ((before.serviceCount == 0 || first0 == null)
+                         ? newServiceAfter().date : first0)
+                   // Or moves back to the new record's own date, when that is
+                   // earlier: an owner typing in an old invoice. Holding is
+                   // still allowed, because installed apps write that.
+                   || (first0 != null
+                       && newServiceAfter().date < first0
+                       && after.firstServiceAt == newServiceAfter().date)));
       }
 
       allow create: if isSignedIn()
