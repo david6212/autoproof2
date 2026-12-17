@@ -112,6 +112,30 @@ class VehicleRepository {
   Future<void> updateNickname(String vehicleId, String nickname) =>
       _vehicles.doc(vehicleId).update({'nickname': nickname.trim()});
 
+  /// Records the odometer as the owner just read it.
+  ///
+  /// Written to its own field, never to `currentKm`: see
+  /// [Vehicle.reportedKm] for why a reading nobody documented must not be
+  /// able to block a service record.
+  Future<void> reportOdometer(String vehicleId, int km) =>
+      _vehicles.doc(vehicleId).update({
+        'reportedKm': km,
+        'reportedKmAt': DateTime.now(),
+      });
+
+  /// Stores the periodic-service interval from the owner's booklet. A null
+  /// removes that half, so the owner can take a wrong number back.
+  Future<void> setServiceInterval(
+    String vehicleId, {
+    int? km,
+    int? months,
+  }) =>
+      _vehicles.doc(vehicleId).update({
+        'serviceIntervalKm': (km ?? 0) > 0 ? km : FieldValue.delete(),
+        'serviceIntervalMonths':
+            (months ?? 0) > 0 ? months : FieldValue.delete(),
+      });
+
   /// Stores the result of an open-recall check, with the time it was made.
   ///
   /// Both together: the timestamp alone would let a throttled check mean

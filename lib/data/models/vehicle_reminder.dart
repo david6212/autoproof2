@@ -61,6 +61,38 @@ class VehicleReminder {
 
   bool get isOverdue => !isDone && (daysUntilDue ?? 1) < 0;
 
+  /// Within this distance a mileage reminder is "soon".
+  static const soonKm = 1500;
+
+  /// Kilometres left until [dueKm], given the car's mileage today. Null when
+  /// either is unknown.
+  int? kmLeftAt(int? kmToday) {
+    final due = dueKm;
+    if (due == null || kmToday == null) return null;
+    return due - kmToday;
+  }
+
+  /// [isOverdue], also for a reminder set by mileage.
+  ///
+  /// A mileage reminder has no date, and the date-only check used to answer
+  /// false for it forever: the owner set "timing belt at 120,000", drove past
+  /// it, and the bell said nothing. [kmToday] is the app's best reading of
+  /// the odometer; null when it has none, and then only the date counts.
+  bool isOverdueAt(int? kmToday) {
+    if (isDone) return false;
+    if (isOverdue) return true;
+    final left = kmLeftAt(kmToday);
+    return left != null && left < 0;
+  }
+
+  /// [isDueSoon], also for a reminder set by mileage.
+  bool isDueSoonAt(int? kmToday) {
+    if (isDone) return false;
+    if (isDueSoon) return true;
+    final left = kmLeftAt(kmToday);
+    return left != null && left <= soonKm;
+  }
+
   /// Whether this should surface in the garage banner: inside its own notice
   /// period, or already overdue.
   ///

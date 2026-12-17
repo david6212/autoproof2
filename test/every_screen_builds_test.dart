@@ -17,6 +17,7 @@ import 'package:bonnetcheck/presentation/screens/shared/about_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/chat_list_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/legal_screen.dart';
 import 'package:bonnetcheck/presentation/screens/shared/profile_screen.dart';
+import 'package:bonnetcheck/presentation/screens/shared/warning_lights_screen.dart';
 
 /// Every screen, built the way a phone builds it.
 ///
@@ -56,6 +57,7 @@ void main() {
     'add vehicle': () => const AddVehicleScreen(),
     'claim vehicle': () => const ClaimVehicleScreen(),
     'add place': () => const AddPlaceScreen(),
+    'warning lights': () => const WarningLightsScreen(),
   };
 
   /// Android's accessibility text sizes go well past 1.0, and a reader who

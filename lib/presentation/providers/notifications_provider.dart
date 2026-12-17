@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/maintenance/maintenance_planner.dart';
+import '../../core/maintenance/maintenance_text.dart';
+import '../../core/maintenance/odometer_estimate.dart';
 import '../../core/utils/money_formatter.dart';
 
 import 'alert_prefs_provider.dart';
 import 'cars_provider.dart';
 import 'chat_provider.dart';
+import 'maintenance_provider.dart';
 import 'vehicle_provider.dart';
 
 /// How a notice reads: something to act on, something that went wrong, or
@@ -80,27 +84,47 @@ final noticesProvider = Provider<List<Notice>>((ref) {
     }
 
     if (on(AlertKind.reminders)) {
+      // One mileage reading per car, shared by its reminders and its
+      // maintenance plan, so the two never quote different odometers.
+      final plan = watchPlanFor(ref, v);
+      final odo =
+          plan?.odometer ?? OdometerEstimate.of(vehicle: v, now: DateTime.now());
+      final kmToday = odo.kmToday;
       final reminders =
           ref.watch(vehicleRemindersProvider(v.id)).valueOrNull ?? const [];
-      for (final r in reminders.where((r) => r.isDueSoon)) {
-        final days = r.daysUntilDue ?? 0;
-        final when = r.isOverdue
-            ? (days.abs() == 1
-                ? 'עבר התאריך ביום אחד'
-                : 'עבר התאריך ב-${days.abs()} ימים')
-            : days == 0
-                ? 'היום'
-                : days == 1
-                    ? 'מחר'
-                    : 'בעוד $days ימים';
-        (r.isOverdue ? urgent : soon).add(Notice(
+      for (final r in reminders.where((r) => r.isDueSoonAt(kmToday))) {
+        final overdue = r.isOverdueAt(kmToday);
+        final when = MaintenanceText.reminderWhen(
+          r,
+          kmToday: kmToday,
+          projected: odo.isProjected,
+        );
+        (overdue ? urgent : soon).add(Notice(
           kind: AlertKind.reminders,
-          icon: r.isOverdue ? Icons.event_busy : Icons.schedule,
-          tone: r.isOverdue ? NoticeTone.bad : NoticeTone.warn,
+          icon: overdue ? Icons.event_busy : Icons.schedule,
+          tone: overdue ? NoticeTone.bad : NoticeTone.warn,
           title: '${r.title} · $when',
           body: car,
           route: '/vehicle/${v.id}',
         ));
+      }
+
+      // The maker's schedule, or the owner's booklet interval. Only lines
+      // that are due soon or late reach the bell; the rest wait on the
+      // vehicle page.
+      if (plan != null) {
+        for (final p in plan.pressing) {
+          final overdue = p.status == DueStatus.overdue;
+          (overdue ? urgent : soon).add(Notice(
+            kind: AlertKind.reminders,
+            icon: overdue ? Icons.build_circle_outlined : Icons.build_outlined,
+            tone: overdue ? NoticeTone.bad : NoticeTone.warn,
+            title: '${MaintenanceText.itemTitle(p.item)} · '
+                '${MaintenanceText.planWhen(p, projected: plan.odometer.isProjected)}',
+            body: '$car · ${p.item.fromOwner ? 'לפי המרווח שהזנתם מספר השירות' : plan.schedule.source.label}',
+            route: '/vehicle/${v.id}',
+          ));
+        }
       }
     }
   }

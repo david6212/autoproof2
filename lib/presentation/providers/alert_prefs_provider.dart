@@ -14,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// "you haven't opened the app in a week". Those exist to move the reader, not
 /// to inform them, and this app does not get to do that.
 enum AlertKind {
-  /// Test, insurance, timing belt, service interval — the owner's own dates.
+  /// Test, insurance, timing belt, the owner's own dates — and the maker's
+  /// service schedule, where the app has one with a source.
   reminders,
 
   /// A manufacturer recall the registry lists as still open.
@@ -39,7 +40,7 @@ extension AlertKindX on AlertKind {
   /// toggle whose consequence is hidden is not really a choice.
   String get cost => switch (this) {
         AlertKind.reminders =>
-          'טסט, ביטוח ורצועת תזמון — לא נזכיר לכם שהתאריך מתקרב.',
+          'טסט, ביטוח, רצועת תזמון וטיפולים לפי היצרן — לא נזכיר לכם שהמועד מתקרב.',
         AlertKind.recalls =>
           'תיקון שהיצרן מבצע ללא עלות — לא נספר לכם שהוא פתוח.',
         AlertKind.priceDrops =>

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/maintenance/maintenance_planner.dart';
+import '../../../core/maintenance/maintenance_text.dart';
+import '../../../core/maintenance/odometer_estimate.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
@@ -9,6 +12,7 @@ import '../../../data/models/vehicle.dart';
 import '../../../data/models/vehicle_reminder.dart';
 import '../../providers/alert_prefs_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/maintenance_provider.dart';
 import '../../providers/vehicle_draft_provider.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
@@ -138,9 +142,20 @@ class _VehicleCard extends ConsumerWidget {
     final reminders = ref.watch(vehicleRemindersProvider(vehicle.id));
     // A switch that changes nothing is worse than no switch: it tells the
     // reader they are in control when they are not.
-    final next = ref.watch(alertEnabledProvider(AlertKind.reminders))
-        ? _nextReminder(reminders.valueOrNull ?? const [])
+    final remindersOn = ref.watch(alertEnabledProvider(AlertKind.reminders));
+    final plan =
+        remindersOn ? ref.watch(maintenancePlanProvider(vehicle.id)) : null;
+    final odo = plan?.odometer ??
+        OdometerEstimate.of(vehicle: vehicle, now: DateTime.now());
+    final next = remindersOn
+        ? _nextReminder(reminders.valueOrNull ?? const [], odo.kmToday)
         : null;
+    // One strip per card. A reminder the owner set outranks the maker's
+    // schedule, because it is the one they asked for.
+    final nextService =
+        next == null && plan != null && plan.pressing.isNotEmpty
+            ? plan.pressing.first
+            : null;
     final showRecalls = ref.watch(alertEnabledProvider(AlertKind.recalls));
 
     return AppCard(
@@ -220,41 +235,65 @@ class _VehicleCard extends ConsumerWidget {
           ],
           if (next != null) ...[
             const SizedBox(height: AppSpace.md),
-            _ReminderStrip(reminder: next),
+            _ReminderStrip(
+              reminder: next,
+              kmToday: odo.kmToday,
+              projected: odo.isProjected,
+            ),
+          ],
+          if (nextService != null) ...[
+            const SizedBox(height: AppSpace.md),
+            _Strip(
+              icon: Icons.build_outlined,
+              text: '${MaintenanceText.itemTitle(nextService.item)} · '
+                  '${MaintenanceText.planWhen(nextService, projected: odo.isProjected)}',
+              foreground: nextService.status == DueStatus.overdue
+                  ? context.colors.errorRed
+                  : context.colors.warnText,
+              background: nextService.status == DueStatus.overdue
+                  ? context.colors.errorBg
+                  : context.colors.warnBg,
+            ),
           ],
         ],
       ),
     );
   }
 
-  static VehicleReminder? _nextReminder(List<VehicleReminder> all) {
+  static VehicleReminder? _nextReminder(
+    List<VehicleReminder> all,
+    int? kmToday,
+  ) {
     for (final r in all) {
-      if (r.isDueSoon) return r;
+      if (r.isDueSoonAt(kmToday)) return r;
     }
     return null;
   }
 }
 
 class _ReminderStrip extends StatelessWidget {
-  const _ReminderStrip({required this.reminder});
+  const _ReminderStrip({
+    required this.reminder,
+    this.kmToday,
+    this.projected = false,
+  });
 
   final VehicleReminder reminder;
+  final int? kmToday;
+  final bool projected;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final overdue = reminder.isOverdue;
-    final days = reminder.daysUntilDue ?? 0;
+    final overdue = reminder.isOverdueAt(kmToday);
 
     return _Strip(
       icon: overdue ? Icons.error_outline : Icons.schedule,
-      text: overdue
-          ? '${reminder.title} — ${days.abs() == 1 ? 'עבר התאריך ביום אחד' : 'עבר התאריך ב-${days.abs()} ימים'}'
-          : days == 0
-              ? '${reminder.title} — היום'
-              : days == 1
-                  ? '${reminder.title} — מחר'
-                  : '${reminder.title} בעוד $days ימים',
+      text: '${reminder.title} — ${MaintenanceText.reminderWhen(
+        reminder,
+        kmToday: kmToday,
+        projected: projected,
+      )}',
       foreground: overdue ? colors.errorRed : colors.warnText,
       background: overdue ? colors.errorBg : colors.warnBg,
     );

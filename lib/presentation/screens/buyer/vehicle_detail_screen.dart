@@ -34,6 +34,10 @@ import '../../widgets/receipt_viewer.dart';
 import 'add_expense_screen.dart';
 import 'add_service_screen.dart';
 import '../../widgets/icon_tile.dart';
+import '../../../core/maintenance/maintenance_text.dart';
+import '../../../core/maintenance/odometer_estimate.dart';
+import '../../providers/maintenance_provider.dart';
+import '../../widgets/vehicle/maintenance_card.dart';
 
 /// The passport itself — one car, everything known about it.
 ///
@@ -726,6 +730,8 @@ class _Overview extends ConsumerWidget {
     final gov = vehicle.govSnapshot ?? const {};
     final reminders =
         ref.watch(vehicleRemindersProvider(vehicle.id)).valueOrNull ?? const [];
+    final odo = ref.watch(maintenancePlanProvider(vehicle.id))?.odometer ??
+        OdometerEstimate.of(vehicle: vehicle, now: DateTime.now());
 
     final make = '${gov['make'] ?? ''}'.trim();
     final model = '${gov['model'] ?? ''}'.trim();
@@ -791,6 +797,8 @@ class _Overview extends ConsumerWidget {
           _RecallBanner(count: vehicle.openRecallCount),
         ],
         const SizedBox(height: AppSpace.xl),
+        MaintenanceCard(vehicle: vehicle),
+        const SizedBox(height: AppSpace.xl),
         Row(
           children: [
             const Expanded(child: _SectionTitle('תזכורות')),
@@ -811,6 +819,7 @@ class _Overview extends ConsumerWidget {
           for (final r in reminders)
             _ReminderRow(
               reminder: r,
+              odometer: odo,
               onToggle: (done) => ref
                   .read(vehicleRepositoryProvider)
                   .setReminderDone(vehicle.id, r.id, done),
@@ -900,29 +909,25 @@ class _RecallBanner extends StatelessWidget {
 class _ReminderRow extends StatelessWidget {
   const _ReminderRow({
     required this.reminder,
+    required this.odometer,
     this.onToggle,
     this.onDelete,
   });
 
   final VehicleReminder reminder;
+  final OdometerEstimate odometer;
   final void Function(bool done)? onToggle;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final days = reminder.daysUntilDue;
-    final subtitle = days == null
-        ? (reminder.dueKm != null ? 'ב-${_thousands(reminder.dueKm!)} ק"מ' : '')
-        : days < 0
-            ? (days == -1
-                ? 'עבר התאריך ביום אחד'
-                : 'עבר התאריך ב-${days.abs()} ימים')
-            : days == 0
-                ? 'היום'
-                : days == 1
-                    ? 'מחר'
-                    : 'בעוד $days ימים';
+    final overdue = reminder.isOverdueAt(odometer.kmToday);
+    final subtitle = MaintenanceText.reminderWhen(
+      reminder,
+      kmToday: odometer.kmToday,
+      projected: odometer.isProjected,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -931,9 +936,9 @@ class _ReminderRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              reminder.isOverdue ? Icons.error_outline : Icons.schedule,
+              overdue ? Icons.error_outline : Icons.schedule,
               size: 20,
-              color: reminder.isOverdue ? colors.errorRed : colors.teal,
+              color: overdue ? colors.errorRed : colors.teal,
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(

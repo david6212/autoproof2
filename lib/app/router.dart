@@ -46,6 +46,7 @@ import '../presentation/screens/shared/chat_screen.dart';
 import '../presentation/screens/shared/profile_screen.dart';
 import '../presentation/screens/shared/about_screen.dart';
 import '../presentation/screens/shared/legal_screen.dart';
+import '../presentation/screens/shared/warning_lights_screen.dart';
 // Shells
 import '../presentation/widgets/buyer_shell.dart';
 import '../presentation/widgets/seller_shell.dart';
@@ -223,6 +224,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       // than living in the shell: a back arrow returns to whichever one you
       // came from, where a fixed highlighted tab would be wrong half the time.
       GoRoute(path: '/saved', builder: (c, s) => const SavedScreen()),
+
+      // What a dashboard light means. Open to guests: nobody looking at an
+      // orange light should have to sign up first.
+      GoRoute(
+        path: '/warning-lights',
+        builder: (c, s) => const WarningLightsScreen(),
+      ),
 
       // Check any car by its plate. Open to guests on purpose: it is the one
       // thing this app can do for somebody who has not signed up, has no

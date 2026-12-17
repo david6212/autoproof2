@@ -132,6 +132,21 @@ class Vehicle {
   /// owner as "no recalls" — the one wrong answer this field can give.
   final int openRecallCount;
 
+  /// The odometer as the owner last read it off the dashboard, and when.
+  ///
+  /// Kept apart from [currentKm] on purpose. [currentKm] is the highest
+  /// reading a service record backs, and it is what stops a new record from
+  /// going backwards; an owner's quick update has no record behind it and
+  /// must not be able to block one. This one only feeds the maintenance
+  /// estimate.
+  final int? reportedKm;
+  final DateTime? reportedKmAt;
+
+  /// The periodic-service interval the owner copied from their own service
+  /// booklet. Either may be null; both null means they never entered one.
+  final int? serviceIntervalKm;
+  final int? serviceIntervalMonths;
+
   final DateTime createdAt;
 
   const Vehicle({
@@ -155,6 +170,10 @@ class Vehicle {
     this.lastServiceAt,
     this.lastRecallCheckAt,
     this.openRecallCount = 0,
+    this.reportedKm,
+    this.reportedKmAt,
+    this.serviceIntervalKm,
+    this.serviceIntervalMonths,
     required this.createdAt,
   });
 
@@ -232,8 +251,19 @@ class Vehicle {
       openRecallCount: (data['openRecallCount'] ?? 0) is int
           ? (data['openRecallCount'] ?? 0)
           : int.tryParse('${data['openRecallCount']}') ?? 0,
+      reportedKm: _optInt(data['reportedKm']),
+      reportedKmAt: (data['reportedKmAt'] as dynamic)?.toDate(),
+      serviceIntervalKm: _optInt(data['serviceIntervalKm']),
+      serviceIntervalMonths: _optInt(data['serviceIntervalMonths']),
       createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
     );
+  }
+
+  static int? _optInt(Object? v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse('$v');
   }
 
   Map<String, dynamic> toFirestore() => {
@@ -256,6 +286,12 @@ class Vehicle {
         'lastServiceAt': lastServiceAt,
         'lastRecallCheckAt': lastRecallCheckAt,
         'openRecallCount': openRecallCount,
+        // Only when set, so a car that never used them carries no new keys.
+        if (reportedKm != null) 'reportedKm': reportedKm,
+        if (reportedKmAt != null) 'reportedKmAt': reportedKmAt,
+        if (serviceIntervalKm != null) 'serviceIntervalKm': serviceIntervalKm,
+        if (serviceIntervalMonths != null)
+          'serviceIntervalMonths': serviceIntervalMonths,
         'createdAt': createdAt,
       };
 }
