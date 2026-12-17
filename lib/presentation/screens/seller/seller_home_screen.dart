@@ -157,15 +157,19 @@ class _ListingNumbers extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final views = ref.watch(listingViewsProvider(carId)).valueOrNull;
+    final counting = ref.watch(viewCountingEnabledProvider);
+    final views =
+        counting ? ref.watch(listingViewsProvider(carId)).valueOrNull : null;
     final people = ref.watch(listingMessagersProvider(carId)).valueOrNull;
-    if (views == null || people == null) return const SizedBox.shrink();
+    if (people == null || (counting && views == null)) {
+      return const SizedBox.shrink();
+    }
     final seen = views == 1 ? 'צפייה אחת' : '$views צפיות';
     final wrote = people == 1 ? 'פנייה אחת' : '$people פניות';
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Text(
-        '$seen · $wrote',
+        counting ? '$seen · $wrote' : wrote,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: context.text.caption,

@@ -372,8 +372,16 @@ service cloud.firestore {
       function myViewPath() {
         return /databases/$(database)/documents/cars/$(carId)/viewers/$(request.auth.uid);
       }
+      // PAUSED 17/12/2026 until the lawyer answers: the privacy policy does
+      // not say yet that views are stored. Held here and not only in the app,
+      // because a copy installed before the pause would go on recording.
+      // Withdrawing a view and deleting an account still work.
+      // Goes back on together with `AppConfig.viewCountingEnabled`.
+      function viewCountingOn() {
+        return false;
+      }
       function firstView() {
-        return isSignedIn()
+        return viewCountingOn() && isSignedIn()
                && !exists(myViewPath()) && existsAfter(myViewPath())
                && get(/databases/$(database)/documents/cars/$(carId)).data.status == 'active'
                && carSellerId(carId) != request.auth.uid;
@@ -407,6 +415,7 @@ service cloud.firestore {
         allow create: if isSignedIn() && request.auth.uid == uid
                       && request.resource.data.keys().hasOnly(['uid'])
                       && request.resource.data.uid == uid
+                      && viewCountingOn()
                       && existsAfter(viewsPath())
                       && getAfter(viewsPath()).data.count
                          == (exists(viewsPath()) ? get(viewsPath()).data.count : 0) + 1;

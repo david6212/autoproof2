@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bonnetcheck/app/theme.dart';
+import 'package:bonnetcheck/core/constants/app_config.dart';
 import 'package:bonnetcheck/data/models/car_model.dart';
 import 'package:bonnetcheck/data/repositories/listing_stats_repository.dart';
 import 'package:bonnetcheck/presentation/providers/analytics_consent_provider.dart';
@@ -56,17 +59,40 @@ void main() {
       (await db.doc('cars/$id/stats/views').get()).data()?['count'] as int?;
 
   /// One run of the app.
-  ProviderContainer launch({String? uid, bool allowed = true}) {
+  ProviderContainer launch({String? uid, bool allowed = true, bool counting = true}) {
     final c = ProviderContainer(overrides: [
       listingStatsRepositoryProvider
           .overrideWithValue(ListingStatsRepository(firestore: db)),
       authStateProvider.overrideWith(
           (ref) => Stream.value(uid == null ? null : _User(uid))),
       analyticsAllowedProvider.overrideWithValue(allowed),
+      viewCountingEnabledProvider.overrideWithValue(counting),
     ]);
     addTearDown(c.dispose);
     return c;
   }
+
+  group('paused until the privacy policy covers it', () {
+    test('nothing is recorded', () async {
+      await launch(uid: 'a', counting: false)
+          .read(listingViewRecorderProvider)
+          .record(car());
+      expect(await count(), isNull);
+      expect((await db.doc('cars/c1/viewers/a').get()).exists, isFalse);
+    });
+
+    test('the app and the rules are paused, or running, together', () {
+      // On in the app alone: every view refused. On in the rules alone: an
+      // old copy of the app records what the new one says it does not.
+      final rules = File('firestore.rules')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          rules,
+          contains('function viewCountingOn() { '
+              'return ${AppConfig.viewCountingEnabled}; }'));
+    });
+  });
 
   group('what counts as a view', () {
     test('an account counts once, however often it comes back', () async {
@@ -91,6 +117,7 @@ void main() {
             .overrideWithValue(ListingStatsRepository(firestore: db)),
         authStateProvider.overrideWith((ref) => Stream.value(user)),
         analyticsAllowedProvider.overrideWithValue(true),
+        viewCountingEnabledProvider.overrideWithValue(true),
       ]);
       addTearDown(c.dispose);
       await c.read(listingViewRecorderProvider).record(car());
@@ -155,13 +182,14 @@ void main() {
 
   group('what the seller sees', () {
     Future<void> open(WidgetTester t, Widget screen, CarModel c,
-        {Stream<int>? views, int writers = 3, double scale = 1}) async {
+        {Stream<int>? views, int writers = 3, double scale = 1, bool counting = true}) async {
       t.view.physicalSize = const Size(720, 2400);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
       await t.pumpWidget(ProviderScope(
         overrides: [
           authStateProvider.overrideWith((ref) => Stream.value(_User('seller'))),
+          viewCountingEnabledProvider.overrideWithValue(counting),
           activeCarsProvider.overrideWith((ref) => Stream.value([c])),
           listingViewsProvider
               .overrideWith((ref, id) => views ?? Stream.value(12)),
@@ -202,6 +230,18 @@ void main() {
       await open(t, const MyListingScreen(), car(),
           views: Stream.error('offline'));
       expect(find.text('—'), findsOneWidget);
+    });
+
+    testWidgets('paused: the messages stay and no view count is shown',
+        (t) async {
+      await open(t, const MyListingScreen(), car(), counting: false);
+      expect(t.takeException(), isNull);
+      expect(find.text('שלחו הודעה'), findsOneWidget);
+      expect(find.text('צפו במודעה'), findsNothing);
+      expect(find.textContaining('מדידת שימוש'), findsNothing);
+      await open(t, const SellerHomeScreen(), car(), counting: false);
+      expect(find.text('3 פניות'), findsOneWidget);
+      expect(find.textContaining('צפיות'), findsNothing);
     });
 
     testWidgets('the seller home has them under the price', (t) async {

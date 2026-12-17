@@ -30,10 +30,18 @@ async function refused(name, run) {
   catch (e) { record(name, false, `went through — ${e.message}`); }
 }
 
+// Counting is paused in the shipped rules (17/12/2026). The design is tested
+// with the switch on, so it is ready to resume; the pause is tested at the end.
+const SHIPPED = readFileSync('../../firestore.rules', 'utf8');
+const SWITCH = /(function viewCountingOn\(\) \{\s*return )(true|false);/;
+if (!SWITCH.test(SHIPPED)) throw new Error('no viewCountingOn() in the rules');
+const COUNTING = SHIPPED.replace(SWITCH, '$1true;');
+const PAUSED = SHIPPED.replace(SWITCH, '$1false;');
+
 const env = await initializeTestEnvironment({
   projectId: 'bonnetcheck-rules-test',
   firestore: {
-    rules: readFileSync('../../firestore.rules', 'utf8'),
+    rules: COUNTING,
     host: '127.0.0.1',
     port: 8080,
   },
@@ -135,6 +143,29 @@ await allowed('then the markers', async () => {
 });
 
 await env.cleanup();
+
+// ---- paused
+const off = await initializeTestEnvironment({
+  projectId: 'bonnetcheck-rules-test',
+  firestore: { rules: PAUSED, host: '127.0.0.1', port: 8080 },
+});
+await off.clearFirestore();
+await off.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, 'cars', 'live'), {
+    sellerId: SELLER, status: 'active', price: 1, createdAt: Timestamp.now(),
+  });
+  await setDoc(views(db, 'live'), { count: 1 });
+  await setDoc(marker(db, 'live', 'buyer'), { uid: 'buyer' });
+});
+const offAs = (uid) => off.authenticatedContext(uid).firestore();
+await refused('paused: an installed older app records nothing', () =>
+  add(offAs('second'), 'live', 'second'));
+await refused('paused: nor a marker alone', () =>
+  setDoc(marker(offAs('second'), 'live', 'second'), { uid: 'second' }));
+await allowed('paused: a leaving account still withdraws its view', () =>
+  withdraw(offAs('buyer'), 'live', 'buyer'));
+await off.cleanup();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
 process.exit(failed.length === 0 ? 0 : 1);

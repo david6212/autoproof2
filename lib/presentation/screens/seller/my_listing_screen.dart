@@ -53,8 +53,15 @@ class _Content extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Null until the number arrives, and shown as a dash: a zero that turns
     // into a twelve was a false statement for a second.
-    final views = ref.watch(listingViewsProvider(car.id)).valueOrNull;
+    final counting = ref.watch(viewCountingEnabledProvider);
+    final views =
+        counting ? ref.watch(listingViewsProvider(car.id)).valueOrNull : null;
     final messagers = ref.watch(listingMessagersProvider(car.id)).valueOrNull;
+    final wrote = _Stat(
+      icon: Icons.chat_bubble_outline_rounded,
+      label: 'שלחו הודעה',
+      value: messagers == null ? '—' : '$messagers',
+    );
 
     return ListView(
       padding: const EdgeInsets.all(AppSpace.lg),
@@ -121,39 +128,38 @@ class _Content extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpace.lg),
+        if (counting) ...[
+          Row(
+            children: [
+              _Stat(
+                icon: Icons.visibility_outlined,
+                label: 'צפו במודעה',
+                value: views == null ? '—' : '$views',
+              ),
+              wrote,
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xs,
+              AppSpace.md,
+              AppSpace.xs,
+              AppSpace.md,
+            ),
+            child: Text(
+              [
+                'כל חשבון נספר פעם אחת, אם אישר מדידת שימוש. מי שגולש בלי '
+                    'להתחבר לא נספר, כך שייתכן שצפו יותר.',
+                if (car.createdAt.isBefore(viewCountingSince))
+                  'צפיות נספרות מ-${DateFormat('dd/MM/yyyy').format(viewCountingSince)}.',
+              ].join(' '),
+              style: context.text.caption,
+            ),
+          ),
+        ],
         Row(
           children: [
-            _Stat(
-              icon: Icons.visibility_outlined,
-              label: 'צפו במודעה',
-              value: views == null ? '—' : '$views',
-            ),
-            _Stat(
-              icon: Icons.chat_bubble_outline_rounded,
-              label: 'שלחו הודעה',
-              value: messagers == null ? '—' : '$messagers',
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.xs,
-            AppSpace.md,
-            AppSpace.xs,
-            AppSpace.md,
-          ),
-          child: Text(
-            [
-              'כל חשבון נספר פעם אחת, אם אישר מדידת שימוש. מי שגולש בלי '
-                  'להתחבר לא נספר, כך שייתכן שצפו יותר.',
-              if (car.createdAt.isBefore(viewCountingSince))
-                'צפיות נספרות מ-${DateFormat('dd/MM/yyyy').format(viewCountingSince)}.',
-            ].join(' '),
-            style: context.text.caption,
-          ),
-        ),
-        Row(
-          children: [
+            if (!counting) wrote,
             _Stat(
               icon: Icons.calendar_today_outlined,
               label: 'ימים באוויר',

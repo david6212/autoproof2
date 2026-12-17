@@ -109,5 +109,13 @@ class AppConfig {
   /// fails if the two drift.
   static const operatorEmail = 'davidmalede@gmail.com';
 
-  static const appVersion = '0.9.43+57';
+  static const appVersion = '0.9.44+58';
+
+  /// Whether a signed-in account's view of a listing is recorded and shown.
+  ///
+  /// Off since 17/12/2026, David's decision: the privacy policy does not yet
+  /// say these are stored, and the lawyer is being asked. To resume, turn on
+  /// BOTH this and `viewCountingOn()` in firestore.rules, and move
+  /// `viewCountingSince` to the day it happens.
+  static const viewCountingEnabled = false;
 }

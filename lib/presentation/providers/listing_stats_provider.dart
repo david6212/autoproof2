@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/app_config.dart';
 import '../../data/models/car_model.dart';
 import '../../data/repositories/listing_stats_repository.dart';
 import 'analytics_consent_provider.dart';
@@ -7,6 +8,10 @@ import 'auth_provider.dart';
 
 final listingStatsRepositoryProvider =
     Provider<ListingStatsRepository>((ref) => ListingStatsRepository());
+
+/// The switch, as a provider so tests can cover both positions of it.
+final viewCountingEnabledProvider =
+    Provider<bool>((ref) => AppConfig.viewCountingEnabled);
 
 /// Seller only: the rules refuse anybody else.
 final listingViewsProvider = StreamProvider.autoDispose.family<int, String>(
@@ -42,6 +47,7 @@ class ListingViewRecorder {
   final _done = <String>{};
 
   Future<void> record(CarModel car) async {
+    if (!_ref.read(viewCountingEnabledProvider)) return;
     if (!_ref.read(analyticsAllowedProvider)) return;
     if (car.isDemo || car.status != CarStatus.active) return;
     String? key;
