@@ -13,6 +13,7 @@ import '../../providers/vehicle_draft_provider.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/vehicle/car_guide_link.dart';
+import '../../widgets/vehicle/due_strip.dart';
 import '../../widgets/plate_text.dart';
 import '../../widgets/documented_progress_meter.dart';
 import '../../widgets/error_retry.dart';
@@ -140,10 +141,12 @@ class _VehicleCard extends ConsumerWidget {
 
     // A switch that changes nothing is worse than no switch: it tells the
     // reader they are in control when they are not.
-    final next = ref.watch(alertEnabledProvider(AlertKind.reminders))
-        ? ref.watch(carDuesProvider(vehicle.id)).where((d) => d.isDueSoon).firstOrNull
-        : null;
-    final showRecalls = ref.watch(alertEnabledProvider(AlertKind.recalls));
+    final dues = ref.watch(alertEnabledProvider(AlertKind.reminders))
+        ? ref.watch(carDuesProvider(vehicle.id))
+        : const <CarDue>[];
+    final recalls = ref.watch(alertEnabledProvider(AlertKind.recalls))
+        ? vehicle.openRecallCount
+        : 0;
 
     return AppCard(
       onTap: () => context.push('/vehicle/${vehicle.id}'),
@@ -209,84 +212,10 @@ class _VehicleCard extends ConsumerWidget {
               compact: true,
             ),
           ],
-          if (showRecalls && vehicle.openRecallCount > 0) ...[
+          if (DueStrips.hasAny(dues, recalls)) ...[
             const SizedBox(height: AppSpace.md),
-            _Strip(
-              icon: Icons.campaign_outlined,
-              text: vehicle.openRecallCount == 1
-                  ? 'קריאת שירות פתוחה — התיקון ללא תשלום'
-                  : '${vehicle.openRecallCount} קריאות שירות פתוחות',
-              foreground: context.colors.errorRed,
-              background: context.colors.errorBg,
-            ),
+            DueStrips(dues: dues, openRecalls: recalls),
           ],
-          if (next != null) ...[
-            const SizedBox(height: AppSpace.md),
-            _ReminderStrip(due: next),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ReminderStrip extends StatelessWidget {
-  const _ReminderStrip({required this.due});
-
-  final CarDue due;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final overdue = due.isOverdue;
-
-    return _Strip(
-      icon: overdue ? Icons.error_outline : Icons.schedule,
-      text: '${due.title} · ${due.when}',
-      foreground: overdue ? colors.errorRed : colors.warnText,
-      background: overdue ? colors.errorBg : colors.warnBg,
-    );
-  }
-}
-
-/// One line of tinted status on a vehicle card.
-class _Strip extends StatelessWidget {
-  const _Strip({
-    required this.icon,
-    required this.text,
-    required this.foreground,
-    required this.background,
-  });
-
-  final IconData icon;
-  final String text;
-  final Color foreground;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
-        vertical: AppSpace.sm,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: foreground),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: AppText.bodySm.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
         ],
       ),
     );

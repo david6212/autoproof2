@@ -56,7 +56,7 @@ class MyGaragesSection extends ConsumerWidget {
         const Text('מוסכים שהייתם בהם', style: AppText.subtitle),
         const SizedBox(height: AppSpace.sm),
         SizedBox(
-          height: 132,
+          height: MediaQuery.textScalerOf(context).scale(132),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.zero,

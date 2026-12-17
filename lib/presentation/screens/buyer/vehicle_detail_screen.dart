@@ -6,36 +6,24 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/utils/document_redactor.dart';
 import '../../../core/utils/money_formatter.dart';
-import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../data/models/expense.dart';
 import '../../../data/models/service_record.dart';
 import '../../../data/models/vehicle.dart';
 import '../../../data/models/vehicle_document.dart';
-import '../../../data/models/vehicle_reminder.dart';
 import '../../providers/vehicle_provider.dart';
-import '../../widgets/add_reminder_sheet.dart';
-import '../../widgets/vehicle/car_assistant_card.dart';
-import '../../widgets/vehicle/insurance_prompt.dart';
 import '../../widgets/app_card.dart';
-import '../../widgets/plate_text.dart';
 import '../../widgets/documented_progress_meter.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/document_list.dart';
 import '../../widgets/expense_summary.dart';
-import '../../widgets/garage/my_garages_section.dart';
-import '../../widgets/garage/nearby_washes_section.dart';
 import 'redact_document_screen.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/service_timeline.dart';
 import '../../widgets/skeleton.dart';
-import '../../widgets/spec_tile.dart';
 import '../../widgets/receipt_viewer.dart';
 import 'add_expense_screen.dart';
-import '../../../core/guide/car_guide.dart' show Drive;
-import '../../../core/utils/car_due.dart';
-import '../../widgets/vehicle/car_guide_link.dart';
-import '../../widgets/vehicle/service_plan_card.dart';
+import '../../widgets/vehicle/vehicle_overview.dart';
 import 'add_service_screen.dart';
 import '../../widgets/icon_tile.dart';
 
@@ -62,19 +50,6 @@ class VehicleDetailScreen extends ConsumerWidget {
                 : 'הרכב שלי',
           ),
           actions: [
-            // Listed cars get "sold" instead of "publish" — the next thing an
-            // owner does to a car that is already on the market is close it.
-            if (vehicleAsync.valueOrNull != null)
-              TextButton(
-                onPressed: () => context.push(
-                  vehicleAsync.value!.isListed
-                      ? '/vehicle/$vehicleId/sell'
-                      : '/vehicle/$vehicleId/publish',
-                ),
-                child: Text(
-                  vehicleAsync.value!.isListed ? 'סמנו כנמכר' : 'פרסמו למכירה',
-                ),
-              ),
             if (vehicleAsync.valueOrNull != null)
               _VehicleMenu(vehicle: vehicleAsync.value!),
           ],
@@ -100,7 +75,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                 ? const _Message('הרכב לא נמצא')
                 : TabBarView(
                     children: [
-                      _Overview(vehicle: vehicle),
+                      VehicleOverview(vehicle: vehicle),
                       _ServicesTab(vehicle: vehicle),
                       _ExpensesTab(vehicle: vehicle),
                       _DocumentsTab(vehicle: vehicle),
@@ -188,12 +163,17 @@ class _VehicleMenu extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: 'עוד',
       onSelected: (value) {
+        if (value == 'publish') {
+          context.push('/vehicle/${vehicle.id}/publish');
+        }
         if (value == 'sold') context.push('/vehicle/${vehicle.id}/sell');
         if (value == 'delete') _delete(context, ref);
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'sold', child: Text('מכרתי את הרכב')),
-        PopupMenuItem(value: 'delete', child: Text('הסירו רכב')),
+      itemBuilder: (_) => [
+        if (!vehicle.isListed)
+          const PopupMenuItem(value: 'publish', child: Text('פרסמו למכירה')),
+        const PopupMenuItem(value: 'sold', child: Text('מכרתי את הרכב')),
+        const PopupMenuItem(value: 'delete', child: Text('הסירו רכב')),
       ],
     );
   }
@@ -700,7 +680,7 @@ class _EmptyServices extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.build_outlined, size: 48, color: context.colors.teal),
+            const HeroIcon(icon: Icons.build_outlined),
             const SizedBox(height: AppSpace.lg),
             const Text('עוד לא תועד כאן טיפול', style: AppText.h3),
             const SizedBox(height: AppSpace.sm),
@@ -713,272 +693,6 @@ class _EmptyServices extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xl),
             PrimaryButton(label: 'הוסיפו טיפול ראשון', onPressed: onAdd),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Overview extends ConsumerWidget {
-  const _Overview({required this.vehicle});
-
-  final Vehicle vehicle;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final gov = vehicle.govSnapshot ?? const {};
-    final reminders =
-        ref.watch(vehicleRemindersProvider(vehicle.id)).valueOrNull ?? const [];
-
-    final make = '${gov['make'] ?? ''}'.trim();
-    final model = '${gov['model'] ?? ''}'.trim();
-    final year = gov['year'];
-
-    return ListView(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      children: [
-        AppCard(
-          child: Row(
-            children: [
-              const HeroIcon(icon: Icons.directions_car_rounded, size: 56),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      [make, model].where((s) => s.isNotEmpty).join(' '),
-                      style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (year != null) ...[
-                          Text('$year', style: context.text.caption),
-                          Text(' · ', style: context.text.caption),
-                        ],
-                        // Revealable here and nowhere else: it is the owner's
-                        // own car, and they need the number for an insurer or
-                        // a transfer. It returns to stars when the screen
-                        // closes.
-                        PlateText(vehicle.plate, revealable: true),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.xl),
-        const _SectionTitle('מפרט רשמי'),
-        const SizedBox(height: AppSpace.md),
-        // SpecTileGrid, not a Wrap of fixed-width boxes: it pairs the
-        // tiles, keeps each row's heights equal, and refuses to stretch a
-        // lone tile to full width. A hard-coded width also overflows once
-        // the reader turns the system font up.
-        SpecTileGrid(tiles: [
-          _tile(Icons.speed_outlined, 'קילומטראז\'',
-              '${_thousands(vehicle.knownKm)} ק"מ'),
-          if ('${gov['fuelType'] ?? ''}'.isNotEmpty)
-            _tile(Icons.local_gas_station_outlined, 'סוג דלק',
-                '${gov['fuelType']}'),
-          if ('${gov['color'] ?? ''}'.isNotEmpty)
-            _tile(Icons.palette_outlined, 'צבע', '${gov['color']}'),
-          if ('${gov['trim'] ?? ''}'.isNotEmpty)
-            _tile(Icons.tune, 'רמת גימור', '${gov['trim']}'),
-        ]),
-        if (vehicle.openRecallCount > 0) ...[
-          const SizedBox(height: AppSpace.lg),
-          _RecallBanner(count: vehicle.openRecallCount),
-        ],
-        const SizedBox(height: AppSpace.xl),
-        ServicePlanCard(vehicle: vehicle),
-        const SizedBox(height: AppSpace.md),
-        CarGuideLink(drive: Drive.fromRegistry('${gov['fuelType'] ?? ''}')),
-        const SizedBox(height: AppSpace.xl),
-        Row(
-          children: [
-            const Expanded(child: _SectionTitle('תזכורות')),
-            TextButton.icon(
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('הוסיפו'),
-              onPressed: () => AddReminderSheet.show(context, vehicle.id),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.sm),
-        if (reminders.isEmpty)
-          Text(
-            'אין תזכורות. תוקף הטסט נוסף אוטומטית כשמוסיפים רכב.',
-            style: context.text.caption,
-          )
-        else
-          for (final r in reminders)
-            _ReminderRow(
-              reminder: r,
-              knownKm: vehicle.knownKm,
-              onToggle: (done) => ref
-                  .read(vehicleRepositoryProvider)
-                  .setReminderDone(vehicle.id, r.id, done),
-              onDelete: () => ref
-                  .read(vehicleRepositoryProvider)
-                  .deleteReminder(vehicle.id, r.id),
-            ),
-        const SizedBox(height: AppSpace.xl),
-        // The garages this car has been to, then the washes anybody can add.
-        // Two separate groups with their own headings, never mixed: "somewhere
-        // you have been" and "somewhere that exists" are different claims.
-        // Asked once, and gone the moment it is answered. Insurance was
-        // already an option in the reminder sheet; nobody was being asked.
-        InsurancePrompt(vehicleId: vehicle.id),
-        // Ask-your-car, above the garages: it answers from everything already
-        // on this screen, so it belongs where the reader has just been reading.
-        CarAssistantCard(vehicle: vehicle),
-        const SizedBox(height: AppSpace.xl),
-        MyGaragesSection(
-          vehicleId: vehicle.id,
-          services: ref.watch(vehicleServicesProvider(vehicle.id)).valueOrNull ??
-              const [],
-        ),
-        const NearbyWashesSection(),
-        Text(
-          'הנתונים נמשכו ממרשם כלי הרכב של משרד התחבורה בעת הוספת הרכב. '
-          'BonnetCheck אינה מאמתת אותם ואינה מעידה על מצב הרכב.',
-          style: context.text.caption,
-        ),
-      ],
-    );
-  }
-
-  SpecTile _tile(IconData icon, String label, String value) =>
-      SpecTile(icon: icon, label: label, value: value);
-}
-
-/// An open service recall from the government dataset.
-///
-/// The wording is a fact plus what to do about it, never a verdict on the car:
-/// an open recall is a repair the manufacturer owes, not evidence the car is
-/// unsafe today.
-class _RecallBanner extends StatelessWidget {
-  const _RecallBanner({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: colors.errorBg,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.campaign_outlined, size: 20, color: colors.errorRed),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  count == 1
-                      ? 'קריאת שירות פתוחה'
-                      : '$count קריאות שירות פתוחות',
-                  style: AppText.bodySm.copyWith(
-                    color: colors.errorRed,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'התיקון מבוצע ללא תשלום בסוכנות מורשית.',
-                  style: AppText.bodySm.copyWith(color: colors.errorRed),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReminderRow extends StatelessWidget {
-  const _ReminderRow({
-    required this.reminder,
-    required this.knownKm,
-    this.onToggle,
-    this.onDelete,
-  });
-
-  final VehicleReminder reminder;
-  final int knownKm;
-  final void Function(bool done)? onToggle;
-  final VoidCallback? onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final due = CarDue.fromReminder(reminder, knownKm);
-    final late = !reminder.isDone && due.isOverdue;
-    final subtitle = reminder.dueKm == null
-        ? due.when
-        : [
-            'ב-${_thousands(reminder.dueKm!)} ק"מ',
-            if (due.kmLeft != null && !reminder.isDone) due.when,
-          ].join(' · ');
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Row(
-          children: [
-            Icon(
-              late ? Icons.error_outline : Icons.schedule,
-              size: 20,
-              color: late ? colors.errorRed : colors.teal,
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    reminder.title,
-                    style: AppText.bodySm.copyWith(
-                      decoration: reminder.isDone
-                          ? TextDecoration.lineThrough
-                          : null,
-                      color: reminder.isDone ? colors.textMuted : null,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Text(subtitle, style: context.text.caption),
-                ],
-              ),
-            ),
-            if (onToggle != null)
-              IconButton(
-                icon: Icon(
-                  reminder.isDone
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  size: 20,
-                  color: reminder.isDone ? colors.teal : colors.textSubtle,
-                ),
-                tooltip: reminder.isDone ? 'החזר לפתוח' : 'סמנו כבוצע',
-                onPressed: () => onToggle!(!reminder.isDone),
-              ),
-            if (onDelete != null)
-              IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                tooltip: 'מחקו',
-                onPressed: onDelete,
-              ),
           ],
         ),
       ),
@@ -1017,26 +731,4 @@ class _Message extends StatelessWidget {
           child: Text(text, style: context.text.bodyMuted),
         ),
       );
-}
-
-
-String _thousands(int n) {
-  final s = n.toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
-/// A heading inside a tab: heavier than the body, lighter than the page name.
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Text(text, style: AppText.h3.copyWith(fontWeight: FontWeight.w800));
 }

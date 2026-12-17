@@ -293,6 +293,10 @@ class _PlanDialogState extends ConsumerState<_PlanDialog> {
   }
 }
 
+/// Asks for the reading on the dashboard.
+Future<void> showOdometerDialog(BuildContext context, Vehicle v) =>
+    _OdometerDialog.show(context, v);
+
 class _OdometerDialog extends ConsumerStatefulWidget {
   const _OdometerDialog(this.vehicle);
   final Vehicle vehicle;

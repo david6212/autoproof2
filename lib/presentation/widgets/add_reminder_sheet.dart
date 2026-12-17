@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models/vehicle_reminder.dart';
+import '../providers/phone_alerts_provider.dart';
 import '../providers/vehicle_provider.dart';
 import 'primary_button_widget.dart';
 
@@ -43,16 +45,17 @@ class AddReminderSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: AddReminderSheet(
-          vehicleId: vehicleId,
-          initialType: initialType,
-          initialDate: initialDate,
-        ),
-      ),
+      builder:
+          (_) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: AddReminderSheet(
+              vehicleId: vehicleId,
+              initialType: initialType,
+              initialDate: initialDate,
+            ),
+          ),
     );
   }
 
@@ -66,6 +69,7 @@ class _AddReminderSheetState extends ConsumerState<AddReminderSheet> {
   final _km = TextEditingController();
   late DateTime? _date = widget.initialDate;
   bool _saving = false;
+  String? _error;
 
   /// Mileage reminders make no sense as a date, and vice versa. The sheet
   /// switches rather than showing both and letting the owner fill in nothing.
@@ -90,105 +94,140 @@ class _AddReminderSheetState extends ConsumerState<AddReminderSheet> {
   }
 
   Future<void> _save() async {
-    if (!_byKm && _date == null) return;
-    if (_byKm && int.tryParse(_km.text) == null) return;
+    final missing =
+        _byKm
+            ? (int.tryParse(_km.text) == null
+                ? 'כתבו באיזה קילומטראז\' להזכיר'
+                : null)
+            : (_date == null ? 'בחרו תאריך' : null);
+    setState(() => _error = missing);
+    if (missing != null) return;
 
     setState(() => _saving = true);
-    await ref.read(vehicleRepositoryProvider).addReminder(
-          widget.vehicleId,
-          VehicleReminder(
-            id: '',
-            type: _type,
-            title: _title.text.trim().isEmpty ? _type.label : _title.text.trim(),
-            dueDate: _byKm ? null : _date,
-            dueKm: _byKm ? int.tryParse(_km.text.replaceAll(',', '')) : null,
-            createdAt: DateTime.now(),
-          ),
-        );
+    try {
+      await ref
+          .read(vehicleRepositoryProvider)
+          .addReminder(
+            widget.vehicleId,
+            VehicleReminder(
+              id: '',
+              type: _type,
+              title:
+                  _title.text.trim().isEmpty ? _type.label : _title.text.trim(),
+              dueDate: _byKm ? null : _date,
+              dueKm: _byKm ? int.tryParse(_km.text.replaceAll(',', '')) : null,
+              createdAt: DateTime.now(),
+            ),
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'לא נשמר. נסו שוב.';
+        });
+      }
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    // The test reminder is created from official data, so it is not offered
-    // here — two reminders for the same date would just be noise.
+    // The first test reminder is created from official data, so it is not
+    // offered here — two for the same date would just be noise. It is when
+    // the sheet was opened for the next one, after that was marked done.
     final offered = [
       for (final t in ReminderType.values)
-        if (t != ReminderType.test) t,
+        if (t != ReminderType.test || widget.initialType == t) t,
     ];
 
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('תזכורת חדשה', style: AppText.h3),
-            const SizedBox(height: AppSpace.lg),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
-              children: [
-                for (final t in offered)
-                  ChoiceChip(
-                    label: Text(t.label),
-                    selected: _type == t,
-                    onSelected: (_) => setState(() => _type = t),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _title,
-              decoration: InputDecoration(
-                labelText: 'שם התזכורת',
-                hintText: _type.label,
+        // A large font and an open keyboard leave little room.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('תזכורת חדשה', style: AppText.h3),
+              const SizedBox(height: AppSpace.lg),
+              Wrap(
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.sm,
+                children: [
+                  for (final t in offered)
+                    ChoiceChip(
+                      label: Text(t.label),
+                      selected: _type == t,
+                      onSelected: (_) => setState(() => _type = t),
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            if (_byKm)
+              const SizedBox(height: AppSpace.lg),
               TextField(
-                controller: _km,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'להזכיר בקילומטראז\'',
-                  hintText: '100000',
+                controller: _title,
+                decoration: InputDecoration(
+                  labelText: 'שם התזכורת',
+                  hintText: _type.label,
                 ),
-              )
-            else
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'תאריך'),
-                  child: Text(
-                    _date == null
-                        ? 'בחרו תאריך'
-                        : '${_date!.day}/${_date!.month}/${_date!.year}',
-                    style: _date == null
-                        ? context.text.bodyMuted
-                        : AppText.body,
+              ),
+              const SizedBox(height: AppSpace.lg),
+              if (_byKm)
+                TextField(
+                  controller: _km,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'להזכיר בקילומטראז\'',
+                    hintText: '100000',
+                  ),
+                )
+              else
+                InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(labelText: 'תאריך'),
+                    child: Text(
+                      _date == null
+                          ? 'בחרו תאריך'
+                          : '${_date!.day}/${_date!.month}/${_date!.year}',
+                      style:
+                          _date == null ? context.text.bodyMuted : AppText.body,
+                    ),
                   ),
                 ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  _error!,
+                  style: AppText.bodySm.copyWith(
+                    color: context.colors.errorRed,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpace.xl),
+              SizedBox(
+                width: double.infinity,
+                child: PrimaryButton(
+                  label: 'שמרו תזכורת',
+                  loading: _saving,
+                  onPressed: _save,
+                ),
               ),
-            const SizedBox(height: AppSpace.xl),
-            SizedBox(
-              width: double.infinity,
-              child: PrimaryButton(
-                label: 'שמרו תזכורת',
-                loading: _saving,
-                onPressed: _save,
+              const SizedBox(height: AppSpace.md),
+              Text(
+                ref.watch(phoneNotifierProvider).supported &&
+                        !ref.watch(phoneAlertsProvider)
+                    ? 'רוצים לקבל את זה גם כשהאפליקציה סגורה? הדליקו "התראות '
+                        'בטלפון" במסך ההתראות.'
+                    : 'התזכורת תופיע גם במסך ההתראות.',
+                style: context.text.caption,
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: AppSpace.md),
-            Text(
-              'התזכורות מוצגות באפליקציה כשפותחים אותה. אין כרגע התראות דחיפה.',
-              style: context.text.caption,
-              textAlign: TextAlign.center,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

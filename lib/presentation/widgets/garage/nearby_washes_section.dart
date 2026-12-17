@@ -34,7 +34,8 @@ class NearbyWashesSection extends ConsumerWidget {
         const Text('שטיפות', style: AppText.subtitle),
         const SizedBox(height: AppSpace.sm),
         SizedBox(
-          height: 118,
+          // Grows with the reader's font, or the card's last line is cut.
+          height: MediaQuery.textScalerOf(context).scale(118),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.zero,
