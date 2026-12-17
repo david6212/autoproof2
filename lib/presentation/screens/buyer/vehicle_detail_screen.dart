@@ -5,24 +5,20 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/utils/document_redactor.dart';
-import '../../../core/utils/money_formatter.dart';
 import '../../../core/theme/app_text.dart';
-import '../../../data/models/expense.dart';
 import '../../../data/models/service_record.dart';
 import '../../../data/models/vehicle.dart';
 import '../../../data/models/vehicle_document.dart';
 import '../../providers/vehicle_provider.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/documented_progress_meter.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/document_list.dart';
-import '../../widgets/expense_summary.dart';
 import 'redact_document_screen.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/service_timeline.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/receipt_viewer.dart';
-import 'add_expense_screen.dart';
+import '../../widgets/vehicle/expenses_tab.dart';
 import '../../widgets/vehicle/vehicle_overview.dart';
 import 'add_service_screen.dart';
 import '../../widgets/icon_tile.dart';
@@ -77,7 +73,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                     children: [
                       VehicleOverview(vehicle: vehicle),
                       _ServicesTab(vehicle: vehicle),
-                      _ExpensesTab(vehicle: vehicle),
+                      ExpensesTab(vehicle: vehicle),
                       _DocumentsTab(vehicle: vehicle),
                     ],
                   ),
@@ -323,197 +319,6 @@ class _ServicesTab extends ConsumerWidget {
                   ),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// The wallet: what the car costs to run, month by month.
-class _ExpensesTab extends ConsumerWidget {
-  const _ExpensesTab({required this.vehicle});
-
-  final Vehicle vehicle;
-
-  Future<void> _open(BuildContext context, {Expense? existing}) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AddExpenseScreen(
-          vehicleId: vehicle.id,
-          existing: existing,
-        ),
-      ),
-    );
-  }
-
-  /// Deleting an expense is instant and cannot be undone, and the bin sits a
-  /// thumb's width from the row you tap to edit. Documents already ask before
-  /// deleting; this asks too, rather than being the one place a mis-tap costs
-  /// you data.
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    Expense expense,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('למחוק את ההוצאה?'),
-        content: Text(
-          '${expense.displayTitle} · ${MoneyFormatter.format(expense.amount)}',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(false),
-            child: const Text('ביטול'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(true),
-            child: const Text('מחקו'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await ref.read(expenseActionsProvider).remove(vehicle.id, expense.id);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final expensesAsync = ref.watch(vehicleExpensesProvider(vehicle.id));
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _open(context),
-        icon: const Icon(Icons.add),
-        label: const Text('הוסיפו הוצאה'),
-      ),
-      body: expensesAsync.when(
-        loading: () => const _DetailSkeleton(),
-        error: (_, __) => ErrorRetry(
-          compact: true,
-          message: 'לא הצלחנו לטעון את ההוצאות',
-          onRetry: () => ref.invalidate(vehicleExpensesProvider(vehicle.id)),
-        ),
-        data: (expenses) => ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.lg,
-            AppSpace.lg,
-            AppSpace.lg,
-            96,
-          ),
-          children: [
-            ExpenseSummary(expenses: expenses),
-            const SizedBox(height: AppSpace.xl),
-            if (expenses.isEmpty)
-              Text(
-                'רשמו תדלוק, ניקיון או חניה — וכאן תראו כמה הרכב באמת עולה '
-                'לכם בחודש. ההוצאות פרטיות ולא מוצגות לקונים.',
-                style: context.text.bodyMuted,
-              )
-            else
-              for (final month in ExpenseMonth.group(expenses)) ...[
-                _MonthHeader(month: month),
-                for (final e in expenses.where((x) =>
-                    x.date.year == month.year && x.date.month == month.month))
-                  _ExpenseRow(
-                    expense: e,
-                    onEdit: () => _open(context, existing: e),
-                    onDelete: () => _confirmDelete(context, ref, e),
-                  ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MonthHeader extends StatelessWidget {
-  const _MonthHeader({required this.month});
-
-  final ExpenseMonth month;
-
-  static const _names = [
-    'ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני',
-    'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר',
-  ];
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${_names[month.month - 1]} ${month.year}',
-                style: AppText.subtitle,
-              ),
-            ),
-            Text(MoneyFormatter.format(month.total), style: context.text.caption),
-          ],
-        ),
-      );
-}
-
-class _ExpenseRow extends StatelessWidget {
-  const _ExpenseRow({
-    required this.expense,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final Expense expense;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final perLitre = expense.pricePerLitre;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        onTap: onEdit,
-        child: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: ExpenseSummary.colorFor(expense.type, context),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(expense.displayTitle, style: AppText.bodySm),
-                  Text(
-                    [
-                      '${expense.date.day}/${expense.date.month}',
-                      if (perLitre != null)
-                        MoneyFormatter.perLitre(perLitre),
-                    ].join(' · '),
-                    style: context.text.caption,
-                  ),
-                ],
-              ),
-            ),
-            Text(MoneyFormatter.format(expense.amount), style: AppText.bodySm),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 20),
-              tooltip: 'מחקו',
-              onPressed: onDelete,
-            ),
-          ],
-        ),
       ),
     );
   }

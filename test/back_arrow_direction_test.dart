@@ -53,4 +53,17 @@ void main() {
     expect(icon.icon!.matchTextDirection, isTrue,
         reason: 'a glyph that does not mirror would point left in Hebrew');
   });
+
+  test('"go in" points the way Hebrew reads', () {
+    // `chevron_left` mirrors as well, so in an RTL row it pointed right, back
+    // where the reader came from. Sixteen rows did, until 12/2026. The month
+    // stepper is the one place that really does mean "back".
+    expect(Icons.chevron_right.matchTextDirection, isTrue);
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      if (f.path.endsWith('expenses_tab.dart')) continue;
+      expect(f.readAsStringSync(), isNot(contains('Icons.chevron_left')),
+          reason: f.path);
+    }
+  });
 }

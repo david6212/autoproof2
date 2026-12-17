@@ -5,10 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/expense.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/form_section.dart';
+
+/// Reads an amount the way people write one: `243.50`, `243,5`, `1,200`.
+/// Rounded to the shekel, which is how the app keeps money.
+int? parseShekels(String text) {
+  var t = text.trim();
+  // A comma before exactly three digits separates thousands.
+  t = t.replaceAll(RegExp(r',(?=\d{3}(\D|$))'), '').replaceAll(',', '.');
+  return double.tryParse(t)?.round();
+}
 
 /// Logs a running cost, or fixes one already logged.
 ///
@@ -49,6 +59,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   bool get _isEdit => widget.existing != null;
   bool get _isFuel => _type == ExpenseType.fuel;
 
+  /// Says what will be stored when it is not what was typed.
+  String? get _rounded {
+    final n = parseShekels(_amount.text);
+    final exact = RegExp(r'^\d+$').hasMatch(_amount.text.replaceAll(',', ''));
+    return n == null || exact ? null : 'יישמר ${MoneyFormatter.format(n)}';
+  }
+
   @override
   void dispose() {
     _amount.dispose();
@@ -69,12 +86,74 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     if (picked != null && mounted) setState(() => _date = picked);
   }
 
+  /// A refuel that says how far the car has gone also answers the question
+  /// the service reminders depend on. Only a fresh, plausible reading: a slip
+  /// of a digit here would move every reminder.
+  void _noteOdometer(int? km) {
+    final v = ref.read(vehicleProvider(widget.vehicleId)).valueOrNull;
+    if (km == null || v == null || km <= v.knownKm) return;
+    if (v.knownKm > 0 && km - v.knownKm > 20000) return;
+    if (DateTime.now().difference(_date).inDays > 30) return;
+    ref
+        .read(vehicleRepositoryProvider)
+        .updateOdometer(v.id, km)
+        // The expense is saved; this was a favour on the side.
+        .catchError((Object _) {});
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('למחוק את ההוצאה?'),
+        content: Text(
+          '${widget.existing!.displayTitle} · '
+          '${MoneyFormatter.format(widget.existing!.amount)}',
+          style: AppText.body,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('ביטול'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('מחקו'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(expenseActionsProvider)
+          .remove(widget.vehicleId, widget.existing!.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'לא הצלחנו למחוק. נסו שוב';
+      });
+    }
+  }
+
   Future<void> _save() async {
-    final amount = int.tryParse(_amount.text.replaceAll(',', ''));
+    final amount = parseShekels(_amount.text);
     if (amount == null || amount <= 0) {
       setState(() => _error = 'צריך למלא סכום');
       return;
     }
+    final litresText = _litres.text.trim().replaceAll(',', '.');
+    final litres = double.tryParse(litresText);
+    if (_isFuel &&
+        litresText.isNotEmpty &&
+        (litres == null || litres <= 0 || litres > 300)) {
+      setState(() => _error = 'בדקו את מספר הליטרים');
+      return;
+    }
+    final km = _isFuel ? int.tryParse(_km.text) : null;
 
     setState(() {
       _error = null;
@@ -87,8 +166,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       title: _title.text,
       date: _date,
       amount: amount,
-      litres: _isFuel ? double.tryParse(_litres.text) : null,
-      km: _isFuel ? int.tryParse(_km.text.replaceAll(',', '')) : null,
+      litres: _isFuel ? litres : null,
+      km: km,
       notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
       createdAt: widget.existing?.createdAt ?? DateTime.now(),
     );
@@ -99,6 +178,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         await actions.update(widget.vehicleId, expense);
       } else {
         await actions.add(widget.vehicleId, expense);
+        _noteOdometer(km);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
@@ -115,7 +195,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     final colors = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'עריכת הוצאה' : 'הוספת הוצאה')),
+      appBar: AppBar(
+        title: Text(_isEdit ? 'עריכת הוצאה' : 'הוספת הוצאה'),
+        actions: [
+          if (_isEdit)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'מחקו',
+              onPressed: _saving ? null : _delete,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
@@ -124,6 +214,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               icon: Icons.payments_outlined,
               title: 'ההוצאה',
               children: [
+                TextField(
+                  controller: _amount,
+                  autofocus: !_isEdit,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  // The point is let through. Filtering it out turned 243.50
+                  // into 24,350.
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(
+                    labelText: 'סכום (₪)',
+                    helperText: _rounded,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
                 Wrap(
                   spacing: AppSpace.sm,
                   runSpacing: AppSpace.sm,
@@ -135,13 +244,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         onSelected: (_) => setState(() => _type = t),
                       ),
                   ],
-                ),
-                const SizedBox(height: AppSpace.lg),
-                TextField(
-                  controller: _amount,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'סכום (₪)'),
                 ),
                 const SizedBox(height: AppSpace.lg),
                 DateField(date: _date, onTap: _pickDate),
@@ -177,8 +279,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   ),
                   const SizedBox(height: AppSpace.sm),
                   Text(
-                    'שני השדות לא חובה — אבל אם תמלאו אותם בכל תדלוק, נוכל לחשב '
-                    'את הצריכה האמיתית של הרכב.',
+                    'לא חובה. אם תמלאו את שניהם בכל תדלוק, נחשב צריכת דלק '
+                    'משוערת. הק"מ יעדכן גם את התזכורות לטיפול.',
                     style: context.text.caption,
                   ),
                 ],

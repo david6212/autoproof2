@@ -48,7 +48,7 @@ class EscortInviteCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_left, size: 20, color: colors.textSubtle),
+            Icon(Icons.chevron_right, size: 20, color: colors.textSubtle),
           ],
         ),
       ),

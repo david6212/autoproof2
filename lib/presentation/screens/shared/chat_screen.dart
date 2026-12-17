@@ -307,7 +307,7 @@ class _Header extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: row),
-              Icon(Icons.chevron_left_rounded,
+              Icon(Icons.chevron_right_rounded,
                   color: context.colors.textSubtle),
               const SizedBox(width: AppSpace.md),
             ],

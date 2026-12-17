@@ -306,7 +306,7 @@ class _ActionRow extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
                 : Icon(
-                  Icons.chevron_left_rounded,
+                  Icons.chevron_right_rounded,
                   color: context.colors.textSubtle,
                 ),
           ],

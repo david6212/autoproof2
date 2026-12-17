@@ -142,7 +142,7 @@ class _NoticeTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          Icon(Icons.chevron_left, color: c.textSubtle),
+          Icon(Icons.chevron_right, color: c.textSubtle),
         ],
       ),
     );

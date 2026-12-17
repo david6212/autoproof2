@@ -232,7 +232,7 @@ class _LinkRow extends StatelessWidget {
               child: Text(label,
                   style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             ),
-            Icon(Icons.chevron_left, color: context.colors.textSubtle),
+            Icon(Icons.chevron_right, color: context.colors.textSubtle),
           ],
         ),
       ),

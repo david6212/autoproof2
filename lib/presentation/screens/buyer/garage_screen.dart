@@ -169,7 +169,7 @@ class _VehicleCard extends ConsumerWidget {
                 ),
               ),
               if (vehicle.hasDocumentedHistory) const _DocumentedBadge(),
-              Icon(Icons.chevron_left, color: context.colors.textSubtle),
+              Icon(Icons.chevron_right, color: context.colors.textSubtle),
             ],
           ),
           const SizedBox(height: AppSpace.lg),

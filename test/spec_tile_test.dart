@@ -107,7 +107,7 @@ void main() {
         label: 'היסטוריית רכב רשמית',
         value: 'ק"מ בטסט, טסט, בעלויות וריקולים',
       )));
-      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
 
       await t.pumpWidget(host(RecordRow(
         icon: Icons.assignment_outlined,
@@ -115,7 +115,7 @@ void main() {
         value: 'ק"מ בטסט, טסט, בעלויות וריקולים',
         onTap: () {},
       )));
-      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     });
 
     testWidgets('the tone is carried by the disc, not by the text', (t) async {

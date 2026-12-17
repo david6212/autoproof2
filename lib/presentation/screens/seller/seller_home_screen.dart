@@ -261,7 +261,7 @@ class _ActiveListingCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_left_rounded, color: context.colors.textSubtle),
+          Icon(Icons.chevron_right_rounded, color: context.colors.textSubtle),
         ],
       ),
     );

@@ -67,7 +67,7 @@ class _Index extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_left, color: context.colors.textSubtle),
+                Icon(Icons.chevron_right, color: context.colors.textSubtle),
               ],
             ),
           ),

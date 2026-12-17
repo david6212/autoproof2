@@ -227,7 +227,7 @@ class _Option extends StatelessWidget {
           child: Text(label, style: AppText.title),
         ),
       ),
-      trailing: Icon(Icons.chevron_left, color: colors.textSubtle),
+      trailing: Icon(Icons.chevron_right, color: colors.textSubtle),
     );
   }
 }

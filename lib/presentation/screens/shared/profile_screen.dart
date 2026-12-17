@@ -723,7 +723,7 @@ class _MenuRow extends StatelessWidget {
               ),
             ),
             if (showChevron)
-              Icon(Icons.chevron_left,
+              Icon(Icons.chevron_right,
                   size: 18, color: context.colors.textSubtle),
           ],
         ),

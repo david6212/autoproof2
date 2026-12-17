@@ -183,7 +183,7 @@ class RecordRow extends StatelessWidget {
           ),
           if (onTap != null) ...[
             const SizedBox(width: AppSpace.xs),
-            Icon(Icons.chevron_left,
+            Icon(Icons.chevron_right,
                 size: 20, color: context.colors.textSubtle),
           ],
         ],

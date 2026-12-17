@@ -182,7 +182,7 @@ class _ServiceRow extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Icon(Icons.chevron_left,
+                            Icon(Icons.chevron_right,
                                 size: 14, color: colors.tealText2),
                           ],
                         ),

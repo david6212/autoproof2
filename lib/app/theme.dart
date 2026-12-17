@@ -188,6 +188,18 @@ class AppTheme {
         ),
       ),
 
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          side: WidgetStatePropertyAll(BorderSide(color: p.cardBorder)),
+          backgroundColor: WidgetStateProperty.resolveWith((s) =>
+              s.contains(WidgetState.selected) ? p.tealFill : p.surface),
+          foregroundColor: WidgetStateProperty.resolveWith((s) =>
+              s.contains(WidgetState.selected) ? p.onBrand : p.textPrimary),
+          textStyle: const WidgetStatePropertyAll(TextStyle(
+              fontFamily: 'Heebo', fontSize: 15, fontWeight: FontWeight.w600)),
+        ),
+      ),
+
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,

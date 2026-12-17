@@ -264,7 +264,7 @@ class _Choice extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpace.sm),
-            Icon(Icons.chevron_left, color: context.colors.textSubtle),
+            Icon(Icons.chevron_right, color: context.colors.textSubtle),
           ],
         ),
       );

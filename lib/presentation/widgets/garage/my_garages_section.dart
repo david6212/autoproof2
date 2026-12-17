@@ -151,7 +151,7 @@ class _PlaceCard extends ConsumerWidget {
                       Text('דרג',
                           style: AppText.bodySm
                               .copyWith(color: colors.tealText2)),
-                      Icon(Icons.chevron_left,
+                      Icon(Icons.chevron_right,
                           size: 15, color: colors.tealText2),
                     ],
                   ),

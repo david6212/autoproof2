@@ -45,30 +45,43 @@ class ExpenseRepository {
           if (e.date.year == year && e.date.month == month) e,
       ];
 
-  /// Litres per 100 km across the refuels that recorded an odometer reading.
+  /// Litres per 100 km, over the stretches that were fully written down.
   ///
-  /// Returns null below two such refuels: consumption is a difference between
-  /// two fill-ups, so one is not a measurement. Partial fills make this an
-  /// estimate rather than a number to argue with, which is why the UI labels
-  /// it "ממוצע משוער".
+  /// A stretch runs from one odometer reading to the next, and burns the
+  /// litres put in after the first. A refuel with no odometer still counts its
+  /// litres; a refuel with no litres makes the stretch around it unknowable,
+  /// so that stretch is dropped rather than read as a car that drove for free.
+  ///
+  /// Null when no stretch is complete. Partial fills make this an estimate,
+  /// which is why the UI labels it one.
   static double? consumptionPer100Km(List<Expense> all) {
     final fills = [
       for (final e in all)
-        if (e.type == ExpenseType.fuel && e.km != null && e.litres != null) e,
-    ]..sort((a, b) => a.km!.compareTo(b.km!));
-    if (fills.length < 2) return null;
+        if (e.type == ExpenseType.fuel) e,
+    ]..sort((a, b) {
+        final byDate = a.date.compareTo(b.date);
+        return byDate != 0 ? byDate : (a.km ?? 0).compareTo(b.km ?? 0);
+      });
 
-    final distance = fills.last.km! - fills.first.km!;
-    if (distance <= 0) return null;
-
-    // The first fill-up's litres went into the tank before the distance was
-    // driven, so they are not part of what the distance consumed.
-    var litres = 0.0;
-    for (var i = 1; i < fills.length; i++) {
-      litres += fills[i].litres!;
+    int? from;
+    var pending = 0.0, litres = 0.0;
+    var distance = 0;
+    for (final f in fills) {
+      final l = f.litres, km = f.km;
+      if (l == null || l <= 0) {
+        from = km;
+        pending = 0;
+        continue;
+      }
+      pending += l;
+      if (km == null) continue;
+      if (from != null && km > from) {
+        distance += km - from;
+        litres += pending;
+      }
+      from = km;
+      pending = 0;
     }
-    if (litres <= 0) return null;
-
-    return litres / distance * 100;
+    return distance == 0 ? null : litres / distance * 100;
   }
 }
