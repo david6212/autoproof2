@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_text.dart';
 import '../../data/models/message_model.dart';
 import 'message_ticks.dart';
 
@@ -13,6 +16,8 @@ class ChatBubble extends StatelessWidget {
     required this.isMine,
     required this.time,
     this.status,
+    this.follows = false,
+    this.onLongPress,
   });
 
   final String text;
@@ -23,6 +28,12 @@ class ChatBubble extends StatelessWidget {
   /// would be reporting back something you did yourself.
   final MessageStatus? status;
 
+  /// Whether the message above is from the same person, the same day. The
+  /// bubble then sits close to it, so a run of messages reads as one turn.
+  final bool follows;
+
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) {
     // tealFill, not teal: white text on the identity green is 3.96:1.
@@ -31,48 +42,53 @@ class ChatBubble extends StatelessWidget {
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isMine ? 20 : 6),
-            bottomRight: Radius.circular(isMine ? 6 : 20),
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: Container(
+          constraints: BoxConstraints(
+            // Capped for a desktop window, where three quarters is a paragraph
+            // too wide to read.
+            maxWidth: math.min(MediaQuery.sizeOf(context).width * 0.78, 460),
           ),
-          border: isMine
-              ? null
-              : Border.all(color: context.colors.cardBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text, style: TextStyle(color: fg, fontSize: 15)),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  time,
-                  style: TextStyle(
-                    color: isMine
-                        ? MessageTicks.onBubble(context)
-                        : context.colors.textSubtle,
-                    fontSize: 9.5,
-                  ),
-                ),
-                if (isMine && status != null) ...[
-                  const SizedBox(width: 4),
-                  MessageTicks(status: status!),
-                ],
-              ],
+          margin: EdgeInsets.fromLTRB(12, follows ? 2 : 8, 12, 2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(20),
+              topRight: const Radius.circular(20),
+              bottomLeft: Radius.circular(isMine ? 20 : 6),
+              bottomRight: Radius.circular(isMine ? 6 : 20),
             ),
-          ],
+            border:
+                isMine ? null : Border.all(color: context.colors.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text, style: AppText.body.copyWith(color: fg, height: 1.4)),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(
+                      color:
+                          isMine
+                              ? MessageTicks.onBubble(context)
+                              : context.colors.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (isMine && status != null) ...[
+                    const SizedBox(width: 4),
+                    MessageTicks(status: status!),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

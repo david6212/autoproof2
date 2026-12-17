@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../core/utils/chat_dates.dart';
 import '../../../data/models/chat_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
@@ -40,7 +41,7 @@ class ChatListScreen extends ConsumerWidget {
                   padding: EdgeInsets.only(bottom: navClearance(context)),
                   child: const GuestPromptView(
                     icon: Icons.chat_bubble_outline,
-                    title: 'שוחח עם המוכרים',
+                    title: 'שיחות עם מוכרים וקונים',
                     body: 'התחברו כדי לפתוח שיחות עם בעלי הרכבים.',
                   ),
                 )
@@ -155,17 +156,19 @@ class _ChatTile extends StatelessWidget {
   final String me;
   final VoidCallback onHide;
 
-  String _time(DateTime? d) {
-    if (d == null) return '';
-    final hh = d.hour.toString().padLeft(2, '0');
-    final mm = d.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+  /// The last message, and whose it was: without it "כן, מחר בחמש" does not
+  /// say which side agreed.
+  String get _preview {
+    if (chat.lastMessage.isEmpty) return 'עוד לא נשלחה הודעה';
+    return chat.lastSenderId == me
+        ? 'אתם: ${chat.lastMessage}'
+        : chat.lastMessage;
   }
 
   @override
   Widget build(BuildContext context) {
     final isSeller = me == chat.sellerId;
-    final title = isSeller ? 'קונה מתעניין' : 'מוכר';
+    final role = isSeller ? 'קונה מתעניין' : 'מוכר';
     final unread = chat.isUnreadFor(me);
 
     return AppCard(
@@ -205,17 +208,23 @@ class _ChatTile extends StatelessWidget {
                 // establishes anyone's identity or ownership. The seller-type
                 // badge on the listing is where classification belongs, with
                 // words attached.
+                //
+                // The car leads (12/2026). Every row a buyer had read "מוכר"
+                // and the car's name was not on the list at all, so three
+                // conversations could only be told apart by opening them.
                 Text(
-                  title,
+                  chat.carTitle.isEmpty ? role : chat.carTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.subtitle.copyWith(
                     fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
                   ),
                 ),
+                if (chat.carTitle.isNotEmpty)
+                  Text(role, style: context.text.micro),
                 const SizedBox(height: AppSpace.xxs),
                 Text(
-                  chat.lastMessage.isEmpty ? chat.carTitle : chat.lastMessage,
+                  _preview,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.bodySm.copyWith(
@@ -233,7 +242,12 @@ class _ChatTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(_time(chat.lastMessageAt), style: context.text.micro),
+              Text(
+                chat.lastMessageAt == null
+                    ? ''
+                    : ChatDates.stamp(chat.lastMessageAt!),
+                style: context.text.micro,
+              ),
               if (unread) ...[
                 const SizedBox(height: AppSpace.xs + 1),
                 Semantics(

@@ -1,17 +1,24 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_palette.dart';
+import '../../../app/router.dart' show popOrHome;
 import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/app_dimens.dart';
+import '../../../core/theme/app_palette.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/utils/chat_dates.dart';
+import '../../../data/models/car_model.dart';
 import '../../../data/models/chat_model.dart';
+import '../../../data/models/message_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cars_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/chat_bubble_widget.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/icon_tile.dart';
-import '../../../core/theme/app_dimens.dart';
-import '../../../core/theme/app_text.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.chatId});
@@ -24,6 +31,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
   final _scroll = ScrollController();
 
   @override
@@ -39,6 +47,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -47,26 +56,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _controller.text;
     if (text.trim().isEmpty) return;
     _controller.clear();
-    await ref.read(sendMessageProvider).call(widget.chatId, text);
-    _scrollToBottom();
-  }
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
+    // The list runs from the bottom up, so zero is the newest message.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    try {
+      await ref.read(sendMessageProvider).call(widget.chatId, text);
+    } catch (_) {
+      if (!mounted) return;
+      // Give the words back. They used to be gone: the field was cleared, the
+      // write refused, and nothing on screen said either thing.
+      if (_controller.text.isEmpty) {
+        _controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
         );
       }
-    });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ההודעה לא נשלחה. נסו שוב.')),
+      );
+    }
   }
 
-  String _time(DateTime d) {
-    final hh = d.hour.toString().padLeft(2, '0');
-    final mm = d.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+  /// Puts a suggestion in the field, unsent: it is a start, and the person
+  /// decides whether it is what they want to say.
+  void _suggest(String text) {
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
   }
 
   @override
@@ -84,24 +101,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home');
-            }
-          },
+          tooltip: 'חזרה',
+          onPressed: () => popOrHome(context),
         ),
-        title: chatAsync.when(
-          data: (chat) => _Header(chat: chat, me: me),
-          loading: () => const Text(AppStrings.appName),
-          // Deliberately no retry: this is only the app-bar title, and the
-          // message list below carries the real failure and the real button.
-          // Two retries for one failed load would be one too many.
-          error: (_, __) => const Text(AppStrings.appName),
-        ),
+        // No retry on a failure: this is only the title, and the message list
+        // below carries the real failure and the real button.
+        title: chat == null
+            ? const Text(AppStrings.appName)
+            : _Header(chat: chat, me: me),
       ),
       body: SafeArea(
         child: Column(
@@ -110,45 +120,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(
               child: messagesAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error:
-                    (_, __) => ErrorRetry(
-                      message: 'לא הצלחנו לטעון את ההודעות',
-                      onRetry:
-                          () => ref.invalidate(messagesProvider(widget.chatId)),
-                    ),
-                data: (messages) {
-                  if (messages.isEmpty) return const _EmptyChat();
-                  _scrollToBottom();
-                  return ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: messages.length,
-                    itemBuilder: (context, i) {
-                      final m = messages[i];
-                      final mine = m.senderId == me;
-                      return ChatBubble(
-                        text: m.text,
-                        isMine: mine,
-                        time: _time(m.createdAt),
-                        // Computed from the chat's own lastRead/deliveredAt
-                        // stamps rather than stored per message: the same two
-                        // fields already answer it for every message at once,
-                        // so a conversation costs no extra reads and no extra
-                        // writes to show its ticks.
-                        status:
-                            mine && chat != null
-                                ? chat.statusOf(
-                                  m.createdAt,
-                                  chat.otherParticipant(me),
-                                )
-                                : null,
-                      );
-                    },
-                  );
-                },
+                error: (_, __) => ErrorRetry(
+                  message: 'לא הצלחנו לטעון את ההודעות',
+                  onRetry: () =>
+                      ref.invalidate(messagesProvider(widget.chatId)),
+                ),
+                data: (messages) => messages.isEmpty
+                    ? _EmptyChat(
+                        isSeller: chat != null && chat.sellerId == me,
+                        onSuggest: _suggest,
+                      )
+                    : _Thread(
+                        messages: messages,
+                        chat: chat,
+                        me: me,
+                        controller: _scroll,
+                      ),
               ),
             ),
-            _InputBar(controller: _controller, onSend: _send),
+            _InputBar(controller: _controller, focus: _focus, onSend: _send),
           ],
         ),
       ),
@@ -156,32 +146,174 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.chat, required this.me});
+/// The messages, newest at the bottom, with a line wherever the day changes.
+class _Thread extends StatelessWidget {
+  const _Thread({
+    required this.messages,
+    required this.chat,
+    required this.me,
+    required this.controller,
+  });
+
+  final List<MessageModel> messages;
   final ChatModel? chat;
   final String me;
+  final ScrollController controller;
+
+  Future<void> _copy(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('ההודעה הועתקה')));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isSeller = chat != null && me == chat!.sellerId;
-    final title = isSeller ? 'קונה מתעניין' : 'מוכר';
-    // No tick beside the title. Next to a person it reads "verified
+    // Reversed, so a conversation opens on its last message. It used to open
+    // on the first and animate down, on every rebuild — which also pulled
+    // anybody reading back up the thread down to the end again.
+    return ListView.builder(
+      controller: controller,
+      reverse: true,
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      itemCount: messages.length,
+      itemBuilder: (context, fromEnd) {
+        final i = messages.length - 1 - fromEnd;
+        final m = messages[i];
+        final mine = m.senderId == me;
+        final newDay = i == 0 ||
+            !ChatDates.sameDay(messages[i - 1].createdAt, m.createdAt);
+        final follows = !newDay && messages[i - 1].senderId == m.senderId;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (newDay) _DayLine(ChatDates.day(m.createdAt)),
+            ChatBubble(
+              text: m.text,
+              isMine: mine,
+              time: ChatDates.time(m.createdAt),
+              follows: follows,
+              onLongPress: () => _copy(context, m.text),
+              // Computed from the chat's own lastRead/deliveredAt stamps
+              // rather than stored per message: the same two fields already
+              // answer it for every message at once, so a conversation costs
+              // no extra writes to show its ticks.
+              status: mine && chat != null
+                  ? chat!.statusOf(m.createdAt, chat!.otherParticipant(me))
+                  : null,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DayLine extends StatelessWidget {
+  const _DayLine(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md,
+          vertical: AppSpace.xs,
+        ),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: context.colors.cardBorder),
+        ),
+        child: Text(label, style: context.text.caption),
+      ),
+    );
+  }
+}
+
+/// Which car this is about, and who is on the other side. Tapping it goes to
+/// the listing.
+class _Header extends ConsumerWidget {
+  const _Header({required this.chat, required this.me});
+  final ChatModel chat;
+  final String me;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // No tick beside the role. Next to a person it reads "verified
     // seller", which the app does not claim (the chat list dropped it for
-    // the same reason). It was also white on what is now a light bar.
-    // The car name was tealLight on that bar too — about 1.1:1, invisible.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    // the same reason).
+    final role = me == chat.sellerId ? 'קונה מתעניין' : 'מוכר';
+    final car = ref.watch(carByIdProvider(chat.carId)).valueOrNull;
+    // Whether the car is still there to talk about, when it no longer is.
+    final state = switch (car?.status) {
+      CarStatus.sold => ' · הרכב נמכר',
+      CarStatus.removed => ' · המודעה הוסרה',
+      _ => '',
+    };
+    const fallback = IconTile(icon: Icons.directions_car_rounded, size: 40);
+
+    final row = Row(
       children: [
-        Text(title, style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
-        if (chat != null && chat!.carTitle.isNotEmpty)
-          Text(
-            chat!.carTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.caption,
+        chat.carPhoto.isEmpty
+            ? fallback
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: CachedNetworkImage(
+                  imageUrl: chat.carPhoto,
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => fallback,
+                ),
+              ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                chat.carTitle.isEmpty ? role : chat.carTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.subtitle.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                '$role$state',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.caption,
+              ),
+            ],
           ),
+        ),
       ],
+    );
+
+    // Expired or erased: there is no page to go to.
+    if (car == null) return row;
+    return Semantics(
+      button: true,
+      hint: 'מעבר למודעה',
+      child: InkWell(
+        onTap: () => context.push('/car/${chat.carId}'),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          child: Row(
+            children: [
+              Expanded(child: row),
+              Icon(Icons.chevron_left_rounded,
+                  color: context.colors.textSubtle),
+              const SizedBox(width: AppSpace.md),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -233,34 +365,84 @@ class _InfoBanner extends StatelessWidget {
 }
 
 class _EmptyChat extends StatelessWidget {
-  const _EmptyChat();
+  const _EmptyChat({required this.isSeller, required this.onSuggest});
+
+  final bool isSeller;
+  final ValueChanged<String> onSuggest;
+
+  /// What a buyer needs to know before travelling to see a car.
+  static const _openers = [
+    'היי, הרכב עדיין זמין?',
+    'מתי אפשר לבוא לראות את הרכב?',
+    'אפשר לראות תיעוד של הטיפולים?',
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const HeroIcon(icon: Icons.chat_bubble_outline_rounded),
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            'שלחו הודעה ראשונה למוכר',
-            style: AppText.title.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ],
+      // Scrolls, because the keyboard takes half of the space it stands in.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          children: [
+            const HeroIcon(icon: Icons.chat_bubble_outline_rounded),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              isSeller ? 'עוד לא נשלחה הודעה' : 'מה תרצו לשאול את המוכר?',
+              textAlign: TextAlign.center,
+              style: AppText.title.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              isSeller
+                  ? 'הקונה פתח את השיחה ועוד לא כתב. אפשר לכתוב ראשונים.'
+                  : 'בחרו שאלה כהתחלה, או כתבו משלכם. שום דבר לא נשלח עד '
+                      'שתלחצו על שליחה.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmMuted,
+            ),
+            if (!isSeller) ...[
+              const SizedBox(height: AppSpace.lg),
+              for (final q in _openers)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.lg,
+                        vertical: AppSpace.md,
+                      ),
+                    ),
+                    onPressed: () => onSuggest(q),
+                    child: Text(q, textAlign: TextAlign.center),
+                  ),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _InputBar extends StatelessWidget {
-  const _InputBar({required this.controller, required this.onSend});
+  const _InputBar({
+    required this.controller,
+    required this.focus,
+    required this.onSend,
+  });
+
+  /// The ceiling `firestore.rules` puts on a message. Past it the write is
+  /// refused, so the field stops there rather than accept a lost message.
+  static const _maxLength = 2000;
 
   static final _pill = OutlineInputBorder(
     borderRadius: BorderRadius.circular(24),
     borderSide: BorderSide.none,
   );
   final TextEditingController controller;
+  final FocusNode focus;
   final VoidCallback onSend;
 
   @override
@@ -277,11 +459,21 @@ class _InputBar extends StatelessWidget {
         border: Border(top: BorderSide(color: context.colors.cardBorder)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: TextField(
               controller: controller,
+              focusNode: focus,
+              // Grows with the text. `text` and not `multiline`, so the
+              // keyboard's action key still sends.
+              minLines: 1,
+              maxLines: 5,
+              keyboardType: TextInputType.text,
               textInputAction: TextInputAction.send,
+              inputFormatters: [LengthLimitingTextInputFormatter(_maxLength)],
+              // Keeps the keyboard up for the next message.
+              onEditingComplete: () {},
               onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
                 hintText: 'הקלידו הודעה…',
@@ -289,7 +481,7 @@ class _InputBar extends StatelessWidget {
                 fillColor: context.colors.background,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 10,
+                  vertical: 12,
                 ),
                 // Every state, not just `border`: the theme's enabled and
                 // focused borders would otherwise draw inside the pill.
@@ -299,16 +491,19 @@ class _InputBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            tooltip: 'שליחה',
-            style: IconButton.styleFrom(
-              backgroundColor: context.colors.tealFill,
-              foregroundColor: context.colors.onBrand,
-              fixedSize: const Size(48, 48),
+          const SizedBox(width: AppSpace.sm),
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, value, _) => IconButton.filled(
+              tooltip: 'שליחה',
+              style: IconButton.styleFrom(
+                backgroundColor: context.colors.tealFill,
+                foregroundColor: context.colors.onBrand,
+                fixedSize: const Size(48, 48),
+              ),
+              icon: const Icon(Icons.send_rounded),
+              onPressed: value.text.trim().isEmpty ? null : onSend,
             ),
-            icon: const Icon(Icons.send_rounded),
-            onPressed: onSend,
           ),
         ],
       ),

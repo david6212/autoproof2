@@ -88,9 +88,13 @@ final markDeliveredProvider = FutureProvider<void>((ref) async {
   }
 });
 
+///
+/// Live, because the ticks are read off it. It was fetched once per visit, so
+/// a message read while the sender was looking stayed on one tick until they
+/// left the conversation and came back.
 final chatProvider =
-    FutureProvider.family<ChatModel?, String>((ref, chatId) async {
-  return ref.watch(chatRepositoryProvider).getChat(chatId);
+    StreamProvider.autoDispose.family<ChatModel?, String>((ref, chatId) {
+  return ref.watch(chatRepositoryProvider).streamChat(chatId);
 });
 
 /// Live messages for a given chatId.

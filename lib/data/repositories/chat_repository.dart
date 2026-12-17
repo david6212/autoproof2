@@ -50,11 +50,11 @@ class ChatRepository {
     return chat;
   }
 
-  Future<ChatModel?> getChat(String chatId) async {
-    final snap = await _chats.doc(chatId).get();
-    if (!snap.exists || snap.data() == null) return null;
-    return ChatModel.fromFirestore(snap.data()!, chatId);
-  }
+  Stream<ChatModel?> streamChat(String chatId) =>
+      _chats.doc(chatId).snapshots().map((snap) {
+        final data = snap.data();
+        return data == null ? null : ChatModel.fromFirestore(data, chatId);
+      });
 
   Stream<List<MessageModel>> streamMessages(String chatId) {
     return _messages(chatId)
@@ -71,11 +71,15 @@ class ChatRepository {
     required String text,
   }) async {
     final now = DateTime.now();
-    await _messages(chatId).add(
+    // Together or not at all. Two writes could leave a message in the thread
+    // that the list, and the other side's unread mark, never heard about.
+    final batch = _db.batch();
+    batch.set(
+      _messages(chatId).doc(),
       MessageModel(id: '', senderId: senderId, text: text, createdAt: now)
           .toFirestore(),
     );
-    await _chats.doc(chatId).update({
+    batch.update(_chats.doc(chatId), {
       'lastMessage': text,
       'lastMessageAt': now,
       'lastSenderId': senderId,
@@ -83,6 +87,7 @@ class ChatRepository {
       // message come back as an unread notification.
       'lastRead.$senderId': now,
     });
+    await batch.commit();
   }
 
   /// Records that [uid] has seen everything in the chat. Best-effort — a
