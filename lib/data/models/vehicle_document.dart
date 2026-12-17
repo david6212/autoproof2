@@ -14,7 +14,7 @@ extension DocumentTypeX on DocumentType {
         DocumentType.inspectionReport => 'דוח בדיקה',
         DocumentType.purchaseContract => 'חוזה קנייה',
         DocumentType.receipt => 'חשבונית',
-        DocumentType.other => 'מסמך',
+        DocumentType.other => 'מסמך אחר',
       };
 
   /// Whether this kind of document routinely carries the owner's personal

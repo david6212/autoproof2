@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/utils/document_redactor.dart';
@@ -14,13 +13,15 @@ import '../../widgets/error_retry.dart';
 import '../../widgets/document_list.dart';
 import 'redact_document_screen.dart';
 import '../../widgets/primary_button_widget.dart';
+import '../../widgets/icon_tile.dart';
+import '../../widgets/pick_photo.dart';
+import '../../widgets/vehicle/documents_view.dart';
 import '../../widgets/vehicle/service_history_view.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/receipt_viewer.dart';
 import '../../widgets/vehicle/expenses_tab.dart';
 import '../../widgets/vehicle/vehicle_overview.dart';
 import 'add_service_screen.dart';
-import '../../widgets/icon_tile.dart';
 
 /// The passport itself — one car, everything known about it.
 ///
@@ -322,43 +323,12 @@ class _DocumentsTab extends ConsumerStatefulWidget {
 class _DocumentsTabState extends ConsumerState<_DocumentsTab> {
   bool _uploading = false;
 
-  Future<void> _add() async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (picked == null || !mounted) return;
-
-    final type = await showModalBottomSheet<DocumentType>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(AppSpace.lg),
-              child: Text('איזה מסמך זה?', style: AppText.subtitle),
-            ),
-            for (final t in DocumentType.values)
-              ListTile(
-                title: Text(t.label),
-                subtitle: t.carriesPersonalData
-                    ? const Text('כולל לרוב פרטים אישיים')
-                    : null,
-                onTap: () => Navigator.of(c).pop(t),
-              ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _add([DocumentType? chosen]) async {
+    final type = chosen ?? await _askType();
     if (type == null || !mounted) return;
 
-    final bytes = await picked.readAsBytes();
-
-    // Reading a phone photo off disk is not instant, and `ref` throws once the
-    // widget is gone. The try/catch below would swallow that into "העלאת
-    // המסמך נכשלה" and then not even show it — an upload that silently did
-    // not happen, which is the exact thing this screen was just fixed to stop
-    // doing.
-    if (!mounted) return;
+    final bytes = await pickPhoto(context, cameraLabel: 'צלמו את המסמך');
+    if (bytes == null || !mounted) return;
 
     // Nothing reaches the repository without passing through here. The
     // redactor is what strips the EXIF block and burns in whatever the owner
@@ -371,24 +341,74 @@ class _DocumentsTabState extends ConsumerState<_DocumentsTab> {
     );
     if (redacted == null || !mounted) return;
 
+    // "Other" says nothing in a list, so that one is asked for a name. The
+    // rest start as their kind and can be renamed.
+    final name =
+        type == DocumentType.other ? await askDocumentName(context) : null;
+    if (!mounted) return;
+
     setState(() => _uploading = true);
 
     try {
-      await ref.read(documentActionsProvider).save(
+      final id = await ref.read(documentActionsProvider).save(
             vehicleId: widget.vehicle.id,
             redacted: redacted,
             type: type,
-            title: type.label,
+            title: name ?? type.label,
           );
+      _say(id == null
+          ? 'לא הצלחנו לשמור את המסמך. נסו שוב'
+          : 'המסמך נשמר, ורק אתם רואים אותו');
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('העלאת המסמך נכשלה')),
-        );
-      }
+      _say('לא הצלחנו לשמור את המסמך. נסו שוב');
     }
     if (mounted) setState(() => _uploading = false);
   }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Runs a change and says so when it did not happen. An owner who turned a
+  /// licence private has to know if it is still on show.
+  Future<void> _try(Future<void> Function() change, String failed) async {
+    try {
+      await change();
+    } catch (_) {
+      _say(failed);
+    }
+  }
+
+  Future<DocumentType?> _askType() => showModalBottomSheet<DocumentType>(
+        context: context,
+        isScrollControlled: true,
+        builder: (c) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: AppSpace.lg),
+                const Text('איזה מסמך זה?', style: AppText.subtitle),
+                const SizedBox(height: AppSpace.xs),
+                Text('צילום או צילום מסך. קובץ PDF עדיין לא נתמך.',
+                    style: context.text.caption),
+                const SizedBox(height: AppSpace.sm),
+                for (final t in DocumentType.values)
+                  ListTile(
+                    leading: IconTile(icon: documentIcon(t), size: 36),
+                    title: Text(t.label),
+                    subtitle: t.carriesPersonalData
+                        ? const Text('כולל לרוב פרטים אישיים')
+                        : null,
+                    onTap: () => Navigator.of(c).pop(t),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -401,7 +421,7 @@ class _DocumentsTabState extends ConsumerState<_DocumentsTab> {
       // this is the one upload in the app that works without the Blaze plan.
       // Service receipts and listing photos still wait for a bucket.
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _uploading ? null : _add,
+        onPressed: _uploading ? null : () => _add(),
         icon: _uploading
             ? const SizedBox(
                 width: 18,
@@ -419,38 +439,25 @@ class _DocumentsTabState extends ConsumerState<_DocumentsTab> {
           onRetry: () =>
               ref.invalidate(vehicleDocumentsProvider(widget.vehicle.id)),
         ),
-        data: (documents) => ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.lg,
-            AppSpace.lg,
-            AppSpace.lg,
-            96,
+        data: (documents) => DocumentsView(
+          vehicleId: widget.vehicle.id,
+          isListed: widget.vehicle.isListed,
+          documents: documents,
+          onAdd: _uploading ? null : _add,
+          onToggleShare: (doc, shared) => _try(
+            () => actions.setShared(widget.vehicle.id, doc.id, shared),
+            shared
+                ? 'לא הצלחנו להציג את המסמך. הוא נשאר פרטי'
+                : 'לא הצלחנו להסתיר את המסמך. הוא עדיין מסומן להצגה',
           ),
-          children: [
-            Text(
-              'כל מסמך שתעלו נשמר פרטי. תוכלו לבחור, לכל מסמך בנפרד, '
-              'אם להציג אותו לקונים כשהרכב מפורסם למכירה.',
-              style: context.text.bodyMuted,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              'לפני שמסמך נשמר תוכלו להשחיר בו פרטים — מספר תעודת '
-              'זהות, כתובת. מה שתסמנו נמחק מהתמונה עצמה, ונתוני המיקום '
-              'של הצילום מוסרים תמיד.',
-              style: context.text.micro,
-            ),
-            const SizedBox(height: AppSpace.lg),
-            if (documents.isEmpty)
-              Text('עוד לא הועלו מסמכים', style: context.text.caption)
-            else
-              DocumentList(
-                vehicleId: widget.vehicle.id,
-                documents: documents,
-                onToggleShare: (doc, shared) =>
-                    actions.setShared(widget.vehicle.id, doc.id, shared),
-                onDelete: (doc) => actions.remove(widget.vehicle.id, doc),
-              ),
-          ],
+          onRename: (doc, title) => _try(
+            () => actions.rename(widget.vehicle.id, doc.id, title),
+            'לא הצלחנו לשנות את השם',
+          ),
+          onDelete: (doc) => _try(
+            () => actions.remove(widget.vehicle.id, doc),
+            'לא הצלחנו למחוק את המסמך',
+          ),
         ),
       ),
     );

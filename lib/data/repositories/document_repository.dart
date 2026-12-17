@@ -86,9 +86,9 @@ class DocumentRepository {
   /// carries its EXIF block and whatever the owner meant to paint over. The
   /// size check is a backstop, not the mechanism.
   ///
-  /// The file is written BEFORE the record. A record with no file shows as a
-  /// broken row; a file with no record is invisible and unreachable, and the
-  /// next upload's cleanup would not know to remove it.
+  /// The file and the record go in together or not at all. As two writes, a
+  /// connection lost between them left either a row with nothing behind it or
+  /// a scan of somebody's licence that no screen could reach to delete.
   Future<String> saveDocument({
     required String uid,
     required String vehicleId,
@@ -103,7 +103,8 @@ class DocumentRepository {
 
     final docRef = _documents(vehicleId).doc();
 
-    await _blob(vehicleId, docRef.id).set({
+    final batch = _db.batch();
+    batch.set(_blob(vehicleId, docRef.id), {
       'bytes': Blob(redacted.bytes),
       'width': redacted.width,
       'height': redacted.height,
@@ -120,7 +121,8 @@ class DocumentRepository {
       uploadedAt: DateTime.now(),
       redactedAreas: redacted.boxCount,
     );
-    await docRef.set(document.toFirestore());
+    batch.set(docRef, document.toFirestore());
+    await batch.commit();
     return docRef.id;
   }
 
@@ -138,13 +140,15 @@ class DocumentRepository {
 
   /// Deletes the record **and the file**.
   ///
-  /// The file first: a record whose blob survived would leave the image
-  /// readable to anyone who knew the path, and deleting a Firestore document
+  /// In one batch: a record whose blob survived would leave the image
+  /// stored with no way to reach it, and deleting a Firestore document
   /// does not touch its subcollections. That is a rule of the database, not an
   /// oversight, and it is the reason this method exists rather than a plain
   /// `.delete()` at the call site.
   Future<void> deleteDocument(String vehicleId, VehicleDocument document) async {
-    await _blob(vehicleId, document.id).delete();
-    await _documents(vehicleId).doc(document.id).delete();
+    final batch = _db.batch()
+      ..delete(_blob(vehicleId, document.id))
+      ..delete(_documents(vehicleId).doc(document.id));
+    await batch.commit();
   }
 }

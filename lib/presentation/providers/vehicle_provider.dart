@@ -509,6 +509,9 @@ class DocumentActions {
           .read(documentRepositoryProvider)
           .setShared(vehicleId, documentId, shared);
 
+  Future<void> rename(String vehicleId, String documentId, String title) =>
+      _ref.read(documentRepositoryProvider).rename(vehicleId, documentId, title);
+
   Future<void> remove(String vehicleId, VehicleDocument document) =>
       _ref.read(documentRepositoryProvider).deleteDocument(vehicleId, document);
 }

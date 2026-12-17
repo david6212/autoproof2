@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
@@ -19,6 +17,7 @@ import '../../providers/place_provider.dart';
 import '../../widgets/garage/garage_name_field.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/form_section.dart';
+import '../../widgets/pick_photo.dart';
 
 /// Adds one record to a vehicle's permanent history.
 ///
@@ -99,46 +98,9 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   }
 
   Future<void> _pickReceipt() async {
-    // The web has one file dialog, and a phone's browser already offers the
-    // camera inside it.
-    var source = ImageSource.gallery;
-    if (!kIsWeb) {
-      final chosen = await showModalBottomSheet<ImageSource>(
-        context: context,
-        builder: (c) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('צלמו את הקבלה'),
-                onTap: () => Navigator.of(c).pop(ImageSource.camera),
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('בחרו מהגלריה'),
-                onTap: () => Navigator.of(c).pop(ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (chosen == null) return;
-      source = chosen;
-    }
-
-    final Uint8List bytes;
-    try {
-      final picked =
-          await ImagePicker().pickImage(source: source, imageQuality: 70);
-      if (picked == null) return;
-      bytes = await picked.readAsBytes();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('לא הצלחנו לפתוח את התמונה')));
-      return;
-    }
+    final bytes =
+        await pickPhoto(context, cameraLabel: 'צלמו את הקבלה', quality: 70);
+    if (bytes == null) return;
     if (!mounted) return;
     setState(() {
       _receipt = bytes;

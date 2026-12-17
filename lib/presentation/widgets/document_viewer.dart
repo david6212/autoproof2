@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_dimens.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models/vehicle_document.dart';
 import '../providers/vehicle_provider.dart';
@@ -112,7 +111,7 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                       ? 'אזור אחד הושחר במסמך הזה לפני השמירה.'
                       : '${doc.redactedAreas} אזורים הושחרו במסמך הזה לפני השמירה.',
                   textAlign: TextAlign.center,
-                  style: AppText.bodySm.copyWith(color: context.colors.textSubtle),
+                  style: AppText.bodySm.copyWith(color: Colors.white70),
                 ),
               ),
           ],
