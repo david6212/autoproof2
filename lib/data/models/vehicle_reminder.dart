@@ -1,3 +1,4 @@
+import '../../core/utils/car_due.dart';
 import '../../core/utils/insurance_renewal.dart';
 
 enum ReminderType { test, insurance, timingBelt, serviceKm, custom }
@@ -73,10 +74,12 @@ class VehicleReminder {
     if (isDone) return false;
     final days = daysUntilDue;
     if (days == null) return false;
-    final lead =
-        type == ReminderType.insurance ? InsuranceRenewal.leadDays : 21;
-    return days <= lead;
+    return days <= leadDays;
   }
+
+  int get leadDays => type == ReminderType.insurance
+      ? InsuranceRenewal.leadDays
+      : CarDue.defaultLeadDays;
 
   factory VehicleReminder.fromFirestore(Map<String, dynamic> data, String id) {
     return VehicleReminder(

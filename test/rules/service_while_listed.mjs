@@ -170,6 +170,28 @@ try {
   record('a price edit on a listed car still goes through', false, e.message);
 }
 
+// The service interval and the odometer reading, as `setServicePlan` and
+// `updateOdometer` write them: the owner's to set, and nobody else's.
+await seed();
+const plan = (db) => setDoc(doc(db, 'vehicles', VEHICLE), {
+  serviceEveryKm: 15000,
+  serviceEveryMonths: 12,
+  odometerKm: 97000,
+  odometerAt: NEW_SERVICE,
+}, { merge: true });
+for (const [name, check] of [
+  ['the owner can save a service interval', () => assertSucceeds(plan(mine))],
+  ['a stranger cannot', () => assertFails(
+    plan(env.authenticatedContext('someone-else').firestore()))],
+]) {
+  try {
+    await check();
+    record(name, true);
+  } catch (e) {
+    record(name, false, e.message);
+  }
+}
+
 await env.cleanup();
 
 const failed = results.filter((r) => !r.ok);

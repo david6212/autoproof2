@@ -42,6 +42,8 @@ import '../presentation/screens/seller/create_listing_screen.dart';
 import '../presentation/screens/seller/my_listing_screen.dart';
 // Shared
 import '../presentation/screens/shared/chat_list_screen.dart';
+import '../core/guide/car_guide.dart' show Drive;
+import '../presentation/screens/shared/car_guide_screen.dart';
 import '../presentation/screens/shared/chat_screen.dart';
 import '../presentation/screens/shared/profile_screen.dart';
 import '../presentation/screens/shared/about_screen.dart';
@@ -247,6 +249,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // Passport screens (no TabBar — pushed, with a back arrow)
       GoRoute(path: '/garage/add', builder: (c, s) => const AddVehicleScreen()),
+      // General reading about dashboards and services; needs no account.
+      GoRoute(
+        path: '/car-guide',
+        builder: (c, s) => CarGuideScreen(drive: s.extra as Drive?),
+      ),
       GoRoute(
         path: '/vehicle/:id',
         builder:

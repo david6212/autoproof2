@@ -132,6 +132,19 @@ class Vehicle {
   /// owner as "no recalls" — the one wrong answer this field can give.
   final int openRecallCount;
 
+  /// The maker's service interval, copied by the owner from the car's book.
+  /// Either, both or neither. See `CarDue.nextService`.
+  final int? serviceEveryKm;
+  final int? serviceEveryMonths;
+
+  /// An odometer reading typed between services.
+  ///
+  /// Kept apart from [currentKm], which service records and the listing check
+  /// are measured against: a slip of a digit here must not refuse the next
+  /// real record, and this one can simply be typed again, lower.
+  final int? odometerKm;
+  final DateTime? odometerAt;
+
   final DateTime createdAt;
 
   const Vehicle({
@@ -155,8 +168,28 @@ class Vehicle {
     this.lastServiceAt,
     this.lastRecallCheckAt,
     this.openRecallCount = 0,
+    this.serviceEveryKm,
+    this.serviceEveryMonths,
+    this.odometerKm,
+    this.odometerAt,
     required this.createdAt,
   });
+
+  /// What to call it where there is room for one line.
+  String get displayName {
+    final gov = govSnapshot ?? const {};
+    final name = titleWith([gov['make'], gov['model']]
+        .where((x) => x != null && '$x'.trim().isNotEmpty)
+        .join(' ')
+        .trim());
+    return name.isEmpty ? 'הרכב שלכם' : name;
+  }
+
+  bool get hasServicePlan =>
+      serviceEveryKm != null || serviceEveryMonths != null;
+
+  /// The furthest the car is known to have gone. Zero when nobody said.
+  int get knownKm => math.max(currentKm, odometerKm ?? 0);
 
   /// How long the documented history spans, in whole months.
   int get historySpanMonths {
@@ -232,6 +265,10 @@ class Vehicle {
       openRecallCount: (data['openRecallCount'] ?? 0) is int
           ? (data['openRecallCount'] ?? 0)
           : int.tryParse('${data['openRecallCount']}') ?? 0,
+      serviceEveryKm: (data['serviceEveryKm'] as num?)?.toInt(),
+      serviceEveryMonths: (data['serviceEveryMonths'] as num?)?.toInt(),
+      odometerKm: (data['odometerKm'] as num?)?.toInt(),
+      odometerAt: (data['odometerAt'] as dynamic)?.toDate(),
       createdAt: (data['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
     );
   }
@@ -256,6 +293,10 @@ class Vehicle {
         'lastServiceAt': lastServiceAt,
         'lastRecallCheckAt': lastRecallCheckAt,
         'openRecallCount': openRecallCount,
+        'serviceEveryKm': serviceEveryKm,
+        'serviceEveryMonths': serviceEveryMonths,
+        'odometerKm': odometerKm,
+        'odometerAt': odometerAt,
         'createdAt': createdAt,
       };
 }

@@ -180,7 +180,11 @@ class AppTheme {
         labelStyle: TextStyle(
           fontFamily: 'Heebo',
           fontWeight: FontWeight.w600,
-          color: p.textPrimary,
+          // A selected chip is filled, so dark text on it would not read.
+          color: WidgetStateColor.resolveWith((states) =>
+              states.contains(WidgetState.selected)
+                  ? p.onBrand
+                  : p.textPrimary),
         ),
       ),
 

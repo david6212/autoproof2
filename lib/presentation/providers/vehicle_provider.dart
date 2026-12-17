@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/car_due.dart';
 import '../../core/utils/validators.dart';
 
 import '../../core/utils/document_redactor.dart';
@@ -57,6 +58,24 @@ final vehicleRemindersProvider =
     StreamProvider.family<List<VehicleReminder>, String>(
   (ref, id) => ref.watch(vehicleRepositoryProvider).watchReminders(id),
 );
+
+/// What is coming up on one car, most pressing first. See [CarDue].
+///
+/// The service records are read only for a car whose owner gave an interval:
+/// without one they cannot change the answer.
+final carDuesProvider = Provider.family<List<CarDue>, String>((ref, id) {
+  final v = (ref.watch(myVehiclesProvider).valueOrNull ?? const <Vehicle>[])
+      .where((v) => v.id == id)
+      .firstOrNull;
+  if (v == null) return const [];
+  return CarDue.all(
+    vehicle: v,
+    reminders: ref.watch(vehicleRemindersProvider(v.id)).valueOrNull ?? const [],
+    services: v.hasServicePlan
+        ? ref.watch(vehicleServicesProvider(v.id)).valueOrNull ?? const []
+        : const [],
+  );
+});
 
 final vehicleExpensesProvider = StreamProvider.family<List<Expense>, String>(
   (ref, id) => ref.watch(expenseRepositoryProvider).watchExpenses(id),

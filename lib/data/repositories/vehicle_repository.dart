@@ -112,6 +112,20 @@ class VehicleRepository {
   Future<void> updateNickname(String vehicleId, String nickname) =>
       _vehicles.doc(vehicleId).update({'nickname': nickname.trim()});
 
+  /// The service interval from the car's book. Null clears a half.
+  Future<void> setServicePlan(String vehicleId,
+          {required int? everyKm, required int? everyMonths}) =>
+      _vehicles.doc(vehicleId).update({
+        'serviceEveryKm': everyKm,
+        'serviceEveryMonths': everyMonths,
+      });
+
+  Future<void> updateOdometer(String vehicleId, int km) =>
+      _vehicles.doc(vehicleId).update({
+        'odometerKm': km,
+        'odometerAt': DateTime.now(),
+      });
+
   /// Stores the result of an open-recall check, with the time it was made.
   ///
   /// Both together: the timestamp alone would let a throttled check mean

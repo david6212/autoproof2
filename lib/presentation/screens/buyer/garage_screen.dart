@@ -4,14 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/utils/car_due.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../data/models/vehicle.dart';
-import '../../../data/models/vehicle_reminder.dart';
 import '../../providers/alert_prefs_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/vehicle_draft_provider.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/vehicle/car_guide_link.dart';
 import '../../widgets/plate_text.dart';
 import '../../widgets/documented_progress_meter.dart';
 import '../../widgets/error_retry.dart';
@@ -113,9 +114,11 @@ class _VehicleList extends StatelessWidget {
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg,
           AppSpace.lg + navClearance(context)),
-      itemCount: vehicles.length,
+      itemCount: vehicles.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: AppSpace.md),
-      itemBuilder: (_, i) => _VehicleCard(vehicle: vehicles[i]),
+      itemBuilder: (context, i) => i < vehicles.length
+          ? _VehicleCard(vehicle: vehicles[i])
+          : const CarGuideLink(),
     );
   }
 }
@@ -135,11 +138,10 @@ class _VehicleCard extends ConsumerWidget {
       modelName.isNotEmpty ? modelName : 'הרכב שלי',
     );
 
-    final reminders = ref.watch(vehicleRemindersProvider(vehicle.id));
     // A switch that changes nothing is worse than no switch: it tells the
     // reader they are in control when they are not.
     final next = ref.watch(alertEnabledProvider(AlertKind.reminders))
-        ? _nextReminder(reminders.valueOrNull ?? const [])
+        ? ref.watch(carDuesProvider(vehicle.id)).where((d) => d.isDueSoon).firstOrNull
         : null;
     final showRecalls = ref.watch(alertEnabledProvider(AlertKind.recalls));
 
@@ -183,8 +185,8 @@ class _VehicleCard extends ConsumerWidget {
               Expanded(
                 child: _Stat(
                   icon: Icons.speed_outlined,
-                  value: vehicle.currentKm > 0
-                      ? _thousands(vehicle.currentKm)
+                  value: vehicle.knownKm > 0
+                      ? _thousands(vehicle.knownKm)
                       : '—',
                   label: 'ק"מ אחרון שנרשם',
                 ),
@@ -220,41 +222,27 @@ class _VehicleCard extends ConsumerWidget {
           ],
           if (next != null) ...[
             const SizedBox(height: AppSpace.md),
-            _ReminderStrip(reminder: next),
+            _ReminderStrip(due: next),
           ],
         ],
       ),
     );
   }
-
-  static VehicleReminder? _nextReminder(List<VehicleReminder> all) {
-    for (final r in all) {
-      if (r.isDueSoon) return r;
-    }
-    return null;
-  }
 }
 
 class _ReminderStrip extends StatelessWidget {
-  const _ReminderStrip({required this.reminder});
+  const _ReminderStrip({required this.due});
 
-  final VehicleReminder reminder;
+  final CarDue due;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final overdue = reminder.isOverdue;
-    final days = reminder.daysUntilDue ?? 0;
+    final overdue = due.isOverdue;
 
     return _Strip(
       icon: overdue ? Icons.error_outline : Icons.schedule,
-      text: overdue
-          ? '${reminder.title} — ${days.abs() == 1 ? 'עבר התאריך ביום אחד' : 'עבר התאריך ב-${days.abs()} ימים'}'
-          : days == 0
-              ? '${reminder.title} — היום'
-              : days == 1
-                  ? '${reminder.title} — מחר'
-                  : '${reminder.title} בעוד $days ימים',
+      text: '${due.title} · ${due.when}',
       foreground: overdue ? colors.errorRed : colors.warnText,
       background: overdue ? colors.errorBg : colors.warnBg,
     );
@@ -403,6 +391,8 @@ class _EmptyGarage extends StatelessWidget {
               onPressed: () => context.push('/garage/claim'),
               child: const Text('קניתי רכב דרך BonnetCheck'),
             ),
+            const SizedBox(height: AppSpace.lg),
+            const CarGuideLink(),
           ],
         ),
       ),

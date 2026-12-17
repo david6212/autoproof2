@@ -32,6 +32,10 @@ import '../../widgets/skeleton.dart';
 import '../../widgets/spec_tile.dart';
 import '../../widgets/receipt_viewer.dart';
 import 'add_expense_screen.dart';
+import '../../../core/guide/car_guide.dart' show Drive;
+import '../../../core/utils/car_due.dart';
+import '../../widgets/vehicle/car_guide_link.dart';
+import '../../widgets/vehicle/service_plan_card.dart';
 import 'add_service_screen.dart';
 import '../../widgets/icon_tile.dart';
 
@@ -777,7 +781,7 @@ class _Overview extends ConsumerWidget {
         // the reader turns the system font up.
         SpecTileGrid(tiles: [
           _tile(Icons.speed_outlined, 'קילומטראז\'',
-              '${_thousands(vehicle.currentKm)} ק"מ'),
+              '${_thousands(vehicle.knownKm)} ק"מ'),
           if ('${gov['fuelType'] ?? ''}'.isNotEmpty)
             _tile(Icons.local_gas_station_outlined, 'סוג דלק',
                 '${gov['fuelType']}'),
@@ -790,6 +794,10 @@ class _Overview extends ConsumerWidget {
           const SizedBox(height: AppSpace.lg),
           _RecallBanner(count: vehicle.openRecallCount),
         ],
+        const SizedBox(height: AppSpace.xl),
+        ServicePlanCard(vehicle: vehicle),
+        const SizedBox(height: AppSpace.md),
+        CarGuideLink(drive: Drive.fromRegistry('${gov['fuelType'] ?? ''}')),
         const SizedBox(height: AppSpace.xl),
         Row(
           children: [
@@ -811,6 +819,7 @@ class _Overview extends ConsumerWidget {
           for (final r in reminders)
             _ReminderRow(
               reminder: r,
+              knownKm: vehicle.knownKm,
               onToggle: (done) => ref
                   .read(vehicleRepositoryProvider)
                   .setReminderDone(vehicle.id, r.id, done),
@@ -900,29 +909,27 @@ class _RecallBanner extends StatelessWidget {
 class _ReminderRow extends StatelessWidget {
   const _ReminderRow({
     required this.reminder,
+    required this.knownKm,
     this.onToggle,
     this.onDelete,
   });
 
   final VehicleReminder reminder;
+  final int knownKm;
   final void Function(bool done)? onToggle;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final days = reminder.daysUntilDue;
-    final subtitle = days == null
-        ? (reminder.dueKm != null ? 'ב-${_thousands(reminder.dueKm!)} ק"מ' : '')
-        : days < 0
-            ? (days == -1
-                ? 'עבר התאריך ביום אחד'
-                : 'עבר התאריך ב-${days.abs()} ימים')
-            : days == 0
-                ? 'היום'
-                : days == 1
-                    ? 'מחר'
-                    : 'בעוד $days ימים';
+    final due = CarDue.fromReminder(reminder, knownKm);
+    final late = !reminder.isDone && due.isOverdue;
+    final subtitle = reminder.dueKm == null
+        ? due.when
+        : [
+            'ב-${_thousands(reminder.dueKm!)} ק"מ',
+            if (due.kmLeft != null && !reminder.isDone) due.when,
+          ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -931,9 +938,9 @@ class _ReminderRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              reminder.isOverdue ? Icons.error_outline : Icons.schedule,
+              late ? Icons.error_outline : Icons.schedule,
               size: 20,
-              color: reminder.isOverdue ? colors.errorRed : colors.teal,
+              color: late ? colors.errorRed : colors.teal,
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(

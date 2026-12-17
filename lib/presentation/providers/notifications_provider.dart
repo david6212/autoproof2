@@ -57,14 +57,7 @@ final noticesProvider = Provider<List<Notice>>((ref) {
 
   final vehicles = ref.watch(myVehiclesProvider).valueOrNull ?? const [];
   for (final v in vehicles) {
-    final gov = v.govSnapshot ?? const {};
-    final name = v.titleWith(
-      [gov['make'], gov['model']]
-          .where((x) => x != null && '$x'.trim().isNotEmpty)
-          .join(' ')
-          .trim(),
-    );
-    final car = name.isEmpty ? 'הרכב שלכם' : name;
+    final car = v.displayName;
 
     if (on(AlertKind.recalls) && v.openRecallCount > 0) {
       urgent.add(Notice(
@@ -80,24 +73,12 @@ final noticesProvider = Provider<List<Notice>>((ref) {
     }
 
     if (on(AlertKind.reminders)) {
-      final reminders =
-          ref.watch(vehicleRemindersProvider(v.id)).valueOrNull ?? const [];
-      for (final r in reminders.where((r) => r.isDueSoon)) {
-        final days = r.daysUntilDue ?? 0;
-        final when = r.isOverdue
-            ? (days.abs() == 1
-                ? 'עבר התאריך ביום אחד'
-                : 'עבר התאריך ב-${days.abs()} ימים')
-            : days == 0
-                ? 'היום'
-                : days == 1
-                    ? 'מחר'
-                    : 'בעוד $days ימים';
-        (r.isOverdue ? urgent : soon).add(Notice(
+      for (final d in ref.watch(carDuesProvider(v.id)).where((d) => d.isDueSoon)) {
+        (d.isOverdue ? urgent : soon).add(Notice(
           kind: AlertKind.reminders,
-          icon: r.isOverdue ? Icons.event_busy : Icons.schedule,
-          tone: r.isOverdue ? NoticeTone.bad : NoticeTone.warn,
-          title: '${r.title} · $when',
+          icon: d.isOverdue ? Icons.event_busy : Icons.schedule,
+          tone: d.isOverdue ? NoticeTone.bad : NoticeTone.warn,
+          title: '${d.title} · ${d.when}',
           body: car,
           route: '/vehicle/${v.id}',
         ));

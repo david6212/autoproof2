@@ -14,13 +14,14 @@ import '../../widgets/app_card.dart';
 import '../../widgets/common/collapsible_section.dart';
 import '../../widgets/guest_prompt_view.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/phone_alerts.dart';
 
 /// What needs the reader's attention: the four kinds of alert the app allows,
 /// each under its own switch. See [noticesProvider].
 ///
-/// There is no push notification behind this. `firebase_messaging` is in
-/// pubspec.yaml but nothing imports it, so this list is what the app knows
-/// while it is open. Real push needs a server to send it, i.e. the Blaze plan.
+/// Nothing is pushed here from a server: that needs the paid Firebase plan,
+/// and chat messages wait for it. The dates of the owner's own car do reach a
+/// closed app, because the phone holds them itself — see `PhoneAlertPlan`.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -78,6 +79,8 @@ class _Feed extends ConsumerWidget {
             const SizedBox(height: AppSpace.sm),
           ],
         const SizedBox(height: AppSpace.lg),
+        const PhoneAlertsTile(),
+        const SizedBox(height: AppSpace.sm),
         const _AlertSettings(),
       ],
     );
