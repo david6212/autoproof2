@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/money_formatter.dart';
@@ -15,7 +16,7 @@ import '../../../core/theme/app_dimens.dart';
 import '../../widgets/error_retry.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/icon_tile.dart';
-import '../../providers/chat_provider.dart';
+import '../../providers/listing_stats_provider.dart';
 import '../../widgets/listing_fields.dart';
 
 class MyListingScreen extends ConsumerWidget {
@@ -50,15 +51,10 @@ class _Content extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Conversations about THIS car, from the chats the seller already has.
-    // Counted, not invented: until 12/2026 this row showed "צפיות —" and
-    // "מתעניינים —", counters for things the app has never recorded.
-    final chats =
-        ref
-            .watch(userChatsProvider)
-            .valueOrNull
-            ?.where((c) => c.carId == car.id)
-            .length;
+    // Null until the number arrives, and shown as a dash: a zero that turns
+    // into a twelve was a false statement for a second.
+    final views = ref.watch(listingViewsProvider(car.id)).valueOrNull;
+    final messagers = ref.watch(listingMessagersProvider(car.id)).valueOrNull;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpace.lg),
@@ -128,14 +124,40 @@ class _Content extends ConsumerWidget {
         Row(
           children: [
             _Stat(
-              icon: Icons.calendar_today_outlined,
-              label: 'ימים באוויר',
-              value: '$_daysActive',
+              icon: Icons.visibility_outlined,
+              label: 'צפו במודעה',
+              value: views == null ? '—' : '$views',
             ),
             _Stat(
               icon: Icons.chat_bubble_outline_rounded,
-              label: 'שיחות',
-              value: chats == null ? '—' : '$chats',
+              label: 'שלחו הודעה',
+              value: messagers == null ? '—' : '$messagers',
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            AppSpace.md,
+            AppSpace.xs,
+            AppSpace.md,
+          ),
+          child: Text(
+            [
+              'כל מכשיר נספר פעם אחת, ורק אם אישרו בו מדידת שימוש. ייתכן '
+                  'שצפו יותר.',
+              if (car.createdAt.isBefore(viewCountingSince))
+                'צפיות נספרות מ-${DateFormat('dd/MM/yyyy').format(viewCountingSince)}.',
+            ].join(' '),
+            style: context.text.caption,
+          ),
+        ),
+        Row(
+          children: [
+            _Stat(
+              icon: Icons.calendar_today_outlined,
+              label: 'ימים באוויר',
+              value: '$_daysActive',
             ),
             _Stat(
               icon: Icons.build_outlined,

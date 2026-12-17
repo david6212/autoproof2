@@ -50,6 +50,7 @@ void main() {
     // ---- mine ----
     await db.doc('users/$me').set({'name': 'דוד'});
     await db.doc('cars/mine').set({'sellerId': me, 'photos': ['p.jpg']});
+    await db.doc('cars/mine/stats/views').set({'count': 4});
     await db.doc('vehicles/v1').set({'ownerId': me, 'serviceCount': 1});
     await db.doc('vehicles/v1/services/s1').set({'addedByOwnerId': me});
     await db.doc('vehicles/v1/services/s1/file/blob').set({'bytes': 'invoice'});
@@ -102,6 +103,7 @@ void main() {
   group('what was mine is gone', () {
     test('my listing', () async {
       expect(await exists('cars/mine'), isFalse);
+      expect(await exists('cars/mine/stats/views'), isFalse);
     });
 
     test('my files in Storage — swept after the profile, before the listing',

@@ -353,6 +353,27 @@ service cloud.firestore {
                            && carSellerId(carId) == request.auth.uid;
       }
 
+      // ---- How many devices opened the listing ----
+      // A bare number: the document may hold nothing else, so it cannot say
+      // who looked or when. Guests count too, so no sign-in is asked for; it
+      // moves by exactly one at a time, only on a live listing, never by its
+      // own seller. A script can still repeat that step — without a server
+      // nothing here can tell — which is why only the seller sees the number
+      // and no buyer is ever shown it as a sign of demand.
+      match /stats/views {
+        function addsOneView() {
+          return request.resource.data.keys().hasOnly(['count'])
+                 && request.resource.data.count is int
+                 && get(/databases/$(database)/documents/cars/$(carId)).data.status == 'active'
+                 && (!isSignedIn() || carSellerId(carId) != request.auth.uid);
+        }
+        allow read, delete: if isSignedIn()
+                            && carSellerId(carId) == request.auth.uid;
+        allow create: if addsOneView() && request.resource.data.count == 1;
+        allow update: if addsOneView()
+                      && request.resource.data.count == resource.data.count + 1;
+      }
+
       // A buyer likes a car — the doc is keyed by the buyer's uid.
       match /buyer_likes/{buyerId} {
         allow read: if isSignedIn();

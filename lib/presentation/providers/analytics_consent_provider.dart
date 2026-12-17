@@ -11,6 +11,10 @@ enum AnalyticsConsent { unasked, granted, declined }
 
 const _key = 'analytics_consent';
 
+/// Ids of listings this device was already counted on, so opening one twice
+/// is one view. Stays on the device, and goes when consent does.
+const viewedListingsKey = 'viewed_listings';
+
 /// The stored answer, loaded once at startup.
 ///
 /// Collection is switched OFF in `main()` before Firebase is even asked for an
@@ -35,6 +39,9 @@ class AnalyticsConsentController extends AsyncNotifier<AnalyticsConsent> {
     state = AsyncData(value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, value.name);
+    if (value != AnalyticsConsent.granted) {
+      await prefs.remove(viewedListingsKey);
+    }
     await _apply(value);
   }
 

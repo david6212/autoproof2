@@ -384,7 +384,9 @@ void main() {
         .where((l) => !l.trimLeft().startsWith('//'))
         .join('\n');
 
-    test('no counters for views or saves — nothing records them', () {
+    // Views came back 12/2026, once something recorded them — see
+    // listing_stats_test.dart. The empty counters must not.
+    test('no counters for things nothing records', () {
       for (final src in [code(mine), code(publish)]) {
         expect(src.contains("'צפיות'"), isFalse);
         expect(src.contains("'מתעניינים'"), isFalse);
@@ -395,7 +397,13 @@ void main() {
     });
 
     test('the stats it does show are counted from real data', () {
-      expect(mine, contains('c.carId == car.id'));
+      // The per-listing filter lives in the repository since 12/2026.
+      expect(mine, contains('listingMessagersProvider(car.id)'));
+      expect(mine, contains('listingViewsProvider(car.id)'));
+      expect(
+          File('lib/data/repositories/listing_stats_repository.dart')
+              .readAsStringSync(),
+          contains('c.carId == carId'));
       expect(mine, contains("'\${car.serviceCount}'"));
     });
   });

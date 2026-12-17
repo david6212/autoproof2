@@ -7,6 +7,7 @@ import '../../../core/constants/app_config.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/car_model.dart';
+import '../../providers/listing_stats_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_text.dart';
@@ -149,6 +150,30 @@ class _NoListing extends StatelessWidget {
   }
 }
 
+/// "12 צפיות · 3 פניות" under the price. Nothing until both are known.
+class _ListingNumbers extends ConsumerWidget {
+  const _ListingNumbers({required this.carId});
+  final String carId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final views = ref.watch(listingViewsProvider(carId)).valueOrNull;
+    final people = ref.watch(listingMessagersProvider(carId)).valueOrNull;
+    if (views == null || people == null) return const SizedBox.shrink();
+    final seen = views == 1 ? 'צפייה אחת' : '$views צפיות';
+    final wrote = people == 1 ? 'פנייה אחת' : '$people פניות';
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        '$seen · $wrote',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.text.caption,
+      ),
+    );
+  }
+}
+
 class _ActiveListingCard extends StatelessWidget {
   const _ActiveListingCard({required this.car});
   final CarModel car;
@@ -200,10 +225,14 @@ class _ActiveListingCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpace.xs + 2),
-                    Text(
-                      'המודעה הפעילה שלכם',
-                      style: context.text.caption.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        'המודעה הפעילה שלכם',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -224,6 +253,7 @@ class _ActiveListingCard extends StatelessWidget {
                     color: context.colors.tealText2,
                   ),
                 ),
+                _ListingNumbers(carId: car.id),
               ],
             ),
           ),

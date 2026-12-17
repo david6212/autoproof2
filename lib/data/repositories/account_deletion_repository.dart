@@ -160,6 +160,7 @@ class AccountDeletionRepository {
     for (final listing in listings.docs) {
       for (final sub in const [
         'private', // the plate
+        'stats', // the view counter
         'journeys',
         'buyer_likes',
         'seller_likes',

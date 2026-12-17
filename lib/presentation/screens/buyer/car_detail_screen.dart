@@ -32,6 +32,8 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text.dart';
 import '../../widgets/fact_chip.dart';
 import '../../widgets/saved_check_icon.dart';
+import '../../providers/analytics_consent_provider.dart';
+import '../../providers/listing_stats_provider.dart';
 import '../../widgets/spec_tile.dart';
 import '../../widgets/documented_history_card.dart';
 import '../../widgets/market_price_band.dart';
@@ -105,6 +107,15 @@ class _ContentState extends ConsumerState<_Content> {
   /// the evidence instead of restating it.
   final _odometerKey = GlobalKey();
 
+  void _countView() =>
+      ref.read(listingViewRecorderProvider).record(widget.car);
+
+  @override
+  void initState() {
+    super.initState();
+    _countView();
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -125,6 +136,11 @@ class _ContentState extends ConsumerState<_Content> {
   @override
   Widget build(BuildContext context) {
     final car = widget.car;
+    // Somebody arriving on a shared link is asked about measurement while
+    // this page is already open; their yes counts this view.
+    ref.listen(analyticsAllowedProvider, (_, allowed) {
+      if (allowed) _countView();
+    });
     final savedIds = ref.watch(savedIdsProvider).valueOrNull ?? const {};
     final isSaved = savedIds.contains(car.id);
 
