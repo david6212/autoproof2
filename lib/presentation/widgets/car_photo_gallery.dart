@@ -146,6 +146,7 @@ class _CarPhotoGalleryState extends State<CarPhotoGallery> {
                     ),
             ),
             // Top scrim, so the buttons stay legible over a bright photo.
+            if (total > 0)
             Positioned(
               top: 0,
               left: 0,

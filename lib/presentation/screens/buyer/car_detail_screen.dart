@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/car_compare.dart'
+    show averageKmPerYear, averageKmYear, kmPerYear, kmPerYearHigh, kmPerYearLow;
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../core/theme/app_palette.dart';
@@ -27,7 +29,7 @@ import '../../widgets/car_photo_gallery.dart';
 import '../../widgets/login_required_sheet.dart';
 import '../../widgets/plate_history_card.dart';
 import '../../widgets/report_listing_sheet.dart';
-import '../../widgets/seller_type_badge.dart';
+import '../../widgets/car_card_widget.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text.dart';
 import '../../widgets/fact_chip.dart';
@@ -191,6 +193,7 @@ class _ContentState extends ConsumerState<_Content> {
             // not a finding. Everything below this line is fiction on a demo
             // listing, including the price.
             DemoListingNotice(car: car),
+            if (car.status != CarStatus.active) _ClosedNotice(car: car),
             CarActiveWarnings(
               car: car,
               onShowOdometerSource: _scrollToOdometer,
@@ -209,10 +212,26 @@ class _ContentState extends ConsumerState<_Content> {
                 color: context.colors.tealText2,
               ),
             ),
+            // Not on a demo: its date is as invented as the rest of it.
+            if (!car.isDemo && car.status == CarStatus.active) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                CarCard.postedLabel(car.createdAt, DateTime.now()),
+                style: context.text.caption,
+              ),
+            ],
             const SizedBox(height: AppSpace.lg),
+            // The car itself, then the facts. The photo used to sit under the
+            // seller card, most of a screen down; the findings still precede
+            // it, and that has not changed.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              child: CarPhotoGallery(car: car, chrome: false),
+            ),
+            const SizedBox(height: 14),
             _StatsRow(car: car),
             const SizedBox(height: 14),
-            _SellerCard(sellerType: car.sellerType),
+            _SellerCard(car: car),
 
             // ---- LEVEL 2 · affects price and decision --------------------
             //
@@ -220,21 +239,21 @@ class _ContentState extends ConsumerState<_Content> {
             // marks level 1 out is that it looks different, not that it looks
             // bigger.
             const SizedBox(height: 24),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: CarPhotoGallery(car: car, chrome: false),
-            ),
             if (car.fuel.isNotEmpty ||
                 car.color.isNotEmpty ||
-                car.ownership.isNotEmpty) ...[
-              const SizedBox(height: 14),
+                car.spec != null) ...[
               _OfficialSpecs(car: car),
+              const SizedBox(height: 14),
             ],
-            const SizedBox(height: 14),
             _RegistryAsOf(car: car),
             _RegistryUnreachableNote(car: car),
             _ChecksPerformedNote(car: car),
-            _ValueInsights(car: car),
+            // Beside the registry's other answers. It sat near the foot of the
+            // page, under the visitors' notes, and it is the record this app
+            // exists to show.
+            _HistoryButton(carId: car.id),
+            const SizedBox(height: 14),
+            _UseAndOwnership(car: car),
             const SizedBox(height: 14),
             // Silent until there are 8 comparable listings, which with four
             // demo cars means silent today.
@@ -270,8 +289,6 @@ class _ContentState extends ConsumerState<_Content> {
             // Every one of these keeps a summary while closed, so nobody has
             // to open a section to discover they did not want it.
             const SizedBox(height: 24),
-            _HistoryButton(carId: car.id),
-            const SizedBox(height: 14),
             BuyerJourneyCard(carId: car.id, collapsible: true),
             const SizedBox(height: 14),
             CollapsibleSection(
@@ -323,6 +340,7 @@ class _StatsRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(
           vertical: AppSpace.lg, horizontal: AppSpace.sm),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final it in items)
             Expanded(
@@ -331,7 +349,7 @@ class _StatsRow extends StatelessWidget {
                   IconTile(icon: it.$1, size: 36),
                   const SizedBox(height: AppSpace.sm),
                   Text(it.$2,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: AppText.bodySm
@@ -345,7 +363,7 @@ class _StatsRow extends StatelessWidget {
   }
 }
 
-/// Official specs copied from data.gov.il at listing time (fuel/color/owner).
+/// Official specs copied from data.gov.il at listing time.
 class _OfficialSpecs extends StatelessWidget {
   const _OfficialSpecs({required this.car});
   final CarModel car;
@@ -387,9 +405,6 @@ class _OfficialSpecs extends StatelessWidget {
       if (car.color.isNotEmpty)
         SpecTile(
             icon: Icons.palette_outlined, label: 'צבע', value: car.color),
-      if (car.ownership.isNotEmpty)
-        SpecTile(
-            icon: Icons.badge_outlined, label: 'בעלות', value: car.ownership),
     ];
 
     if (tiles.isEmpty) return const SizedBox.shrink();
@@ -414,27 +429,31 @@ class _OfficialSpecs extends StatelessWidget {
   }
 }
 
-/// Derived value signals (no extra data): average km/year and ownership type.
-class _ValueInsights extends StatelessWidget {
-  const _ValueInsights({required this.car});
+/// How much the car was driven, and how it is registered.
+///
+/// Was "תובנות שווי" — insights about VALUE, over a card that never said a
+/// thing about value — and tagged the mileage "ממוצע" without saying whose.
+/// The comparison now carries its figure and its source.
+class _UseAndOwnership extends StatelessWidget {
+  const _UseAndOwnership({required this.car});
   final CarModel car;
 
   static final _fmt = NumberFormat('#,###', 'en');
 
   @override
   Widget build(BuildContext context) {
-    final age = DateTime.now().year - car.year;
-    final kmPerYear = age <= 0 ? car.km : (car.km / age).round();
+    // A car from this year has no whole year to average over.
+    final hasYears = DateTime.now().year > car.year;
+    final perYear = kmPerYear(car);
 
-    // Israeli average is ~15,000 km/year.
-    String kmTag;
-    Color kmBg, kmFg;
-    if (kmPerYear < 12000) {
+    final String kmTag;
+    final Color kmBg, kmFg;
+    if (perYear < kmPerYearLow) {
       kmTag = 'מתחת לממוצע';
       kmBg = context.colors.tealLight;
       kmFg = context.colors.tealText;
-    } else if (kmPerYear <= 18000) {
-      kmTag = 'ממוצע';
+    } else if (perYear <= kmPerYearHigh) {
+      kmTag = 'סביב הממוצע';
       kmBg = context.colors.background;
       kmFg = context.colors.textMuted;
     } else {
@@ -445,43 +464,42 @@ class _ValueInsights extends StatelessWidget {
 
     final ownership = car.ownership.trim();
     final isPrivate = car.isPrivateOwnership;
+    if (!hasYears && ownership.isEmpty) return const SizedBox.shrink();
 
-    return AppCard(
-      padding: const EdgeInsets.all(14),
+    return AppSectionCard(
+      icon: Icons.insights_outlined,
+      title: 'שימוש ובעלות',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.insights_outlined, size: 16, color: context.colors.teal),
-              const SizedBox(width: 6),
-              Text('תובנות שווי',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: context.colors.textPrimary)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _insightRow(
-            context,
-            icon: Icons.speed,
-            label: 'ק"מ ממוצע לשנה',
-            value: '${_fmt.format(kmPerYear)} ק"מ',
-            tag: kmTag,
-            tagBg: kmBg,
-            tagFg: kmFg,
-          ),
-          if (ownership.isNotEmpty) ...[
-            const SizedBox(height: 8),
+          if (hasYears) ...[
             _insightRow(
-            context,
+              context,
+              icon: Icons.speed,
+              label: 'ק"מ ממוצע לשנה',
+              value: '${_fmt.format(perYear)} ק"מ',
+              tag: kmTag,
+              tagBg: kmBg,
+              tagFg: kmFg,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'להשוואה: רכב פרטי בישראל נסע בממוצע '
+              '${_fmt.format(averageKmPerYear)} ק"מ ב-$averageKmYear (למ"ס).',
+              style: context.text.micro,
+            ),
+          ],
+          if (ownership.isNotEmpty) ...[
+            if (hasYears) const SizedBox(height: AppSpace.md),
+            _insightRow(
+              context,
               icon: Icons.badge_outlined,
               label: 'סוג בעלות',
               value: ownership,
-              tag: isPrivate ? 'פרטי' : 'שימוש מסחרי',
-              tagBg: isPrivate ? context.colors.tealLight : context.colors.warnBg,
-              tagFg: isPrivate ? context.colors.tealText : context.colors.warnText,
+              // "פרטי" beside "פרטי" said one thing twice.
+              tag: isPrivate ? null : 'שימוש מסחרי',
+              tagBg: context.colors.warnBg,
+              tagFg: context.colors.warnText,
             ),
           ],
         ],
@@ -494,30 +512,47 @@ class _ValueInsights extends StatelessWidget {
     required IconData icon,
     required String label,
     required String value,
-    required String tag,
+    required String? tag,
     required Color tagBg,
     required Color tagFg,
   }) {
     return Row(
       children: [
         Icon(icon, size: 18, color: context.colors.teal),
-        const SizedBox(width: 8),
-        Text(label,
-            style: TextStyle(fontSize: 13, color: context.colors.textMuted)),
-        const Spacer(),
-        Text(value,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.colors.textPrimary)),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration:
-              BoxDecoration(color: tagBg, borderRadius: BorderRadius.circular(20)),
-          child: Text(tag,
-              style: TextStyle(
-                  fontSize: 11.5, fontWeight: FontWeight.bold, color: tagFg)),
+        const SizedBox(width: AppSpace.sm),
+        // Wraps as a whole: at large text the value drops to its own line
+        // instead of breaking the label in two.
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
+            children: [
+              Text(label, style: context.text.bodySmMuted),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.xs,
+                children: [
+                  Text(value,
+                      style: AppText.bodySm
+                          .copyWith(fontWeight: FontWeight.w700)),
+                  if (tag != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: tagBg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill)),
+                      child: Text(tag,
+                          style: context.text.micro.copyWith(
+                              fontWeight: FontWeight.w700, color: tagFg)),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -537,40 +572,20 @@ class _SellerAbout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(14),
+    return AppSectionCard(
+      icon: Icons.format_quote_outlined,
+      title: 'מהמוכר',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.format_quote_outlined,
-                  size: 16, color: context.colors.teal),
-              const SizedBox(width: 6),
-              Text('מהמוכר',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: context.colors.textPrimary)),
-            ],
-          ),
-          if (text.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(text,
-                style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: context.colors.textPrimary)),
-          ],
+          if (text.isNotEmpty)
+            Text(text, style: AppText.body.copyWith(height: 1.5)),
           if (reason.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            if (text.isNotEmpty) const SizedBox(height: AppSpace.md),
             Text('סיבת המכירה',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
-                    color: context.colors.textPrimary)),
+                style: AppText.bodySm.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(reason, style: context.text.caption),
+            Text(reason, style: context.text.bodySmMuted),
           ],
         ],
       ),
@@ -579,8 +594,10 @@ class _SellerAbout extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({required this.sellerType});
-  final SellerType sellerType;
+  const _SellerCard({required this.car});
+  final CarModel car;
+
+  SellerType get sellerType => car.sellerType;
 
   /// All three describe what the SELLER said, never what the registry says.
   ///
@@ -590,7 +607,7 @@ class _SellerCard extends StatelessWidget {
   /// printed ten lines below it in the same card, already said the opposite:
   /// "המוכר סומן לפי הסיווג שבחר. לא אימתנו את זהותו ולא את בעלותו על הרכב."
   ///
-  /// The registry's own ownership class has its own row, in תובנות שווי,
+  /// The registry's own ownership class has its own row, in שימוש ובעלות,
   /// where it is read from the lookup rather than from a form.
   String get _subtitle => switch (sellerType) {
         SellerType.private => 'המוכר מסר שהרכב שלו',
@@ -598,56 +615,91 @@ class _SellerCard extends StatelessWidget {
         SellerType.dealer => 'סוחר / מגרש רכב',
       };
 
+  IconData get _icon => switch (sellerType) {
+        SellerType.private => Icons.person_outline_rounded,
+        SellerType.agent => Icons.handshake_outlined,
+        SellerType.dealer => Icons.storefront_outlined,
+      };
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.colors.tealLight,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    // A plain card. The green fill and the shield on a second copy of the
+    // label made a seller's own answer look like something we had verified,
+    // right above the line saying we had not.
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                backgroundColor: context.colors.tealFill,
-                child: Icon(Icons.person, color: context.colors.onBrand),
-              ),
-              const SizedBox(width: 12),
+              IconTile(icon: _icon, size: 40),
+              const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(sellerType.label,
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: context.colors.tealText)),
+                        style: AppText.subtitle
+                            .copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text(_subtitle,
-                        style: TextStyle(
-                            fontSize: 12.5, color: context.colors.tealText2)),
+                    Text(_subtitle, style: context.text.bodySmMuted),
                   ],
                 ),
               ),
-              SellerTypeBadge(type: sellerType, compact: true),
             ],
           ),
           // States the limits of the check right where the label is read, so
-          // the badge can never be mistaken for identity or ownership proof.
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 13, color: context.colors.tealText2),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(AppStrings.checkScopeNote,
-                    style: TextStyle(
-                        fontSize: 11.5, height: 1.35, color: context.colors.tealText2)),
-              ),
-            ],
+          // the label can never be mistaken for identity or ownership proof.
+          // Not on a demo: nothing there was compared with any registry.
+          if (!car.isDemo) ...[
+            const SizedBox(height: AppSpace.md),
+            Text(AppStrings.checkScopeNote, style: context.text.micro),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Over a listing that is no longer for sale.
+///
+/// The page stays readable — people saved it, or were sent the link — but
+/// until 12/2026 it looked exactly like a live one, price and message button
+/// and all.
+class _ClosedNotice extends StatelessWidget {
+  const _ClosedNotice({required this.car});
+  final CarModel car;
+
+  @override
+  Widget build(BuildContext context) {
+    final sold = car.status == CarStatus.sold;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpace.lg),
+      padding: const EdgeInsets.all(AppSpace.lg),
+      decoration: BoxDecoration(
+        color: context.colors.warnBg,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(sold ? Icons.sell_outlined : Icons.visibility_off_outlined,
+              size: 22, color: context.colors.warnText),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(sold ? 'הרכב סומן כנמכר' : 'המודעה הוסרה',
+                    style: AppText.subtitle.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: context.colors.warnText)),
+                const SizedBox(height: 2),
+                Text('הרכב כבר לא מוצע למכירה כאן. הפרטים נשארו לעיון בלבד.',
+                    style: AppText.bodySm
+                        .copyWith(color: context.colors.warnText)),
+              ],
+            ),
           ),
         ],
       ),
@@ -686,8 +738,35 @@ class _ActionBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final barPadding =
+        EdgeInsets.fromLTRB(10, 0, 10, safeBottom > 10 ? safeBottom : 10);
+    final uid = ref.watch(authStateProvider).valueOrNull?.uid;
+
+    // Two readers for whom "send a message" is the wrong button: there is
+    // nothing left to ask about a car that was sold, and a seller on their own
+    // page was opening a chat with themselves.
+    final closed = car.status != CarStatus.active;
+    if (closed || uid == car.sellerId) {
+      return Padding(
+        padding: barPadding,
+        child: Glass(
+          borderRadius: BorderRadius.circular(22),
+          padding: const EdgeInsets.all(9),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.tealFill,
+              minimumSize: const Size.fromHeight(50),
+            ),
+            icon: Icon(closed ? Icons.search : Icons.tune),
+            label: Text(closed ? 'לרכבים אחרים למכירה' : 'לניהול המודעה שלי'),
+            onPressed: () => context.go(closed ? '/home' : '/seller/listing'),
+          ),
+        ),
+      );
+    }
+
     return Padding(
-      padding: EdgeInsets.fromLTRB(10, 0, 10, safeBottom > 10 ? safeBottom : 10),
+      padding: barPadding,
       child: Glass(
         borderRadius: BorderRadius.circular(22),
         padding: const EdgeInsets.all(9),

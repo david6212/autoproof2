@@ -127,9 +127,14 @@ class CompareSection {
 
 enum CompareSectionId { listing, spec, official }
 
-/// The Israeli average is roughly 15,000 km a year; these are the bands the
-/// car page already uses, kept identical so the same car reads the same way in
-/// both places.
+/// What a private car in Israel drove in [averageKmYear], on average. CBS,
+/// "נסועה בשנת 2025" (cbs.gov.il/he/mediarelease/Pages/2026/): 14.7 thousand,
+/// the same as 2024. Update the two together, once a year.
+const int averageKmPerYear = 14700;
+const int averageKmYear = 2025;
+
+/// The bands around it, shared by the car page and the comparison so the same
+/// car reads the same way in both places.
 const int kmPerYearLow = 12000;
 const int kmPerYearHigh = 18000;
 
