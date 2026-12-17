@@ -390,11 +390,16 @@ class AddServiceController extends AutoDisposeAsyncNotifier<void> {
     String? garageName,
     String? placeId,
     String? notes,
+
+    /// A receipt picked while editing. The form offered one and this method
+    /// had nowhere to put it, so it vanished under a "saved".
+    Uint8List? receiptBytes,
   }) async {
     final uid = ref.read(authStateProvider).valueOrNull?.uid;
     if (uid == null) return false;
 
     state = const AsyncLoading();
+    receiptFailed = false;
     final result = await AsyncValue.guard(() async {
       await ref.read(serviceRepositoryProvider).updateService(
             vehicleId,
@@ -411,6 +416,25 @@ class AddServiceController extends AutoDisposeAsyncNotifier<void> {
               at: DateTime.now(),
             ),
           );
+
+      if (receiptBytes != null) {
+        try {
+          final services = ref.read(serviceRepositoryProvider);
+          await services.setReceipt(
+            vehicleId: vehicleId,
+            serviceId: original.id,
+            bytes: receiptBytes,
+          );
+          // Buyers were shown a copy of the old image. The owner chooses
+          // again what to hide on the new one.
+          if (original.receiptShared) {
+            await services.unshareReceipt(
+                vehicleId: vehicleId, serviceId: original.id);
+          }
+        } catch (_) {
+          receiptFailed = true;
+        }
+      }
     });
 
     state = result;

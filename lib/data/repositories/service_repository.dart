@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../core/utils/service_odometer.dart';
 import '../models/service_record.dart';
 import 'dart:typed_data';
 
@@ -163,9 +164,10 @@ class ServiceRepository {
   /// in place.
   ///
   /// Which is why the vehicle's `currentKm` is recomputed here from every
-  /// record rather than left alone: it is a denormalised copy of the highest
-  /// reading, and editing the record that set it would otherwise leave the
-  /// car showing a mileage no record supports.
+  /// record rather than left alone, but only when this record is the one that
+  /// set it. A refuel or the owner can have put a higher reading on the car,
+  /// and fixing a typo in an old service used to drop the car back to its last
+  /// service, taking the reminders with it.
   Future<void> updateService(String vehicleId, ServiceRecord record) async {
     // The two fields the rule pins are removed rather than rewritten with
     // the same values. A Firestore timestamp carries nanoseconds and a Dart
@@ -182,11 +184,17 @@ class ServiceRepository {
 
     final others = await _services(vehicleId).get();
     var highest = record.km;
+    var before = 0;
     for (final d in others.docs) {
-      if (d.id == record.id) continue;
       final km = ServiceRecord.fromFirestore(d.data(), d.id).km;
-      if (km > highest) highest = km;
+      if (d.id == record.id) {
+        before = km;
+      } else if (km > highest) {
+        highest = km;
+      }
     }
+    final shown = (await _vehicle(vehicleId).get()).data()?['currentKm'];
+    if (shown is int && shown > before && shown > highest) highest = shown;
     batch.update(_vehicle(vehicleId), {'currentKm': highest});
 
     await batch.commit();
@@ -199,17 +207,14 @@ class ServiceRepository {
   /// Adds a record and advances the vehicle's denormalised counters in the
   /// same batch, so the count and the timeline can never disagree.
   ///
-  /// [expectedCurrentKm] is the reading the caller already showed the user. It
-  /// is checked here rather than only in the form because the odometer rule is
-  /// what makes the history readable in order: a record below the highest
-  /// known reading would put the car's mileage backwards for the next buyer.
+  /// The odometer rule is checked here rather than only in the form because it
+  /// is what makes the history readable in order: see [ServiceOdometer].
   /// Corrections are exempt — fixing a typo of 168,400 to 68,400 has to be
   /// able to go down.
   Future<void> addService(
     String vehicleId,
-    ServiceRecord record, {
-    int? expectedCurrentKm,
-  }) async {
+    ServiceRecord record,
+  ) async {
     final snap = await _vehicle(vehicleId).get();
     final data = snap.data();
     if (data == null) {
@@ -223,11 +228,14 @@ class ServiceRepository {
         ? data['serviceCount'] as int
         : int.tryParse('${data['serviceCount']}') ?? 0;
 
-    if (!record.isCorrection && record.km < currentKm) {
-      throw ArgumentError(
-        'הק"מ שהזנתם נמוך מהרשומה האחרונה '
-        '(${_thousands(expectedCurrentKm ?? currentKm)} ק"מ)',
+    if (!record.isCorrection) {
+      final conflict = ServiceOdometer.conflict(
+        records: await getServices(vehicleId),
+        date: record.date,
+        km: record.km,
+        currentKm: currentKm,
       );
+      if (conflict != null) throw ArgumentError(conflict);
     }
 
     final serviceRef = record.id.isEmpty
@@ -284,15 +292,5 @@ class ServiceRepository {
     final current = (existing as dynamic)?.toDate() as DateTime?;
     if (current == null) return candidate;
     return candidate.isAfter(current) ? candidate : current;
-  }
-
-  static String _thousands(int n) {
-    final s = n.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-      buf.write(s[i]);
-    }
-    return buf.toString();
   }
 }

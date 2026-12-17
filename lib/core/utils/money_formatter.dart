@@ -33,3 +33,12 @@ class MoneyFormatter {
   static String perLitre(num shekels) =>
       '${shekels.toStringAsFixed(2)} ₪ לליטר';
 }
+
+/// Reads an amount the way people write one: `243.50`, `243,5`, `1,200`.
+/// Rounded to the shekel, which is how the app keeps money.
+int? parseShekels(String text) {
+  var t = text.trim();
+  // A comma before exactly three digits separates thousands.
+  t = t.replaceAll(RegExp(r',(?=\d{3}(\D|$))'), '').replaceAll(',', '.');
+  return double.tryParse(t)?.round();
+}

@@ -32,6 +32,7 @@ class ServiceTimeline extends StatelessWidget {
     this.onCorrect,
     this.onEdit,
     this.showFooter = true,
+    this.only,
     this.onOpenReceipt,
     this.onToggleReceiptShare,
     this.onOpenSharedReceipt,
@@ -60,6 +61,10 @@ class ServiceTimeline extends StatelessWidget {
   /// to buyers alike — for the buyer it is the whole reason to trust the list.
   final bool showFooter;
 
+  /// Show one kind of service. [records] stays whole, so a correction of
+  /// another kind still marks the record it replaced.
+  final ServiceType? only;
+
   @override
   Widget build(BuildContext context) {
     if (records.isEmpty) return const SizedBox.shrink();
@@ -70,21 +75,54 @@ class ServiceTimeline extends StatelessWidget {
         if (r.correctsServiceId != null) r.correctsServiceId!,
     };
 
+    final years = <int, List<ServiceRecord>>{};
+    for (final r in records) {
+      if (only != null && r.type != only) continue;
+      (years[r.date.year] ??= []).add(r);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final r in records)
-          _ServiceRow(
-            record: r,
-            wasCorrected: correctedIds.contains(r.id),
-            onCorrect: onCorrect,
-            onEdit: onEdit,
-            onOpenReceipt: onOpenReceipt,
-            onToggleReceiptShare: onToggleReceiptShare,
-            onOpenSharedReceipt: onOpenSharedReceipt,
+        for (final MapEntry(key: year, value: ofYear) in years.entries) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs, 0, AppSpace.xs, AppSpace.sm),
+            child: Row(
+              children: [
+                Expanded(child: Text('$year', style: AppText.subtitle)),
+                Text(
+                  ofYear.length == 1 ? 'רשומה אחת' : '${ofYear.length} רשומות',
+                  style: context.text.caption,
+                ),
+              ],
+            ),
           ),
+          AppCard(
+            child: Column(
+              children: [
+                for (final (i, r) in ofYear.indexed) ...[
+                  if (i > 0)
+                    Divider(
+                        height: AppSpace.xl * 1.5,
+                        color: context.colors.cardBorder),
+                  _ServiceRow(
+                    record: r,
+                    sincePrevious: sinceLastRoutine(records, r),
+                    wasCorrected: correctedIds.contains(r.id),
+                    onCorrect: onCorrect,
+                    onEdit: onEdit,
+                    onOpenReceipt: onOpenReceipt,
+                    onToggleReceiptShare: onToggleReceiptShare,
+                    onOpenSharedReceipt: onOpenSharedReceipt,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
         if (showFooter) ...[
-          const SizedBox(height: AppSpace.md),
           Text(
             'רשומה שעודכנה מסומנת ומציינת מתי. מחיקה אינה אפשרית. '
             'הרשומות הוזנו על ידי בעל הרכב ולא אומתו על ידי BonnetCheck.',
@@ -96,10 +134,39 @@ class ServiceTimeline extends StatelessWidget {
   }
 }
 
+/// How far the car went between two routine services, which is the question a
+/// service history exists to answer. Null for anything else, for the first
+/// one, and when the mileage between them does not add up.
+String? sinceLastRoutine(List<ServiceRecord> records, ServiceRecord record) {
+  if (record.type != ServiceType.routine) return null;
+  final replaced = {for (final r in records) r.correctsServiceId};
+  if (replaced.contains(record.id)) return null;
+
+  ServiceRecord? previous;
+  for (final r in records) {
+    if (r.type != ServiceType.routine || replaced.contains(r.id)) continue;
+    if (!r.date.isBefore(record.date)) continue;
+    if (previous == null || r.date.isAfter(previous.date)) previous = r;
+  }
+  if (previous == null || previous.km <= 0 || record.km <= previous.km) {
+    return null;
+  }
+
+  final km = MoneyFormatter.thousands(record.km - previous.km);
+  final months = record.date.difference(previous.date).inDays ~/ 30;
+  final time = months == 0
+      ? ''
+      : months == 1
+          ? ' וחודש'
+          : ' ו-$months חודשים';
+  return '$km ק"מ$time אחרי הטיפול התקופתי הקודם';
+}
+
 class _ServiceRow extends StatelessWidget {
   const _ServiceRow({
     required this.record,
     required this.wasCorrected,
+    this.sincePrevious,
     this.onCorrect,
     this.onEdit,
     this.onOpenReceipt,
@@ -109,6 +176,7 @@ class _ServiceRow extends StatelessWidget {
 
   final ServiceRecord record;
   final bool wasCorrected;
+  final String? sincePrevious;
   final void Function(ServiceRecord record)? onCorrect;
   final void Function(ServiceRecord record)? onEdit;
   final void Function(ServiceRecord record)? onOpenReceipt;
@@ -123,45 +191,42 @@ class _ServiceRow extends StatelessWidget {
     final buyerReceipt =
         record.buyerCanSeeReceipt && onOpenSharedReceipt != null;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: AppCard(
-        borderColor: record.isCorrection ? colors.warnText : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                IconTile(icon: _iconFor(record.type), size: 36),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    record.title.isEmpty ? record.type.label : record.title,
-                    style: AppText.subtitle,
-                  ),
-                ),
-                if (record.cost > 0)
-                  Text(MoneyFormatter.format(record.cost),
-                      style: AppText.bodySm),
-              ],
+            IconTile(icon: _iconFor(record.type), size: 36),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                record.title.isEmpty ? record.type.label : record.title,
+                style: AppText.subtitle,
+              ),
             ),
-            const SizedBox(height: AppSpace.sm),
-            // The garage's name is a link when the owner picked it from the
-            // directory, and plain text when they typed it. Most records will
-            // be plain text, and that is fine — a record without a garage page
-            // is a complete record.
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    '${_dateOf(record.date)} · ${_thousands(record.km)} ק"מ'
+            if (record.cost > 0)
+              Text(MoneyFormatter.format(record.cost),
+                  style: AppText.subtitle),
+          ],
+        ),
+        const SizedBox(height: AppSpace.sm),
+        // The garage's name is a link when the owner picked it from the
+        // directory, and plain text when they typed it. Most records will
+        // be plain text, and that is fine — a record without a garage page
+        // is a complete record.
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${_dateOf(record.date)} · ${MoneyFormatter.thousands(record.km)} ק"מ'
                     '${record.placeId == null && record.garageName != null ? ' · ${record.garageName}' : ''}',
                     style: context.text.caption,
                   ),
-                ),
-                if (record.placeId != null && record.garageName != null)
-                  Flexible(
-                    child: InkWell(
+                  if (record.placeId != null && record.garageName != null)
+                    InkWell(
                       onTap: () => context.push('/place/${record.placeId}'),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -188,91 +253,98 @@ class _ServiceRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-            if (record.notes != null && record.notes!.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.sm),
-              Text(record.notes!, style: AppText.bodySm),
-            ],
-            if (record.isCorrection) ...[
-              const SizedBox(height: AppSpace.sm),
-              _Tag(
-                text: 'תיקון לרשומה קודמת',
-                color: colors.warnText,
-                background: colors.warnBg,
-              ),
-            ],
-            if (wasCorrected) ...[
-              const SizedBox(height: AppSpace.sm),
-              _Tag(
-                text: 'נוסף תיקון לרשומה זו',
-                color: colors.warnText,
-                background: colors.warnBg,
-              ),
-            ],
-            // What an editable history costs. A buyer is entitled to know
-            // which entries changed after they were written, and when.
-            if (record.wasEdited) ...[
-              const SizedBox(height: AppSpace.sm),
-              _Tag(
-                text: 'עודכנה ב-${DateFormatter.format(record.editedAt!)}',
-                color: colors.textMuted,
-                background: colors.background,
-              ),
-            ],
-            if (ownReceipt || buyerReceipt || onCorrect != null || onEdit != null) ...[
-              const SizedBox(height: AppSpace.sm),
-              Row(
-                children: [
-                  if (ownReceipt)
-                    TextButton.icon(
-                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      label: const Text('קבלה'),
-                      onPressed: () => onOpenReceipt!(record),
-                    ),
-                  if (buyerReceipt)
-                    TextButton.icon(
-                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      label: const Text('תמונת החשבונית'),
-                      onPressed: () => onOpenSharedReceipt!(record),
-                    ),
-                  const Spacer(),
-                  if (onEdit != null)
-                    TextButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 17),
-                      label: const Text('ערכו'),
-                      onPressed: () => onEdit!(record),
-                    ),
-                ],
-              ),
-            ],
-            // The owner's switch, on its own line so its state is read as a
-            // sentence: this receipt is private / is shown to buyers.
-            if (canShare)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      record.receiptShared
-                          ? 'החשבונית מוצגת לקונים, בעותק שבו הסתרתם פרטים'
-                          : 'החשבונית פרטית',
-                      style: AppText.bodySm.copyWith(
-                        color: record.receiptShared
-                            ? colors.tealText
-                            : colors.textMuted,
-                      ),
-                    ),
-                  ),
-                  Switch(
-                    value: record.receiptShared,
-                    onChanged: (v) => onToggleReceiptShare!(record, v),
-                  ),
-                ],
+            if (onEdit != null)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('ערכו'),
+                onPressed: () => onEdit!(record),
               ),
           ],
         ),
-      ),
+        if (sincePrevious != null) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(sincePrevious!, style: context.text.caption),
+        ],
+        if (record.notes != null && record.notes!.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(record.notes!, style: AppText.bodySm),
+        ],
+        if (record.isCorrection) ...[
+          const SizedBox(height: AppSpace.sm),
+          _Tag(
+            text: 'תיקון לרשומה קודמת',
+            color: colors.warnText,
+            background: colors.warnBg,
+          ),
+        ],
+        if (wasCorrected) ...[
+          const SizedBox(height: AppSpace.sm),
+          _Tag(
+            text: 'נוסף תיקון לרשומה זו',
+            color: colors.warnText,
+            background: colors.warnBg,
+          ),
+        ],
+        // What an editable history costs. A buyer is entitled to know
+        // which entries changed after they were written, and when.
+        if (record.wasEdited) ...[
+          const SizedBox(height: AppSpace.sm),
+          _Tag(
+            text: 'עודכנה ב-${DateFormatter.format(record.editedAt!)}',
+            color: colors.textMuted,
+            background: colors.background,
+          ),
+        ],
+        if (ownReceipt || buyerReceipt) ...[
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            children: [
+              if (ownReceipt)
+                TextButton.icon(
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: const Text('קבלה'),
+                  onPressed: () => onOpenReceipt!(record),
+                ),
+              if (buyerReceipt)
+                TextButton.icon(
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: const Text('תמונת החשבונית'),
+                  onPressed: () => onOpenSharedReceipt!(record),
+                ),
+            ],
+          ),
+        ],
+        // The owner's switch, on its own line so its state is read as a
+        // sentence: this receipt is private / is shown to buyers.
+        if (canShare)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  record.receiptShared
+                      ? 'החשבונית מוצגת לקונים, בעותק שבו הסתרתם פרטים'
+                      : 'החשבונית פרטית',
+                  style: AppText.bodySm.copyWith(
+                    color: record.receiptShared
+                        ? colors.tealText
+                        : colors.textMuted,
+                  ),
+                ),
+              ),
+              Switch(
+                value: record.receiptShared,
+                onChanged: (v) => onToggleReceiptShare!(record, v),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -316,14 +388,4 @@ class _Tag extends StatelessWidget {
       );
 }
 
-String _dateOf(DateTime d) => '${d.day}/${d.month}/${d.year}';
-
-String _thousands(int n) {
-  final s = n.toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
+String _dateOf(DateTime d) => DateFormatter.format(d);

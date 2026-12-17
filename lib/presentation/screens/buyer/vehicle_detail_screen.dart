@@ -10,12 +10,11 @@ import '../../../data/models/service_record.dart';
 import '../../../data/models/vehicle.dart';
 import '../../../data/models/vehicle_document.dart';
 import '../../providers/vehicle_provider.dart';
-import '../../widgets/documented_progress_meter.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/document_list.dart';
 import 'redact_document_screen.dart';
 import '../../widgets/primary_button_widget.dart';
-import '../../widgets/service_timeline.dart';
+import '../../widgets/vehicle/service_history_view.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/receipt_viewer.dart';
 import '../../widgets/vehicle/expenses_tab.dart';
@@ -187,6 +186,7 @@ class _ServicesTab extends ConsumerWidget {
       MaterialPageRoute(
         builder: (_) => AddServiceScreen(
           vehicleId: vehicle.id,
+          currentKm: vehicle.currentKm,
           correctsServiceId: corrects,
           editing: editing,
         ),
@@ -285,39 +285,24 @@ class _ServicesTab extends ConsumerWidget {
         ),
         data: (records) => records.isEmpty
             ? _EmptyServices(onAdd: () => _add(context))
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg,
-                  AppSpace.lg,
-                  AppSpace.lg,
-                  96, // clears the floating button
-                ),
-                children: [
-                  DocumentedProgressMeter(
-                    progress: vehicle.documentedProgress,
-                  ),
-                  ServiceTimeline(
-                    records: records,
-                    // Owner only: the bytes sit behind a rule that names the
-                    // owner, so this callback is what a buyer's copy of the
-                    // same widget does not get.
-                    onOpenReceipt: (record) => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ReceiptViewerScreen(
-                          vehicleId: vehicle.id,
-                          record: record,
-                        ),
-                      ),
+            : ServiceHistoryView(
+                vehicle: vehicle,
+                records: records,
+                onOpenReceipt: (record) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ReceiptViewerScreen(
+                      vehicleId: vehicle.id,
+                      record: record,
                     ),
-                    // "הוסף תיקון" is gone from the row: since 25/08 the
-                    // owner edits the record itself. The correction path
-                    // stays in the model and the repository for the entries
-                    // written while it was the only way to fix one.
-                    onEdit: (r) => _add(context, editing: r),
-                    onToggleReceiptShare: (r, share) =>
-                        _toggleReceiptShare(context, ref, r, share),
                   ),
-                ],
+                ),
+                // "הוסף תיקון" is gone from the row: since 25/08 the owner
+                // edits the record itself. The correction path stays in the
+                // model and the repository for the entries written while it
+                // was the only way to fix one.
+                onEdit: (r) => _add(context, editing: r),
+                onToggleReceiptShare: (r, share) =>
+                    _toggleReceiptShare(context, ref, r, share),
               ),
       ),
     );

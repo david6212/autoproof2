@@ -150,7 +150,8 @@ class _QuickActions extends StatelessWidget {
 
     final actions = [
       (Icons.build_outlined, 'טיפול', 'הוספת טיפול',
-          () => open(AddServiceScreen(vehicleId: vehicle.id))),
+          () => open(AddServiceScreen(
+                    vehicleId: vehicle.id, currentKm: vehicle.currentKm))),
       (Icons.payments_outlined, 'הוצאה', 'הוספת הוצאה',
           () => open(AddExpenseScreen(vehicleId: vehicle.id))),
       (Icons.notification_add_outlined, 'תזכורת', 'הוספת תזכורת',

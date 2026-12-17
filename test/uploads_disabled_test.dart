@@ -53,7 +53,7 @@ void main() {
     await tester.pumpWidget(host(const AddServiceScreen(vehicleId: 'v1')));
     await tester.pump();
 
-    expect(find.text('צרף קבלה'), findsOneWidget);
+    expect(find.text('צרפו קבלה'), findsOneWidget);
     expect(find.text(AppConfig.uploadsUnavailable), findsNothing);
   });
 

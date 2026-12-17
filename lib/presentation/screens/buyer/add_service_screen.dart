@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/service_record.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../widgets/app_card.dart';
@@ -31,6 +33,7 @@ class AddServiceScreen extends ConsumerStatefulWidget {
     required this.vehicleId,
     this.correctsServiceId,
     this.editing,
+    this.currentKm = 0,
   });
 
   final String vehicleId;
@@ -40,6 +43,9 @@ class AddServiceScreen extends ConsumerStatefulWidget {
   /// possible on 25/08; before that a mistake could only be answered with a
   /// correction record.
   final ServiceRecord? editing;
+
+  /// The car's last known reading, shown under the field. Zero when unknown.
+  final int currentKm;
 
   @override
   ConsumerState<AddServiceScreen> createState() => _AddServiceScreenState();
@@ -61,6 +67,7 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   Uint8List? _receipt;
   String _receiptType = 'image/jpeg';
   String? _error;
+  String? _kmError;
   bool _saving = false;
 
   bool get _isCorrection => widget.correctsServiceId != null;
@@ -92,12 +99,46 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   }
 
   Future<void> _pickReceipt() async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
+    // The web has one file dialog, and a phone's browser already offers the
+    // camera inside it.
+    var source = ImageSource.gallery;
+    if (!kIsWeb) {
+      final chosen = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (c) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('צלמו את הקבלה'),
+                onTap: () => Navigator.of(c).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('בחרו מהגלריה'),
+                onTap: () => Navigator.of(c).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (chosen == null) return;
+      source = chosen;
+    }
+
+    final Uint8List bytes;
+    try {
+      final picked =
+          await ImagePicker().pickImage(source: source, imageQuality: 70);
+      if (picked == null) return;
+      bytes = await picked.readAsBytes();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('לא הצלחנו לפתוח את התמונה')));
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _receipt = bytes;
@@ -154,7 +195,7 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
             title: const Text('הטיפול נשמר'),
             content: Text(
               'רוצים לדרג את ${place!.name}? הדירוג שלכם עוזר למי שמחפש '
-              'מוסך אחריך.',
+              'מוסך אחריכם.',
               style: AppText.body,
             ),
             actions: [
@@ -164,7 +205,7 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
               ),
               TextButton(
                 onPressed: () => Navigator.of(c).pop(true),
-                child: const Text('דרג עכשיו'),
+                child: const Text('דרגו עכשיו'),
               ),
             ],
           ),
@@ -193,13 +234,14 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
   Future<void> _save() async {
     final km = int.tryParse(_km.text.replaceAll(',', ''));
     if (km == null) {
-      setState(() => _error = 'צריך למלא קילומטראז\'');
+      setState(() => _kmError = 'צריך למלא קילומטראז\'');
       return;
     }
-    if (_title.text.trim().isEmpty) {
-      setState(() => _error = 'צריך לתת שם לרשומה');
-      return;
-    }
+    // The kind of service is already chosen, so it is a name when none is
+    // typed.
+    final title =
+        _title.text.trim().isEmpty ? _type.label : _title.text.trim();
+    final cost = parseShekels(_cost.text) ?? 0;
 
     setState(() {
       _error = null;
@@ -213,21 +255,22 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
               vehicleId: widget.vehicleId,
               original: widget.editing!,
               type: _type,
-              title: _title.text,
+              title: title,
               date: _date,
               km: km,
-              cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
+              cost: cost,
               garageName: _garage.text,
               placeId: _placeId,
               notes: _notes.text,
+              receiptBytes: _receipt,
             )
             : await controller.submit(
               vehicleId: widget.vehicleId,
               type: _type,
-              title: _title.text,
+              title: title,
               date: _date,
               km: km,
-              cost: int.tryParse(_cost.text.replaceAll(',', '')) ?? 0,
+              cost: cost,
               garageName: _garage.text,
               placeId: _placeId,
               notes: _notes.text,
@@ -243,7 +286,8 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
       if (controller.receiptFailed) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('הרשומה נשמרה, אבל לא הצלחנו לשמור את הקבלה.'),
+            content: Text('הרשומה נשמרה, אבל לא הצלחנו לשמור את הקבלה. '
+                'אפשר לצרף אותה שוב בעריכת הרשומה.'),
           ),
         );
       }
@@ -257,11 +301,31 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
       _saving = false;
       // The odometer rule speaks for itself, so show the repository's own
       // message rather than a generic failure.
-      _error =
-          err is ArgumentError
-              ? '${err.message}'
-              : 'לא הצלחנו לשמור את הרשומה. נסו שוב';
+      if (err is ArgumentError) {
+        _kmError = '${err.message}';
+      } else {
+        _error = 'לא הצלחנו לשמור את הרשומה. נסו שוב';
+      }
     });
+  }
+
+  String get _titleHint => switch (_type) {
+        ServiceType.routine => 'טיפול 60,000',
+        ServiceType.repair => 'החלפת מצבר',
+        ServiceType.tires => 'שני צמיגים קדמיים',
+        ServiceType.brakes => 'רפידות קדמיות',
+        ServiceType.timingBelt => 'רצועה ומשאבת מים',
+        ServiceType.test => 'טסט שנתי',
+        ServiceType.insurance => 'חובה ומקיף',
+        ServiceType.other => 'מה תרצו לזכור',
+      };
+
+  /// Shown only when what is saved is not what was typed.
+  String? get _costHelper {
+    final n = parseShekels(_cost.text);
+    return n != null && RegExp(r'[.,]\d{1,2}$').hasMatch(_cost.text)
+        ? 'יישמר ${MoneyFormatter.format(n)}'
+        : null;
   }
 
   @override
@@ -315,9 +379,10 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
                 const SizedBox(height: AppSpace.lg),
                 TextField(
                   controller: _title,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'מה נעשה',
-                    hintText: 'טיפול 60,000',
+                    hintText: _titleHint,
+                    helperText: 'לא חובה. בלי תיאור יופיע "${_type.label}"',
                   ),
                 ),
               ],
@@ -332,7 +397,19 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
                   controller: _km,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'קילומטראז\''),
+                  onChanged: (_) {
+                    if (_kmError != null) setState(() => _kmError = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'קילומטראז\'',
+                    errorText: _kmError,
+                    errorMaxLines: 4,
+                    helperMaxLines: 2,
+                    helperText: widget.currentKm > 0
+                        ? 'הק"מ בזמן הטיפול. ברכב רשומים עכשיו '
+                            '${MoneyFormatter.thousands(widget.currentKm)}'
+                        : 'הק"מ בזמן הטיפול',
+                  ),
                 ),
                 const SizedBox(height: AppSpace.lg),
                 // Typing a name freehand stays completely valid — most people
@@ -351,9 +428,18 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
               children: [
                 TextField(
                   controller: _cost,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'עלות (₪)'),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  // The point stays: dropping it turned 243.50 into 24,350.
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'עלות (₪)',
+                    helperText: _costHelper,
+                  ),
                 ),
                 const SizedBox(height: AppSpace.lg),
                 // Not gated on `AppConfig.storageEnabled` any more: since 26/09 a
@@ -361,6 +447,7 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
                 // it works on the free plan (SEC-30).
                 _ReceiptPicker(
                   bytes: _receipt,
+                  hasSaved: widget.editing?.hasReceipt ?? false,
                   onPick: _pickReceipt,
                   onClear: () => setState(() => _receipt = null),
                 ),
@@ -425,11 +512,15 @@ class _AddServiceScreenState extends ConsumerState<AddServiceScreen> {
 class _ReceiptPicker extends StatelessWidget {
   const _ReceiptPicker({
     required this.bytes,
+    required this.hasSaved,
     required this.onPick,
     required this.onClear,
   });
 
   final Uint8List? bytes;
+
+  /// The record already has a receipt; picking one here replaces it.
+  final bool hasSaved;
   final VoidCallback onPick;
   final VoidCallback onClear;
 
@@ -440,7 +531,7 @@ class _ReceiptPicker extends StatelessWidget {
         onPressed: onPick,
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         icon: const Icon(Icons.add_photo_alternate_outlined),
-        label: const Text('צרף קבלה'),
+        label: Text(hasSaved ? 'החליפו את הקבלה השמורה' : 'צרפו קבלה'),
       );
     }
 
@@ -458,7 +549,7 @@ class _ReceiptPicker extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.md),
-          const Expanded(child: Text('קבלה מצורפת', style: AppText.bodySm)),
+          const Expanded(child: Text('הקבלה תישמר עם הרשומה', style: AppText.bodySm)),
           IconButton(
             icon: const Icon(Icons.close),
             tooltip: 'הסירו',

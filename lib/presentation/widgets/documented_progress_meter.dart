@@ -87,7 +87,7 @@ class DocumentedProgressMeter extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             Text(
               'כל טיפול שתוסיפו נשמר בתיק ומוצג לקונה. אין הגבלה על מספר '
-              'הרשומות, וככל שהתיעוד ארוך יותר הוא שווה יותר.',
+              'הרשומות, וככל שהתיעוד ארוך יותר הקונה רואה יותר.',
               style: context.text.micro,
             ),
           ],
@@ -136,8 +136,7 @@ class DocumentedProgressMeter extends StatelessWidget {
             _Bar(fraction: progress.fraction),
             const SizedBox(height: AppSpace.md),
             _Half(label: 'רשומות', value: _recordsLabel()),
-            const SizedBox(height: AppSpace.xs),
-            const SizedBox(height: AppSpace.xs),
+            const SizedBox(height: AppSpace.sm),
             _Half(label: 'תיעוד לאורך זמן', value: _monthsLabel()),
             const SizedBox(height: AppSpace.sm),
             Text(
@@ -211,7 +210,8 @@ class _Half extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(label, style: context.text.caption)),
-        Text(value, style: context.text.captionBold),
+        const SizedBox(width: AppSpace.sm),
+        Flexible(child: Text(value, style: context.text.captionBold)),
       ],
     );
   }

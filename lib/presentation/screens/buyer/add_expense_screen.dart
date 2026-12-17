@@ -11,14 +11,7 @@ import '../../providers/vehicle_provider.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/form_section.dart';
 
-/// Reads an amount the way people write one: `243.50`, `243,5`, `1,200`.
-/// Rounded to the shekel, which is how the app keeps money.
-int? parseShekels(String text) {
-  var t = text.trim();
-  // A comma before exactly three digits separates thousands.
-  t = t.replaceAll(RegExp(r',(?=\d{3}(\D|$))'), '').replaceAll(',', '.');
-  return double.tryParse(t)?.round();
-}
+export '../../../core/utils/money_formatter.dart' show parseShekels;
 
 /// Logs a running cost, or fixes one already logged.
 ///

@@ -86,7 +86,8 @@ class ServicePlanCard extends ConsumerWidget {
           FilledButton(
             onPressed: () => Navigator.of(context).push<bool>(
               MaterialPageRoute(
-                builder: (_) => AddServiceScreen(vehicleId: vehicle.id),
+                builder: (_) => AddServiceScreen(
+                    vehicleId: vehicle.id, currentKm: vehicle.currentKm),
               ),
             ),
             child: const Text('הוספת הטיפול האחרון'),

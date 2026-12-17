@@ -129,7 +129,8 @@ void main() {
     // exactly the case this change exists to show.
     for (final path in [
       'lib/presentation/screens/buyer/garage_screen.dart',
-      'lib/presentation/screens/buyer/vehicle_detail_screen.dart',
+      // Moved out of vehicle_detail_screen.dart with the services tab, 12/2026.
+      'lib/presentation/widgets/vehicle/service_history_view.dart',
     ]) {
       final src = File(path).readAsStringSync();
       final at = src.indexOf('DocumentedProgressMeter');
