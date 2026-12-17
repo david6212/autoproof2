@@ -2,13 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/chat_model.dart';
 
-/// Two numbers for the seller: how many devices opened the listing, and how
+/// Two numbers for the seller: how many accounts opened the listing, and how
 /// many people wrote about it.
 ///
-/// The view side is a bare counter at `cars/{id}/stats/views`. It holds no
-/// uid, no device id and no time, so there is nothing in it that says WHO
-/// looked — not to the seller, and not to us. `firestore.rules` lets it move
-/// only by one and lets only the seller read it.
+/// A view is two documents written together: `viewers/{uid}`, which says this
+/// account has been counted, and `stats/views`, the number. `firestore.rules`
+/// refuses either without the other, so one account is one view no matter what
+/// a client sends. The seller can read the number and not the markers.
 class ListingStatsRepository {
   ListingStatsRepository({FirebaseFirestore? firestore})
       : _db = firestore ?? FirebaseFirestore.instance;
@@ -18,8 +18,19 @@ class ListingStatsRepository {
   DocumentReference<Map<String, dynamic>> _views(String carId) =>
       _db.collection('cars').doc(carId).collection('stats').doc('views');
 
-  Future<void> addView(String carId) => _views(carId)
-      .set({'count': FieldValue.increment(1)}, SetOptions(merge: true));
+  DocumentReference<Map<String, dynamic>> _viewer(String carId, String uid) =>
+      _db.collection('cars').doc(carId).collection('viewers').doc(uid);
+
+  /// Counts [uid] as a viewer, once for good. A repeat does nothing.
+  Future<void> addView({required String carId, required String uid}) async {
+    final marker = _viewer(carId, uid);
+    if ((await marker.get()).exists) return;
+    final batch = _db.batch()
+      ..set(marker, {'uid': uid})
+      ..set(_views(carId), {'count': FieldValue.increment(1)},
+          SetOptions(merge: true));
+    await batch.commit();
+  }
 
   /// No document means nobody was counted yet, which is zero.
   Stream<int> streamViews(String carId) => _views(carId)

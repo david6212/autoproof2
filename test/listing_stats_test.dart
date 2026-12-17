@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bonnetcheck/app/theme.dart';
 import 'package:bonnetcheck/data/models/car_model.dart';
@@ -51,15 +50,12 @@ CarModel car({
 
 void main() {
   late FakeFirebaseFirestore db;
-  setUp(() {
-    db = FakeFirebaseFirestore();
-    SharedPreferences.setMockInitialValues({});
-  });
+  setUp(() => db = FakeFirebaseFirestore());
 
   Future<int?> count([String id = 'c1']) async =>
       (await db.doc('cars/$id/stats/views').get()).data()?['count'] as int?;
 
-  /// One run of the app. A second call is a later launch on the same device.
+  /// One run of the app.
   ProviderContainer launch({String? uid, bool allowed = true}) {
     final c = ProviderContainer(overrides: [
       listingStatsRepositoryProvider
@@ -73,20 +69,43 @@ void main() {
   }
 
   group('what counts as a view', () {
-    test('a device counts once, however often it comes back', () async {
-      final first = launch().read(listingViewRecorderProvider);
+    test('an account counts once, however often it comes back', () async {
+      final first = launch(uid: 'a').read(listingViewRecorderProvider);
       await Future.wait([first.record(car()), first.record(car())]);
+      // A later launch, or the same account on another phone.
+      await launch(uid: 'a').read(listingViewRecorderProvider).record(car());
+      expect(await count(), 1);
+      await launch(uid: 'b').read(listingViewRecorderProvider).record(car());
+      expect(await count(), 2);
+    });
+
+    test('a guest is not counted', () async {
       await launch().read(listingViewRecorderProvider).record(car());
+      expect(await count(), isNull);
+    });
+
+    test('a guest who signs in on the page is', () async {
+      User? user;
+      final c = ProviderContainer(overrides: [
+        listingStatsRepositoryProvider
+            .overrideWithValue(ListingStatsRepository(firestore: db)),
+        authStateProvider.overrideWith((ref) => Stream.value(user)),
+        analyticsAllowedProvider.overrideWithValue(true),
+      ]);
+      addTearDown(c.dispose);
+      await c.read(listingViewRecorderProvider).record(car());
+      user = _User('a');
+      c.invalidate(authStateProvider);
+      await c.read(listingViewRecorderProvider).record(car());
       expect(await count(), 1);
     });
 
     test('nothing is sent without consent', () async {
-      await launch(allowed: false)
+      await launch(uid: 'a', allowed: false)
           .read(listingViewRecorderProvider)
           .record(car());
       expect(await count(), isNull);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList(viewedListingsKey), isNull);
+      expect((await db.doc('cars/c1/viewers/a').get()).exists, isFalse);
     });
 
     test('the seller is not their own audience', () async {
@@ -95,31 +114,17 @@ void main() {
     });
 
     test('nor is a demo or a sold car counted', () async {
-      final r = launch().read(listingViewRecorderProvider);
+      final r = launch(uid: 'a').read(listingViewRecorderProvider);
       await r.record(car(demo: true));
       await r.record(car(id: 'c2', status: CarStatus.sold));
       expect(await count(), isNull);
       expect(await count('c2'), isNull);
     });
 
-    test('the stored document names nobody', () async {
-      await launch(uid: 'buyer').read(listingViewRecorderProvider).record(car());
-      final data = (await db.doc('cars/c1/stats/views').get()).data()!;
-      expect(data, {'count': 1});
-    });
-
-    test('withdrawing consent erases the list on the device', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({
-        viewedListingsKey: ['c1'],
-      });
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      await c
-          .read(analyticsConsentProvider.notifier)
-          .set(AnalyticsConsent.declined);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList(viewedListingsKey), isNull);
+    test('what the seller can read is a number and nothing else', () async {
+      await launch(uid: 'a').read(listingViewRecorderProvider).record(car());
+      expect((await db.doc('cars/c1/stats/views').get()).data(), {'count': 1});
+      expect((await db.doc('cars/c1/viewers/a').get()).data(), {'uid': 'a'});
     });
   });
 
@@ -183,7 +188,7 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.text('12'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
-      expect(find.textContaining('כל מכשיר נספר פעם אחת'), findsOneWidget);
+      expect(find.textContaining('כל חשבון נספר פעם אחת'), findsOneWidget);
       expect(find.textContaining('נספרות מ-'), findsNothing);
     });
 

@@ -160,7 +160,8 @@ class AccountDeletionRepository {
     for (final listing in listings.docs) {
       for (final sub in const [
         'private', // the plate
-        'stats', // the view counter
+        'stats', // the view counter; the rules want it gone before...
+        'viewers', // ...the markers it was counted from
         'journeys',
         'buyer_likes',
         'seller_likes',
@@ -202,6 +203,7 @@ class AccountDeletionRepository {
         .collectionGroup('reports')
         .where('reporterUid', isEqualTo: uid));
     await _withdrawReviews(uid);
+    await _withdrawViews(uid);
 
     // A professional's public profile — a display name, an area and a price —
     // and the application behind it, which carries the licence number they
@@ -255,6 +257,31 @@ class AccountDeletionRepository {
         'ratingAvg': count <= 0 ? 0 : sum / count,
       });
       await batch.commit();
+    }
+  }
+
+  /// Removes the marks saying this account opened a listing, each with the
+  /// view it stood for: the rules refuse a marker removed on its own, or an
+  /// account could remove it, look again and be counted twice.
+  Future<void> _withdrawViews(String uid) async {
+    final markers = await _firestore
+        .collectionGroup('viewers')
+        .where('uid', isEqualTo: uid)
+        .get();
+    for (final marker in markers.docs) {
+      final listing = marker.reference.parent.parent;
+      if (listing == null) continue;
+      final batch = _firestore.batch()
+        ..delete(marker.reference)
+        ..update(listing.collection('stats').doc('views'),
+            {'count': FieldValue.increment(-1)});
+      try {
+        await batch.commit();
+      } on FirebaseException {
+        // The listing's seller was erased half-way and took the counter; with
+        // no number left to correct, the rules let the marker go alone.
+        await marker.reference.delete();
+      }
     }
   }
 

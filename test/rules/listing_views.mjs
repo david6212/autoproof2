@@ -1,5 +1,5 @@
-// The view counter at cars/{id}/stats/views: a bare number that moves by one,
-// read by the seller alone.
+// Views per ACCOUNT: cars/{id}/viewers/{uid} and cars/{id}/stats/views move
+// together or not at all, so one account can never be counted twice.
 //
 // Run: cd test/rules && npm test
 
@@ -10,7 +10,8 @@ import {
   assertFails,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, setDoc, getDoc, deleteDoc, increment, Timestamp,
+  doc, setDoc, getDoc, getDocs, deleteDoc, writeBatch, increment, Timestamp,
+  collection, collectionGroup, query, where,
 } from 'firebase/firestore';
 
 const SELLER = 'seller-1';
@@ -51,34 +52,87 @@ await env.withSecurityRulesDisabled(async (ctx) => {
 });
 
 const guest = env.unauthenticatedContext().firestore();
-const buyer = env.authenticatedContext('buyer').firestore();
-const seller = env.authenticatedContext(SELLER).firestore();
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const buyer = as('buyer');
+const second = as('second');
+const seller = as(SELLER);
 const views = (db, id) => doc(db, 'cars', id, 'stats', 'views');
+const marker = (db, id, uid) => doc(db, 'cars', id, 'viewers', uid);
 // Exactly what `ListingStatsRepository.addView` sends.
-const add = (db, id, by = 1) => setDoc(views(db, id), { count: increment(by) }, { merge: true });
+function add(db, id, uid, { by = 1, extra = {} } = {}) {
+  const b = writeBatch(db);
+  b.set(marker(db, id, uid), { uid, ...extra });
+  b.set(views(db, id), { count: increment(by) }, { merge: true });
+  return b.commit();
+}
+// And what account deletion sends.
+function withdraw(db, id, uid, by = -1) {
+  const b = writeBatch(db);
+  b.delete(marker(db, id, uid));
+  b.update(views(db, id), { count: increment(by) });
+  return b.commit();
+}
+async function countIs(n) {
+  const got = (await getDoc(views(seller, 'live'))).data().count;
+  if (got !== n) throw new Error(`expected ${n}, got ${got}`);
+}
 
-await allowed('a guest opens the count at one', () => add(guest, 'live'));
-await allowed('a signed-in buyer adds one', () => add(buyer, 'live'));
-await refused('nobody adds a hundred', () => add(guest, 'live', 100));
-await refused('nobody takes one away', () => add(guest, 'live', -1));
-await refused('a first count of fifty', () => add(guest, 'fresh', 50));
-await refused('the seller does not count their own visit', () => add(seller, 'live'));
-await refused('a sold listing is not counted', () => add(guest, 'sold'));
-await refused('a listing that does not exist is not counted', () => add(guest, 'ghost'));
-await refused('nothing about WHO looked can be stored', () =>
-  setDoc(views(buyer, 'live'), { count: increment(1), uid: 'buyer' }, { merge: true }));
-await refused('no other document under stats', () =>
-  setDoc(doc(guest, 'cars', 'live', 'stats', 'other'), { count: 1 }));
+await env.withSecurityRulesDisabled((ctx) =>
+  setDoc(doc(ctx.firestore(), 'users', SELLER), { name: 'x' }));
 
-await allowed('the seller reads it, and it says two', async () => {
-  const n = (await getDoc(views(seller, 'live'))).data().count;
-  if (n !== 2) throw new Error(`expected 2, got ${n}`);
-});
-await allowed('the seller reads a count nobody started', () => getDoc(views(seller, 'fresh')));
-await refused('a buyer cannot read it', () => getDoc(views(buyer, 'live')));
+await allowed('an account sees it has not been counted', () => getDoc(marker(buyer, 'live', 'buyer')));
+await allowed('an account is counted', () => add(buyer, 'live', 'buyer'));
+await allowed('another account is counted', () => add(second, 'live', 'second'));
+await allowed('the seller reads two', () => countIs(2));
+
+// ---- inflating it
+await refused('the same account again', () => add(buyer, 'live', 'buyer'));
+await refused('the number alone, without a marker', () =>
+  setDoc(views(buyer, 'live'), { count: increment(1) }, { merge: true }));
+await refused('a marker in somebody else\'s name', () => add(buyer, 'live', 'invented'));
+await refused('one account worth a hundred', () => add(as('third'), 'live', 'third', { by: 100 }));
+await refused('removing the marker and keeping the view', () => deleteDoc(marker(buyer, 'live', 'buyer')));
+await refused('removing the marker while ADDING one', () => withdraw(buyer, 'live', 'buyer', 1));
+await refused('a guest', () => add(guest, 'live', 'guest'));
+await refused('a guest, number only', () =>
+  setDoc(views(guest, 'live'), { count: increment(1) }, { merge: true }));
+await refused('the seller counting themselves', () => add(seller, 'live', SELLER));
+await refused('the seller writing the number', () => setDoc(views(seller, 'live'), { count: 500 }));
+await refused('a sold listing', () => add(buyer, 'sold', 'buyer'));
+await refused('a listing that does not exist', () => add(buyer, 'ghost', 'buyer'));
+await refused('a marker without its number', () =>
+  setDoc(marker(buyer, 'fresh', 'buyer'), { uid: 'buyer' }));
+await refused('a first count of fifty', () => add(buyer, 'fresh', 'buyer', { by: 50 }));
+await allowed('after all that it is still two', () => countIs(2));
+
+// ---- who may know what
+await refused('a marker with anything besides the uid', () =>
+  add(buyer, 'fresh', 'buyer', { extra: { at: 1 } }));
+await refused('the seller cannot list who looked', () =>
+  getDocs(collection(seller, 'cars', 'live', 'viewers')));
+await refused('nor open one marker', () => getDoc(marker(seller, 'live', 'buyer')));
+await refused('a buyer cannot read the number', () => getDoc(views(buyer, 'live')));
 await refused('nor a guest', () => getDoc(views(guest, 'live')));
-await refused('a buyer cannot delete it', () => deleteDoc(views(buyer, 'live')));
-await allowed('the seller can, so account deletion reaches it', () => deleteDoc(views(seller, 'live')));
+await refused('nobody lists another account\'s views', () =>
+  getDocs(query(collectionGroup(buyer, 'viewers'), where('uid', '==', 'second'))));
+await refused('the seller cannot reset it while their account exists', () =>
+  deleteDoc(views(seller, 'live')));
+
+// ---- deletion
+await allowed('a leaving account finds its marks and withdraws each', async () => {
+  const snap = await getDocs(query(collectionGroup(buyer, 'viewers'), where('uid', '==', 'buyer')));
+  if (snap.size !== 1) throw new Error(`found ${snap.size}`);
+  await withdraw(buyer, 'live', 'buyer');
+});
+await allowed('and the number went down with it', () => countIs(1));
+await allowed('a leaving seller: the profile first', () => deleteDoc(doc(seller, 'users', SELLER)));
+await refused('the markers before the number', () => deleteDoc(marker(seller, 'live', 'second')));
+await allowed('then the number', () => deleteDoc(views(seller, 'live')));
+await allowed('then the markers', async () => {
+  const snap = await getDocs(collection(seller, 'cars', 'live', 'viewers'));
+  if (snap.size !== 1) throw new Error(`found ${snap.size}`);
+  for (const d of snap.docs) await deleteDoc(d.ref);
+});
 
 await env.cleanup();
 const failed = results.filter((r) => !r.ok);

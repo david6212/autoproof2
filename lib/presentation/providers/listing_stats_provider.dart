@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/car_model.dart';
 import '../../data/repositories/listing_stats_repository.dart';
@@ -26,49 +25,40 @@ final listingMessagersProvider =
 /// counted, and the screen says so instead of letting its number look whole.
 final viewCountingSince = DateTime(2026, 12, 17);
 
-/// Counts this device as one viewer of a listing, at most once.
+/// Counts the signed-in account as one viewer of a listing.
 ///
-/// Only with the reader's consent to measurement. The profile says "כבויה. לא
-/// נשלחת שום מדידה" and the cookie policy says the same, and a view count is a
-/// measurement even when it names nobody.
+/// Accounts only, David's decision (17/12/2026): a guest has nothing that
+/// tells one visit from a thousand, so counting guests let anybody inflate the
+/// number. The once-per-account rule itself is kept by `firestore.rules`.
+///
+/// And only with the reader's consent to measurement. The profile says
+/// "כבויה. לא נשלחת שום מדידה", and this is a measurement.
 class ListingViewRecorder {
   ListingViewRecorder(this._ref);
 
   final Ref _ref;
 
-  /// Started in this run, so two rebuilds cannot both pass the stored check.
-  final _started = <String>{};
-
-  /// Enough to remember, without a list that grows for ever on the device.
-  static const _keep = 500;
+  /// Handled in this run, so a rebuild does not ask the database again.
+  final _done = <String>{};
 
   Future<void> record(CarModel car) async {
     if (!_ref.read(analyticsAllowedProvider)) return;
     if (car.isDemo || car.status != CarStatus.active) return;
-    if (!_started.add(car.id)) return;
+    String? key;
     try {
       // Waited for, not peeked at: on a cold link the session is still being
-      // restored, and a peek would count sellers looking at their own car.
-      final user = await _ref.read(authStateProvider.future);
-      if (user?.uid == car.sellerId) return;
-
-      final prefs = await SharedPreferences.getInstance();
-      final seen = prefs.getStringList(viewedListingsKey) ?? const <String>[];
-      if (seen.contains(car.id)) return;
-
-      await _ref.read(listingStatsRepositoryProvider).addView(car.id);
-
-      // Withdrawn while the write was in flight: the list was just erased.
+      // restored.
+      final uid = (await _ref.read(authStateProvider.future))?.uid;
+      if (uid == null || uid == car.sellerId) return;
       if (!_ref.read(analyticsAllowedProvider)) return;
-      final next = [
-        ...?prefs.getStringList(viewedListingsKey),
-        car.id,
-      ];
-      await prefs.setStringList(viewedListingsKey,
-          next.length > _keep ? next.sublist(next.length - _keep) : next);
+      key = '${car.id}/$uid';
+      if (!_done.add(key)) return;
+      await _ref
+          .read(listingStatsRepositoryProvider)
+          .addView(carId: car.id, uid: uid);
     } catch (_) {
       // A counter must never get between a buyer and a listing.
-      _started.remove(car.id);
+      _done.remove(key);
     }
   }
 }

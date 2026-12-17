@@ -105,6 +105,9 @@ service cloud.firestore {
     match /{path=**}/buyer_likes/{likeId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
+    match /{path=**}/viewers/{viewerId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
     match /{path=**}/journeys/{journeyId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
@@ -353,25 +356,68 @@ service cloud.firestore {
                            && carSellerId(carId) == request.auth.uid;
       }
 
-      // ---- How many devices opened the listing ----
-      // A bare number: the document may hold nothing else, so it cannot say
-      // who looked or when. Guests count too, so no sign-in is asked for; it
-      // moves by exactly one at a time, only on a live listing, never by its
-      // own seller. A script can still repeat that step — without a server
-      // nothing here can tell — which is why only the seller sees the number
-      // and no buyer is ever shown it as a sign of demand.
+      // ---- How many accounts opened the listing ----
+      //
+      // Two documents that only ever move together, in one batch:
+      //   viewers/{uid}  — this account has been counted
+      //   stats/views    — the number, which is all the seller can read
+      //
+      // The marker is what makes the number mean accounts: it cannot be
+      // created twice, and taking it away takes the view away with it, so
+      // there is no order of writes that counts one account as two. The
+      // seller cannot read the markers: they are told how many, not who.
+      function viewsPath() {
+        return /databases/$(database)/documents/cars/$(carId)/stats/views;
+      }
+      function myViewPath() {
+        return /databases/$(database)/documents/cars/$(carId)/viewers/$(request.auth.uid);
+      }
+      function firstView() {
+        return isSignedIn()
+               && !exists(myViewPath()) && existsAfter(myViewPath())
+               && get(/databases/$(database)/documents/cars/$(carId)).data.status == 'active'
+               && carSellerId(carId) != request.auth.uid;
+      }
+      function viewWithdrawn() {
+        return isSignedIn()
+               && exists(myViewPath()) && !existsAfter(myViewPath());
+      }
+      function erasingOwnListing() {
+        return isErasingAccount() && carSellerId(carId) == request.auth.uid;
+      }
+
       match /stats/views {
-        function addsOneView() {
+        function bareCount() {
           return request.resource.data.keys().hasOnly(['count'])
-                 && request.resource.data.count is int
-                 && get(/databases/$(database)/documents/cars/$(carId)).data.status == 'active'
-                 && (!isSignedIn() || carSellerId(carId) != request.auth.uid);
+                 && request.resource.data.count is int;
         }
-        allow read, delete: if isSignedIn()
-                            && carSellerId(carId) == request.auth.uid;
-        allow create: if addsOneView() && request.resource.data.count == 1;
-        allow update: if addsOneView()
-                      && request.resource.data.count == resource.data.count + 1;
+        allow read: if isSignedIn() && carSellerId(carId) == request.auth.uid;
+        allow create: if bareCount() && request.resource.data.count == 1
+                      && firstView();
+        allow update: if bareCount()
+                      && ((request.resource.data.count == resource.data.count + 1
+                           && firstView())
+                          || (request.resource.data.count == resource.data.count - 1
+                              && viewWithdrawn()));
+        allow delete: if erasingOwnListing();
+      }
+      match /viewers/{uid} {
+        allow get: if isSignedIn() && request.auth.uid == uid;
+        // The uid repeated as a field, for account deletion's query. No time.
+        allow create: if isSignedIn() && request.auth.uid == uid
+                      && request.resource.data.keys().hasOnly(['uid'])
+                      && request.resource.data.uid == uid
+                      && existsAfter(viewsPath())
+                      && getAfter(viewsPath()).data.count
+                         == (exists(viewsPath()) ? get(viewsPath()).data.count : 0) + 1;
+        allow delete: if isSignedIn() && request.auth.uid == uid
+                      && (!exists(viewsPath())
+                          || getAfter(viewsPath()).data.count
+                             == get(viewsPath()).data.count - 1);
+        // The seller's own erasure empties the listing before removing it:
+        // the number first, then the markers behind it.
+        allow read: if erasingOwnListing();
+        allow delete: if erasingOwnListing() && !exists(viewsPath());
       }
 
       // A buyer likes a car — the doc is keyed by the buyer's uid.

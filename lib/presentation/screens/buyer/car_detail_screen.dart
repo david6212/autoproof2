@@ -136,10 +136,13 @@ class _ContentState extends ConsumerState<_Content> {
   @override
   Widget build(BuildContext context) {
     final car = widget.car;
-    // Somebody arriving on a shared link is asked about measurement while
-    // this page is already open; their yes counts this view.
+    // Somebody arriving on a shared link may agree to measurement, or sign
+    // in, while this page is already open.
     ref.listen(analyticsAllowedProvider, (_, allowed) {
       if (allowed) _countView();
+    });
+    ref.listen(authStateProvider, (_, user) {
+      if (user.valueOrNull != null) _countView();
     });
     final savedIds = ref.watch(savedIdsProvider).valueOrNull ?? const {};
     final isSaved = savedIds.contains(car.id);

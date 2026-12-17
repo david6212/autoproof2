@@ -50,7 +50,8 @@ void main() {
     // ---- mine ----
     await db.doc('users/$me').set({'name': 'דוד'});
     await db.doc('cars/mine').set({'sellerId': me, 'photos': ['p.jpg']});
-    await db.doc('cars/mine/stats/views').set({'count': 4});
+    await db.doc('cars/mine/stats/views').set({'count': 1});
+    await db.doc('cars/mine/viewers/$other').set({'uid': other});
     await db.doc('vehicles/v1').set({'ownerId': me, 'serviceCount': 1});
     await db.doc('vehicles/v1/services/s1').set({'addedByOwnerId': me});
     await db.doc('vehicles/v1/services/s1/file/blob').set({'bytes': 'invoice'});
@@ -69,6 +70,9 @@ void main() {
     });
     await db.doc('cars/theirs/buyer_likes/$me').set({'uid': me});
     await db.doc('cars/theirs/buyer_likes/$other').set({'uid': other});
+    await db.doc('cars/theirs/stats/views').set({'count': 2});
+    await db.doc('cars/theirs/viewers/$me').set({'uid': me});
+    await db.doc('cars/theirs/viewers/$other').set({'uid': other});
     await db.doc('cars/theirs/journeys/$me').set({'uid': me, 'stage': 2});
 
     // A place with two reviews: mine (5) and theirs (3), and one hidden one
@@ -104,6 +108,15 @@ void main() {
     test('my listing', () async {
       expect(await exists('cars/mine'), isFalse);
       expect(await exists('cars/mine/stats/views'), isFalse);
+      expect(await exists('cars/mine/viewers/$other'), isFalse);
+    });
+
+    test('the mark that I opened their listing, and the view it stood for',
+        () async {
+      expect(await exists('cars/theirs/viewers/$me'), isFalse);
+      expect(await exists('cars/theirs/viewers/$other'), isTrue);
+      final views = await db.doc('cars/theirs/stats/views').get();
+      expect(views.data(), {'count': 1});
     });
 
     test('my files in Storage — swept after the profile, before the listing',

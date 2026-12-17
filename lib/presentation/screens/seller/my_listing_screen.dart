@@ -144,8 +144,8 @@ class _Content extends ConsumerWidget {
           ),
           child: Text(
             [
-              'כל מכשיר נספר פעם אחת, ורק אם אישרו בו מדידת שימוש. ייתכן '
-                  'שצפו יותר.',
+              'כל חשבון נספר פעם אחת, אם אישר מדידת שימוש. מי שגולש בלי '
+                  'להתחבר לא נספר, כך שייתכן שצפו יותר.',
               if (car.createdAt.isBefore(viewCountingSince))
                 'צפיות נספרות מ-${DateFormat('dd/MM/yyyy').format(viewCountingSince)}.',
             ].join(' '),
