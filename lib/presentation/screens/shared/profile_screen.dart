@@ -7,8 +7,10 @@ import '../../../core/theme/app_palette.dart';
 import '../../providers/theme_provider.dart';
 import '../../../data/models/user_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/constants/app_config.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../widgets/analytics_consent_gate.dart';
 import '../../widgets/operator_inbox_card.dart';
 import '../../widgets/app_card.dart';
@@ -55,23 +57,24 @@ class ProfileScreen extends ConsumerWidget {
                 fillHeight: false,
               ),
               const SizedBox(height: AppSpace.lg),
-              const OperatorInboxCard(),
-              const _GroupLabel('הגדרות ומידע'),
+              const _GroupLabel('הגדרות'),
+              const _MenuGroup(rows: [AnalyticsConsentTile(), _ThemeToggle()]),
+              const _GroupLabel('מידע ועזרה'),
               _MenuGroup(rows: [
-                const AnalyticsConsentTile(),
                 _MenuRow(
                   icon: Icons.info_outline,
                   label: 'אודות BonnetCheck',
                   onTap: () => context.push('/about'),
                 ),
+                // Here too: somebody who cannot sign in is the one most likely
+                // to need to write to us.
+                if (SupportContact.isAvailable) const _ContactRow(),
                 _MenuRow(
                   icon: Icons.gavel_outlined,
                   label: 'תנאי שימוש ופרטיות',
                   onTap: () => context.push('/legal'),
                 ),
               ]),
-              const SizedBox(height: AppSpace.md),
-              const _ThemeToggle(),
               const _VersionLine(),
             ],
           ),
@@ -89,157 +92,116 @@ class ProfileScreen extends ConsumerWidget {
             message: 'לא הצלחנו לטעון את הפרופיל',
             onRetry: () => ref.invalidate(currentUserModelProvider),
           ),
-          data: (user) => _Content(user: user, ref: ref),
+          data: (user) => _Content(user: user),
         ),
       ),
     );
   }
 }
 
-class _Content extends StatelessWidget {
-  const _Content({required this.user, required this.ref});
+class _Content extends ConsumerWidget {
+  const _Content({required this.user});
   final UserModel? user;
-  final WidgetRef ref;
 
-  Future<void> _signOut(BuildContext context) async {
+  /// Asks first: the row is one tap in a list people scroll with a thumb, and
+  /// getting back in means a code or a Google screen.
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('להתנתק?'),
+        content: const Text('המודעה, השמורים והשיחות נשארים בחשבון, ויחכו '
+            'להתחברות הבאה.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('ביטול')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('התנתקות')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    // Held before the wait: signing out rebuilds this screen for a guest, and
+    // its context is gone by the time the call returns.
+    final router = GoRouter.of(context);
     await ref.read(authRepositoryProvider).signOut();
-    if (context.mounted) context.go('/login');
+    router.go('/login');
   }
 
   /// Deletes the account, in the app, now.
   ///
   /// It used to file a *request* into a collection no client can read, which
   /// Apple rejects outright (§5.1.1(v)) and which the product could not
-  /// actually keep. The entanglement worry behind that decision was real but
-  /// misapplied: what belongs to this person — their listings, their
-  /// passports, their saved cars — goes with them. What they wrote **about
-  /// other people's cars** (visitor notes, seller-encounter reports) is other
-  /// buyers' evidence, so it stays and is not tied back to a live account.
-  ///
-  /// The dialog lists all of that before anything happens, because a
-  /// destructive action that surprises somebody is worse than no button.
-  Future<void> _requestDeletion(BuildContext context, WidgetRef ref) async {
-    final confirm = await showDialog<bool>(
+  /// actually keep. What goes and what stays is listed in [_DeletionDialog]
+  /// before anything happens, because a destructive action that surprises
+  /// somebody is worse than no button.
+  Future<void> _requestDeletion(BuildContext context) async {
+    final router = GoRouter.of(context);
+    final gone = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('מחיקת החשבון'),
-        content: const Text(
-            'הפעולה הזו מוחקת עכשיו, ואי אפשר לבטל אותה:\n\n'
-            '• המודעה שפרסמתם, אם יש\n'
-            '• תיקי הרכב שלכם וכל מה שתיעדתם בהם\n'
-            '• הרכבים ששמרתם והחשבון עצמו\n\n'
-            'הערות ודיווחים שכתבתם על רכבים של אחרים יישארו — קונים אחרים '
-            'נשענים עליהם — והם אינם מקושרים לחשבון חי.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('ביטול')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('מחקו את החשבון')),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => const _DeletionDialog(),
     );
-    if (confirm != true) return;
-
-    try {
-      await ref.read(accountDeletionRepositoryProvider).deleteEverything();
-      if (context.mounted) context.go('/login');
-    } on AccountDeletionNeedsRecentLogin {
-      // Firebase refuses to delete a credential on an old sign-in. The data
-      // is already gone by this point, so say exactly that rather than
-      // implying nothing happened.
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('המידע נמחק. כדי למחוק את החשבון עצמו, התחברו שוב '
-                'ולחצו שוב על מחיקה.'),
-          ),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('המחיקה נכשלה. נסו שוב.')),
-        );
-      }
-    }
+    if (gone == true) router.go('/login');
   }
 
   @override
-  Widget build(BuildContext context) {
-    final name = (user?.name.isNotEmpty ?? false)
-        ? user!.name
-        : 'משתמש BonnetCheck';
-    final verified = user?.verified ?? false;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listing = ref.watch(myActiveListingProvider).valueOrNull;
+    final saved = ref.watch(savedCarsProvider).valueOrNull;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg,
           AppSpace.xl + navClearance(context)),
       children: [
-        Center(
-          child: Column(
-            children: [
-              HeroIcon(
-                size: 80,
-                child: Text(
-                  _initial(name),
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    color: context.colors.onBrand,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Text(name, style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: AppSpace.sm),
-              // Completed comparison is a STATE, so it reads as a badge. When
-              // it hasn't been done it is a task instead, and appears as a row
-              // in the menu below — a thing to do does not belong in a badge.
-              if (verified)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.md, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: context.colors.tealLight,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check, size: 13, color: context.colors.tealText),
-                      const SizedBox(width: AppSpace.xs + 1),
-                      Text('השוואה למרשם: הושלמה',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: context.colors.tealText,
-                          )),
-                    ],
-                  ),
-                )
-              else if ((user?.phone ?? '').isNotEmpty)
-                Text(user!.phone, style: context.text.caption),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.xl),
-        const _GroupLabel('החשבון שלי'),
+        _IdentityCard(user: user),
+        const SizedBox(height: AppSpace.md),
+        // Only the operator is ever shown this. It was on the guest screen
+        // alone — and an operator is by definition signed in, so the one
+        // person who could answer a request never saw one.
+        const OperatorInboxCard(),
+        const _GroupLabel('הרכבים שלי'),
         _MenuGroup(rows: [
           // Not a car glyph any more: the garage tab took that meaning, and
           // two rows apart showing the same icon for "my listings" and "my
           // vehicle" would read as the same destination.
-          _MenuRow(
-            icon: Icons.sell_outlined,
-            label: 'המודעות שלי',
-            onTap: () => context.go('/seller'),
-          ),
+          if (listing != null)
+            _MenuRow(
+              icon: Icons.sell_outlined,
+              label: 'המודעה שלי',
+              detail: [
+                listing.title,
+                MoneyFormatter.format(listing.price),
+              // The mark keeps "CX-5" and the price from joining into one
+              // left-to-right run and swapping sides.
+              ].join('\u200F · '),
+              onTap: () => context.go('/seller'),
+            )
+          else ...[
+            _MenuRow(
+              icon: Icons.sell_outlined,
+              label: 'המודעות שלי',
+              onTap: () => context.go('/seller'),
+            ),
+            _MenuRow(
+              icon: Icons.add_circle_outline,
+              label: 'פרסום מודעה',
+              detail: 'מתחילים במספר הרישוי',
+              onTap: () => context.push('/seller/create'),
+            ),
+          ],
           _MenuRow(
             icon: Icons.check_rounded,
             iconWidget:
                 SavedCheckIcon(size: 18, color: context.colors.tealText2),
             label: 'רכבים שמורים',
+            detail: switch (saved?.length) {
+              null || 0 => null,
+              1 => 'רכב אחד',
+              final n => '$n רכבים',
+            },
             onTap: () => context.push('/saved'),
           ),
           _MenuRow(
@@ -247,69 +209,334 @@ class _Content extends StatelessWidget {
             label: 'רכבים שהיו בבעלותי',
             onTap: () => context.push('/profile/past-vehicles'),
           ),
-          if (!verified)
-            _MenuRow(
-              icon: Icons.verified_user_outlined,
-              label: 'פרסום מודעה והשוואה למרשם',
-              onTap: () => context.push('/seller/create'),
-            ),
         ]),
-        const _GroupLabel('הגדרות ומידע'),
+        const _GroupLabel('הגדרות'),
+        const _MenuGroup(rows: [AnalyticsConsentTile(), _ThemeToggle()]),
+        const _GroupLabel('מידע ועזרה'),
         _MenuGroup(rows: [
-          const AnalyticsConsentTile(),
           _MenuRow(
             icon: Icons.info_outline,
             label: 'אודות BonnetCheck',
             onTap: () => context.push('/about'),
           ),
-          // Hidden until a support address exists — the same gate the legal
-          // documents use. An app must never offer a way to reach somebody
-          // who cannot be reached.
-          if (SupportContact.isAvailable)
-            _MenuRow(
-              icon: Icons.support_agent_outlined,
-              label: 'צרו קשר',
-              onTap: () => SupportRow.contact(context),
-            ),
+          if (SupportContact.isAvailable) const _ContactRow(),
           _MenuRow(
             icon: Icons.gavel_outlined,
             label: 'תנאי שימוש ופרטיות',
             onTap: () => context.push('/legal'),
           ),
         ]),
-        const SizedBox(height: AppSpace.md),
-        const _ThemeToggle(),
-        const _VersionLine(),
-        const SizedBox(height: AppSpace.xl),
-        // The comparison against the registry is no longer a thing you do on
-        // its own — it is the first step of publishing, where it has a
-        // purpose. Its row (in the account group above) leads there rather
-        // than to a verification flow that ended in a screen congratulating
-        // you for finishing it.
-        //
-        // The two actions you cannot simply undo, kept apart from navigation
-        // and marked. The reference design put the terms-of-use link in this
-        // group and coloured it red too — that would flag a page of text as
-        // dangerous, so it stays above with the rest of the navigation.
+        const _GroupLabel('החשבון'),
+        // Only deletion is red. Signing out was too, right beside it, which
+        // gave the same alarm to the one you can undo and the one you cannot.
         _MenuGroup(rows: [
-          _MenuRow(
-            icon: Icons.delete_sweep_outlined,
-            label: 'מחיקת החשבון והמידע שלי',
-            color: context.colors.errorRed,
-            showChevron: false,
-            onTap: () => _requestDeletion(context, ref),
-          ),
           _MenuRow(
             icon: Icons.logout,
             label: 'התנתקות',
+            neutral: true,
+            showChevron: false,
+            onTap: () => _signOut(context, ref),
+          ),
+          _MenuRow(
+            icon: Icons.delete_outline,
+            label: 'מחיקת החשבון והמידע שלי',
             color: context.colors.errorRed,
             showChevron: false,
-            onTap: () => _signOut(context),
+            onTap: () => _requestDeletion(context),
           ),
         ]),
+        const _VersionLine(),
       ],
     );
   }
+}
+
+/// Whose account this is: the name, and what they sign in with.
+///
+/// The badge "השוואה למרשם: הושלמה" is gone from here. The comparison is of a
+/// car, done when its listing was published; beside a person's name it read as
+/// a check of the person, which the app never makes. It also took the place of
+/// the phone number, so a seller could not see which account they were in.
+class _IdentityCard extends ConsumerWidget {
+  const _IdentityCard({required this.user});
+  final UserModel? user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authStateProvider).valueOrNull;
+    final stored = user?.name.trim() ?? '';
+    // The name Google gave, when none was typed: the same order the notes and
+    // the garage reviews use, so this is the name they would be signed with.
+    final name =
+        stored.isNotEmpty ? stored : (auth?.displayName?.trim() ?? '');
+    final phone = localPhone(user?.phone ?? '');
+    final contact = phone.isNotEmpty ? phone : (auth?.email ?? '');
+
+    return AppCard(
+      child: Row(
+        children: [
+          HeroIcon(
+            size: 56,
+            icon: name.isEmpty ? Icons.person_outline : null,
+            child: name.isEmpty
+                ? null
+                : Text(
+                    name.characters.first,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: context.colors.onBrand,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: AppSpace.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name.isEmpty ? 'עוד אין שם' : name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                ),
+                if (contact.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    contact,
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.caption,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => _NameDialog(initial: name),
+            ),
+            child: Text(name.isEmpty ? 'הוספת שם' : 'עריכה'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "+972501234567" as a person writes it. Anything else is left as it came.
+@visibleForTesting
+String localPhone(String raw) {
+  final m = RegExp(r'^\+972(\d{2})(\d{3})(\d{4})$').firstMatch(raw.trim());
+  return m == null ? raw.trim() : '0${m[1]}-${m[2]}-${m[3]}';
+}
+
+/// Changing the name on the account.
+///
+/// The privacy policy says account details can be corrected in the app, and
+/// until 12/2026 there was nowhere to do it: a name was typed once, on the way
+/// to a first listing, and stayed.
+class _NameDialog extends ConsumerStatefulWidget {
+  const _NameDialog({required this.initial});
+  final String initial;
+
+  @override
+  ConsumerState<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends ConsumerState<_NameDialog> {
+  late final _name = TextEditingController(text: widget.initial);
+  bool _busy = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      await ref.read(authRepositoryProvider).updateName(_name.text.trim());
+      ref.invalidate(currentUserModelProvider);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('השם שלכם'),
+      scrollable: true,
+      content: TextField(
+        controller: _name,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        onChanged: (_) => setState(() => _failed = false),
+        decoration: InputDecoration(
+          hintText: 'שם פרטי, או שם מלא',
+          counterText: '',
+          // What [publicName] really does with it, and nothing more.
+          helperText: 'השם לא מופיע במודעה או בצ\'אט. בהערות ובביקורות '
+              'שתכתבו יופיעו השם הפרטי והאות הראשונה של שם המשפחה.',
+          helperMaxLines: 8,
+          errorText: _failed ? 'השם לא נשמר. נסו שוב.' : null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('ביטול'),
+        ),
+        FilledButton(
+          // Two letters, the same floor the publish form sets.
+          onPressed: _busy || _name.text.trim().length < 2 ? null : _save,
+          child: const Text('שמירה'),
+        ),
+      ],
+    );
+  }
+}
+
+enum _Deletion { asking, running, failed, needsSignIn }
+
+/// Asks, deletes, and says how it went, without leaving the screen.
+///
+/// Deleting walks every record the account owns and can take a while. It used
+/// to run behind a closed dialog with nothing on screen, over a profile whose
+/// delete button could be pressed again; and its result came as a snackbar,
+/// which is gone in four seconds even when it says there is a step left.
+class _DeletionDialog extends ConsumerStatefulWidget {
+  const _DeletionDialog();
+
+  @override
+  ConsumerState<_DeletionDialog> createState() => _DeletionDialogState();
+}
+
+class _DeletionDialogState extends ConsumerState<_DeletionDialog> {
+  _Deletion _state = _Deletion.asking;
+
+  Future<void> _delete() async {
+    setState(() => _state = _Deletion.running);
+    try {
+      await ref.read(accountDeletionRepositoryProvider).deleteEverything();
+      if (mounted) Navigator.pop(context, true);
+    } on AccountDeletionNeedsRecentLogin {
+      // Firebase refuses to delete a credential on an old sign-in. The data
+      // is already gone by this point, so say exactly that rather than
+      // implying nothing happened.
+      if (mounted) setState(() => _state = _Deletion.needsSignIn);
+    } catch (_) {
+      if (mounted) setState(() => _state = _Deletion.failed);
+    }
+  }
+
+  Future<void> _signInAgain() async {
+    await ref.read(authRepositoryProvider).signOut();
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final danger = FilledButton.styleFrom(
+      backgroundColor: dangerColors(context).$1,
+      foregroundColor: dangerColors(context).$2,
+    );
+    final cancel = TextButton(
+      onPressed: () => Navigator.pop(context, false),
+      child: const Text('ביטול'),
+    );
+    return PopScope(
+      canPop: _state != _Deletion.running,
+      child: AlertDialog(
+        scrollable: true,
+        title: const Text('מחיקת החשבון'),
+        content: switch (_state) {
+          // What is kept is what the privacy policy says is kept. This text
+          // said the opposite of both for two months: that notes and reports
+          // stay, after they had started being deleted too.
+          _Deletion.asking => const Text(
+              'הפעולה הזו מוחקת עכשיו, ואי אפשר לבטל אותה:\n\n'
+              '• המודעה שפרסמתם, אם יש\n'
+              '• תיקי הרכב שלכם וכל מה שתיעדתם בהם\n'
+              '• הרכבים ששמרתם\n'
+              '• הערות, ביקורות ודיווחים שכתבתם\n'
+              '• החשבון עצמו\n\n'
+              'מה שנשאר: שיחות, כי יש בהן צד שני; פניות ותלונות ששלחתם '
+              'אלינו; ותיעוד היסטוריית מספר הרישוי, בלי השם שלכם. הפירוט '
+              'המלא במדיניות הפרטיות.'),
+          _Deletion.running => const Row(
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                SizedBox(width: AppSpace.lg),
+                Expanded(child: Text('מוחקים. אל תסגרו את האפליקציה.')),
+              ],
+            ),
+          _Deletion.failed => const Text(
+              'המחיקה לא הושלמה, וייתכן שחלק מהמידע כבר נמחק. בדקו את '
+              'החיבור לרשת ונסו שוב.'),
+          _Deletion.needsSignIn => const Text(
+              'המידע נמחק. נשאר צעד אחד: כדי למחוק את החשבון עצמו צריך '
+              'להתחבר שוב, ואז ללחוץ שוב על מחיקה.'),
+        },
+        actions: switch (_state) {
+          _Deletion.asking => [
+              cancel,
+              FilledButton(
+                style: danger,
+                onPressed: _delete,
+                child: const Text('מחקו את החשבון'),
+              ),
+            ],
+          _Deletion.running => const [],
+          _Deletion.failed => [
+              cancel,
+              FilledButton(
+                style: danger,
+                onPressed: _delete,
+                child: const Text('נסו שוב'),
+              ),
+            ],
+          _Deletion.needsSignIn => [
+              FilledButton(
+                onPressed: _signInAgain,
+                child: const Text('התחברות מחדש'),
+              ),
+            ],
+        },
+      ),
+    );
+  }
+}
+
+/// Hidden until a support address exists — the same gate the legal documents
+/// use. An app must never offer a way to reach somebody who cannot be reached.
+class _ContactRow extends StatelessWidget {
+  const _ContactRow();
+
+  @override
+  Widget build(BuildContext context) => _MenuRow(
+        icon: Icons.support_agent_outlined,
+        label: 'צרו קשר',
+        onTap: () => SupportRow.contact(context),
+      );
 }
 
 /// Menu rows as one card with hairlines between them, rather than a run of
@@ -363,8 +590,8 @@ class _ThemeToggle extends ConsumerWidget {
       ThemeMode.system => deviceIsDark,
     };
 
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpace.lg, AppSpace.sm, AppSpace.md, AppSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -382,13 +609,15 @@ class _ThemeToggle extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('מצב כהה', style: AppText.bodySm),
+                    Text('מצב כהה',
+                        style: AppText.body
+                            .copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 1),
                     Text(
                       mode == ThemeMode.system
                           ? 'לפי הגדרות המכשיר'
                           : (isDark ? 'דולק' : 'כבוי'),
-                      style: context.text.micro,
+                      style: context.text.caption,
                     ),
                   ],
                 ),
@@ -429,6 +658,8 @@ class _MenuRow extends StatelessWidget {
     this.color,
     this.iconWidget,
     this.showChevron = true,
+    this.detail,
+    this.neutral = false,
   });
 
   final IconData icon;
@@ -444,6 +675,12 @@ class _MenuRow extends StatelessWidget {
   /// promise a screen they can back out of.
   final bool showChevron;
 
+  /// What is behind the row right now — a second, quieter line.
+  final String? detail;
+
+  /// An action on the account rather than a place to go.
+  final bool neutral;
+
   @override
   Widget build(BuildContext context) {
     final label_ = color ?? context.colors.textPrimary;
@@ -458,16 +695,32 @@ class _MenuRow extends StatelessWidget {
           children: [
             IconTile(
               icon: icon,
-              tone: danger ? IconTileTone.danger : IconTileTone.brand,
+              tone: danger
+                  ? IconTileTone.danger
+                  : neutral
+                      ? IconTileTone.neutral
+                      : IconTileTone.brand,
               child: iconWidget,
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body.copyWith(
-                      color: label_, fontWeight: FontWeight.w600)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body.copyWith(
+                          color: label_, fontWeight: FontWeight.w600)),
+                  if (detail != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(detail!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.caption),
+                  ],
+                ],
+              ),
             ),
             if (showChevron)
               Icon(Icons.chevron_left,
@@ -504,13 +757,6 @@ class _VersionLine extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The first letter of the name, for the avatar. The fallback name starts
-/// with a Latin B, which is fine: it is the app's own name.
-String _initial(String name) {
-  final t = name.trim();
-  return t.isEmpty ? 'B' : t.characters.first;
 }
 
 /// A small heading above a menu group, so the profile reads as sections

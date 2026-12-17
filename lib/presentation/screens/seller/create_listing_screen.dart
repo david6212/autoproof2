@@ -253,7 +253,7 @@ class _StepCarState extends ConsumerState<_StepCar> {
                       setState(() {});
                     },
                     decoration: const InputDecoration(
-                      labelText: 'השם שיוצג לקונים',
+                      labelText: 'השם שלכם',
                       hintText: 'למשל: דוד',
                     ),
                   ),

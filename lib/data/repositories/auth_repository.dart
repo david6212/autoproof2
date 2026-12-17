@@ -176,6 +176,13 @@ class AuthRepository {
     );
   }
 
+  /// Changes the name on the account, and nothing else on it.
+  Future<void> updateName(String name) async {
+    final u = _auth.currentUser;
+    if (u == null) throw StateError('לא מחובר');
+    await _users.doc(u.uid).set({'name': name}, SetOptions(merge: true));
+  }
+
   Future<void> signOut() => _auth.signOut();
 
   /// A Firebase auth failure, in Hebrew, and never in a way that blames the

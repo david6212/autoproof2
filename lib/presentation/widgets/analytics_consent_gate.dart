@@ -286,7 +286,7 @@ class AnalyticsConsentTile extends ConsumerWidget {
     // A row, not a card: it only ever sits inside the profile's menu group,
     // and as a card it drew a box inside that box.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
       child: Row(
         children: [
@@ -297,7 +297,8 @@ class AnalyticsConsentTile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('מדידת שימוש', style: AppText.bodySm),
+                Text('מדידת שימוש',
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: AppSpace.xxs),
                 Text(
                   on
