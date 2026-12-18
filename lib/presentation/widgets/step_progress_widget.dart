@@ -8,10 +8,15 @@ class StepProgress extends StatelessWidget {
     super.key,
     required this.current,
     this.total = 3,
+    this.label,
   });
 
   final int current; // 1-based
   final int total;
+
+  /// What this step is, said next to where it is. "שלב 2 מתוך 4" alone tells
+  /// a seller how far they are and nothing about what is left.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +45,9 @@ class StepProgress extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'שלב $current מתוך $total',
+          label == null
+              ? 'שלב $current מתוך $total'
+              : 'שלב $current מתוך $total · $label',
           style: TextStyle(color: context.colors.textMuted, fontSize: 13),
         ),
       ],

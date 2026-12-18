@@ -12,6 +12,7 @@ import '../../../core/constants/app_config.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/listing_photo.dart';
 import '../../../core/utils/money_formatter.dart';
+import '../../../core/utils/thousands_input_formatter.dart';
 import '../../../data/models/car_model.dart';
 import '../../../data/models/gov_data_model.dart';
 import '../../providers/auth_provider.dart';
@@ -31,6 +32,10 @@ import '../../widgets/listing_fields.dart';
 
 class CreateListingScreen extends ConsumerWidget {
   const CreateListingScreen({super.key});
+
+  /// Short names for the progress bar, in step order. The review's "עריכה"
+  /// buttons send the seller back to these same steps.
+  static const _stepNames = ['הרכב', 'מחיר ופרטים', 'תמונות', 'סקירה'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,7 +87,11 @@ class CreateListingScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: StepProgress(current: state.step + 1, total: 4),
+              child: StepProgress(
+                current: state.step + 1,
+                total: 4,
+                label: _stepNames[state.step.clamp(0, 3)],
+              ),
             ),
             Expanded(
               // The car is looked up inside step 1 now, so every later step
@@ -435,22 +444,57 @@ class _StepPhotos extends ConsumerWidget {
                 // The app stars out the plate everywhere it prints it. A photo
                 // it cannot read defeats that in one tap, and the seller is
                 // the only one who can decide what to do about it.
-                Text(
-                  'אם מספר הרישוי נראה בתמונה — הוא גלוי לכל מי שרואה את המודעה',
-                  style: context.text.bodySmMuted,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  AppConfig.storageEnabled
-                      ? 'עד 12 תמונות. הראשונה תשמש כתמונת השער.'
-                      // Said here rather than discovered after publishing. The
-                      // upload has been failing silently since before the
-                      // passport work: the listing went up photoless and
-                      // nobody was told why.
-                      : 'העלאת תמונות אינה זמינה כרגע. אפשר לפרסם את המודעה '
-                          'ולהוסיף תמונות כשהיא תיפתח.',
-                  style: TextStyle(color: context.colors.textMuted),
-                ),
+                // Only where a photo can be added: a warning about photos on a
+                // step that cannot take one is noise.
+                if (AppConfig.storageEnabled) ...[
+                  Text(
+                    'אם מספר הרישוי נראה בתמונה — הוא גלוי לכל מי שרואה את המודעה',
+                    style: context.text.bodySmMuted,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'עד 12 תמונות. הראשונה תשמש כתמונת השער.',
+                    style: TextStyle(color: context.colors.textMuted),
+                  ),
+                ] else ...[
+                  const SizedBox(height: AppSpace.md),
+                  // Said here rather than discovered after publishing. The
+                  // upload has been failing silently since before the
+                  // passport work: the listing went up photoless and nobody
+                  // was told why. A card rather than a grey line, because it
+                  // is the whole content of this step while it lasts.
+                  AppCard(
+                    child: Row(
+                      children: [
+                        const IconTile(
+                          icon: Icons.photo_library_outlined,
+                          tone: IconTileTone.neutral,
+                          size: 44,
+                        ),
+                        const SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'העלאת תמונות אינה זמינה כרגע',
+                                style: AppText.body.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'אפשר לפרסם את המודעה ולהוסיף תמונות כשהיא '
+                                'תיפתח.',
+                                style: context.text.bodySmMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 // No picker while there is nowhere to put a photo. The tile
                 // was still here under the line saying uploads are
@@ -640,8 +684,10 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
   void initState() {
     super.initState();
     final s = ref.read(createListingControllerProvider);
-    _price = TextEditingController(text: s.price);
-    _km = TextEditingController(text: s.km);
+    _price = TextEditingController(
+      text: ThousandsInputFormatter.format(s.price),
+    );
+    _km = TextEditingController(text: ThousandsInputFormatter.format(s.km));
     _reason = TextEditingController(text: s.reason);
     _description = TextEditingController(text: s.description);
     _area = s.area.isEmpty ? null : s.area;
@@ -681,28 +727,30 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
                     TextField(
                       controller: _price,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      inputFormatters: const [ThousandsInputFormatter()],
                       onChanged: (v) {
                         notifier.setPrice(v);
                         setState(() {});
                       },
                       decoration: const InputDecoration(
-                        labelText: 'מחיר (₪)',
-                        hintText: '95000',
+                        labelText: 'מחיר',
+                        hintText: '95,000',
+                        suffixText: '₪',
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _km,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      inputFormatters: const [ThousandsInputFormatter()],
                       onChanged: (v) {
                         notifier.setKm(v);
                         setState(() {});
                       },
                       decoration: const InputDecoration(
                         labelText: 'קילומטראז\'',
-                        hintText: '45000',
+                        hintText: '45,000',
+                        suffixText: 'ק"מ',
                       ),
                     ),
                     // The official reading is offered as context, and deliberately
@@ -772,6 +820,9 @@ class _StepDetailsState extends ConsumerState<_StepDetails> {
         ),
         _BottomBar(
           label: 'המשיכו',
+          // Every field above calls setState (and `hand` is watched), so
+          // this line follows the form as it fills in.
+          note: _missingNote(notifier.missingDetails),
           onPressed: notifier.detailsValid ? () => notifier.next() : null,
         ),
       ],
@@ -848,47 +899,58 @@ class _StepReview extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _StepTitle('סקירה ואישור'),
-                // One card with hairlines between the rows, rather than eight
-                // free-floating lines. A summary is a single object — this is
-                // the last thing the seller reads before publishing, and it
-                // should look like a document, not a list of leftovers.
-                AppCard(
-                  padding: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (final (i, (label, value))
-                          in <(String, String)>[
-                            ('רכב', car.title),
-                            ('שנה', '${car.year}'),
-                            (
-                              'מחיר',
-                              MoneyFormatter.format(
-                                double.tryParse(s.price) ?? 0,
-                              ),
-                            ),
-                            (
-                              'קילומטראז\'',
-                              '${_fmt.format(int.tryParse(s.km) ?? 0)} ק"מ',
-                            ),
-                            ('יד', 'יד ${s.hand ?? ''}'),
-                            ('אזור', s.area),
-                            ('תמונות', '${s.photos.length}'),
-                            if (s.description.isNotEmpty)
-                              ('על הרכב', s.description),
-                            if (s.reason.isNotEmpty) ('סיבת המכירה', s.reason),
-                          ].indexed) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: context.colors.cardBorder,
-                          ),
-                        _reviewRow(context, label, value),
-                      ],
-                    ],
-                  ),
+                const _StepTitle(
+                  'סקירה ואישור',
+                  subtitle: 'בדקו את הפרטים לפני הפרסום. אפשר לחזור ולתקן כל חלק.',
+                ),
+                // Three cards, one per step that filled them, each with its
+                // way back. It was one card of eight rows and no way to fix a
+                // typo except the back arrow, twice, past the photos.
+                _ReviewSection(
+                  title: 'הרכב',
+                  // The car itself comes from the registry; going back to it
+                  // is how a seller who checked the wrong plate starts over.
+                  onEdit: () => notifier.goTo(0),
+                  rows: [
+                    ('דגם', car.title),
+                    ('שנה', '${car.year}'),
+                    if (car.fuelType.isNotEmpty) ('דלק', car.fuelType),
+                  ],
+                ),
+                _ReviewSection(
+                  title: 'מחיר ופרטים',
+                  onEdit: () => notifier.goTo(1),
+                  rows: [
+                    (
+                      'מחיר',
+                      MoneyFormatter.format(double.tryParse(s.price) ?? 0),
+                    ),
+                    (
+                      'קילומטראז\'',
+                      '${_fmt.format(int.tryParse(s.km) ?? 0)} ק"מ',
+                    ),
+                    ('יד', 'יד ${s.hand ?? ''}'),
+                    ('אזור', s.area),
+                    if (s.description.isNotEmpty) ('על הרכב', s.description),
+                    if (s.reason.isNotEmpty) ('סיבת המכירה', s.reason),
+                  ],
+                ),
+                _ReviewSection(
+                  title: 'תמונות',
+                  onEdit: () => notifier.goTo(2),
+                  rows: [
+                    (
+                      'תמונות',
+                      !AppConfig.storageEnabled
+                          // "0" read as something the seller forgot.
+                          ? 'יתווספו כשהעלאת תמונות תיפתח'
+                          : s.photos.isEmpty
+                          ? 'בלי תמונות'
+                          : s.photos.length == 1
+                          ? 'תמונה אחת'
+                          : '${s.photos.length} תמונות',
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Container(
@@ -921,42 +983,24 @@ class _StepReview extends ConsumerWidget {
                 ),
                 if (s.error != null) ...[
                   const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: context.colors.errorBg,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                    ),
-                    child: Text(
-                      s.error!,
-                      style: TextStyle(color: context.colors.errorRed),
-                    ),
-                  ),
+                  _InlineError(message: s.error!),
                 ],
                 const SizedBox(height: 16),
               ],
             ),
           ),
         ),
-        if (!signedIn)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text(
-              'המודעה נשמרת על חשבון, כדי שתוכלו לערוך אותה, לקבל הודעות '
-              'ולהסיר אותה כשהרכב נמכר. מה שמילאתם עד כאן נשמר.',
-              style: context.text.bodySmMuted,
-            ),
-          )
-        else if (needsPhone)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text(
-              'לפני הפרסום נאמת מספר טלפון. הוא לא מוצג במודעה — הוא מה שמונע '
-              'ממודעות אנונימיות להתפרסם.',
-              style: context.text.bodySmMuted,
-            ),
-          ),
         _BottomBar(
+          // In the bar, by the button it explains — it used to float loose
+          // between the scrolling cards and the bar.
+          note:
+              !signedIn
+                  ? 'המודעה נשמרת על חשבון, כדי שתוכלו לערוך אותה, לקבל הודעות '
+                      'ולהסיר אותה כשהרכב נמכר. מה שמילאתם עד כאן נשמר.'
+                  : needsPhone
+                  ? 'לפני הפרסום נאמת מספר טלפון. הוא לא מוצג במודעה — הוא מה '
+                      'שמונע ממודעות אנונימיות להתפרסם.'
+                  : null,
           // A phone is required to publish and always was. It used to be
           // demanded before the seller had seen a single screen of their own
           // listing; here the reason for it is on the screen above.
@@ -1027,24 +1071,88 @@ class _StepReview extends ConsumerWidget {
     );
     return ok ?? false;
   }
+}
 
-  Widget _reviewRow(BuildContext context, String label, String value) {
+/// One part of the review: a heading, the rows that step filled in, and the
+/// way back to it.
+class _ReviewSection extends StatelessWidget {
+  const _ReviewSection({
+    required this.title,
+    required this.rows,
+    required this.onEdit,
+  });
+
+  final String title;
+  final List<(String, String)> rows;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // No colon: the divider and the alignment already separate the two,
-          // and eight colons down a card is visual noise.
-          SizedBox(width: 92, child: Text(label, style: context.text.caption)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              value,
-              style: AppText.bodySm.copyWith(fontWeight: FontWeight.bold),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('עריכה'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            for (final (i, (label, value)) in rows.indexed) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: context.colors.cardBorder,
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // No colon: the divider and the alignment already
+                    // separate the two.
+                    SizedBox(
+                      width: 92,
+                      child: Text(label, style: context.text.caption),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        value,
+                        style: AppText.bodySm.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 4),
+          ],
+        ),
       ),
     );
   }
@@ -1167,11 +1275,15 @@ class _BottomBar extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.loading = false,
+    this.note,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
+
+  /// Said right above the button — why it is greyed out, for one.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -1181,11 +1293,44 @@ class _BottomBar extends StatelessWidget {
         color: context.colors.surface,
         border: Border(top: BorderSide(color: context.colors.cardBorder)),
       ),
-      child: PrimaryButton(
-        label: label,
-        loading: loading,
-        onPressed: onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (note != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: context.colors.textMuted,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(child: Text(note!, style: context.text.bodySmMuted)),
+              ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+          ],
+          PrimaryButton(label: label, loading: loading, onPressed: onPressed),
+        ],
       ),
     );
   }
+}
+
+/// "כדי להמשיך, מלאו מחיר, יד ואזור" — or null once nothing is missing.
+///
+/// Hebrew joins the last item with a prefixed ו rather than a separate "and".
+String? _missingNote(List<String> missing) {
+  if (missing.isEmpty) return null;
+  final list =
+      missing.length == 1
+          ? missing.single
+          : '${missing.sublist(0, missing.length - 1).join(', ')} '
+              'ו${missing.last}';
+  return 'כדי להמשיך, מלאו $list';
 }

@@ -86,8 +86,10 @@ class CreateListingController extends Notifier<CreateListingState> {
     state = state.copyWith(photos: list);
   }
 
-  void setPrice(String v) => state = state.copyWith(price: v);
-  void setKm(String v) => state = state.copyWith(km: v);
+  // Commas stripped here, once, so the fields can show "95,000" without every
+  // parse below learning about separators.
+  void setPrice(String v) => state = state.copyWith(price: v.replaceAll(',', ''));
+  void setKm(String v) => state = state.copyWith(km: v.replaceAll(',', ''));
   void setArea(String v) => state = state.copyWith(area: v);
   void setHand(int v) => state = state.copyWith(hand: v);
   void setReason(String v) => state = state.copyWith(reason: v);
@@ -100,6 +102,14 @@ class CreateListingController extends Notifier<CreateListingState> {
   void next() {
     if (state.step < lastStep) {
       state = state.copyWith(step: state.step + 1, clearError: true);
+    }
+  }
+
+  /// Jumps back to an earlier step, from the review. Never forward: a step
+  /// ahead may not be filled in yet, and [next] is the only way past a gate.
+  void goTo(int step) {
+    if (step >= 0 && step < state.step) {
+      state = state.copyWith(step: step, clearError: true);
     }
   }
 
@@ -123,6 +133,16 @@ class CreateListingController extends Notifier<CreateListingState> {
         state.hand != null &&
         state.area.trim().isNotEmpty;
   }
+
+  /// What still stands between step 2 and "המשיכו", in the order the fields
+  /// appear. Empty when [detailsValid]. A greyed-out button with no reason
+  /// leaves the seller scrolling to find which field it wants.
+  List<String> get missingDetails => [
+        if ((double.tryParse(state.price) ?? 0) <= 0) 'מחיר',
+        if ((int.tryParse(state.km) ?? -1) < 0) 'קילומטראז\'',
+        if (state.hand == null) 'יד',
+        if (state.area.trim().isEmpty) 'אזור',
+      ];
 
   /// Non-null when the entered km is below the official last-test reading.
   ///
