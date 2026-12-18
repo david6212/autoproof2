@@ -426,12 +426,38 @@ final savedIdsProvider = StreamProvider<Set<String>>((ref) {
   return ref.watch(carRepositoryProvider).streamSavedIds(user.uid);
 });
 
-/// The current user's saved cars.
-final savedCarsProvider = StreamProvider<List<CarModel>>((ref) {
+/// The current user's saved list, with the ids whose listing is gone.
+final savedListProvider = StreamProvider<SavedList>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return Stream.value(<CarModel>[]);
-  return ref.watch(carRepositoryProvider).streamSavedCars(user.uid);
+  if (user == null) return Stream.value(const SavedList(cars: [], gone: []));
+  return ref.watch(carRepositoryProvider).streamSavedList(user.uid);
 });
+
+/// The current user's saved cars — the same stream, so a second screen
+/// reading it costs no second fetch of every listing.
+final savedCarsProvider = StreamProvider<List<CarModel>>((ref) {
+  return ref.watch(savedListProvider).when(
+        data: (l) => Stream.value(l.cars),
+        loading: () => const Stream.empty(),
+        error: Stream.error,
+      );
+});
+
+/// Unsaves the listings that no longer open. No-op if not signed in.
+final forgetSavedProvider =
+    Provider<Future<void> Function(Iterable<String> carIds)>((ref) {
+      return (ids) async {
+        final user = ref.read(authStateProvider).valueOrNull;
+        if (user == null || ids.isEmpty) return;
+        await ref.read(carRepositoryProvider).forgetSaved(user.uid, ids);
+        try {
+          final watch = ref.read(priceWatchRepositoryProvider);
+          for (final id in ids) {
+            await watch.forget(id);
+          }
+        } catch (_) {}
+      };
+    });
 
 /// Updates a listing's status (e.g. mark as sold or remove it). Used by the
 /// seller from the "My listing" screen.
@@ -477,9 +503,11 @@ final toggleSavedProvider = Provider<
 /// raising their price is not something a buyer can act on.
 final priceDropsProvider = FutureProvider<Map<String, double>>((ref) async {
   final saved = ref.watch(savedCarsProvider).valueOrNull ?? const <CarModel>[];
-  if (saved.isEmpty) return const {};
+  // A sold or withdrawn car's price is not news: nobody can buy it at it.
+  final live = [for (final c in saved) if (c.status == CarStatus.active) c];
+  if (live.isEmpty) return const {};
   return ref.read(priceWatchRepositoryProvider).dropsFor({
-    for (final c in saved) c.id: c.price,
+    for (final c in live) c.id: c.price,
   });
 });
 

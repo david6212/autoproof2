@@ -25,6 +25,7 @@ class CarListView extends StatelessWidget {
     required this.cardBuilder,
     this.header,
     this.leading = const [],
+    this.trailing = const [],
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 16),
   });
 
@@ -32,6 +33,10 @@ class CarListView extends StatelessWidget {
   /// check and its search, which scroll away with the list rather than
   /// holding the top of the screen.
   final List<Widget> leading;
+
+  /// Slivers under the cards — the saved screen's listings that are no
+  /// longer for sale.
+  final List<Widget> trailing;
 
   final List<CarModel> cars;
 
@@ -70,6 +75,7 @@ class CarListView extends StatelessWidget {
               ),
               sliver: isGrid ? _grid(context) : _column(),
             ),
+            ...trailing,
           ],
         );
       },

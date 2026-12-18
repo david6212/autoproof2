@@ -411,14 +411,49 @@ class CarRepository {
         .map((snap) => snap.docs.map((d) => d.id).toSet());
   }
 
-  Stream<List<CarModel>> streamSavedCars(String uid) {
+  /// The saved list: listings that still open, newest save first, and the
+  /// ids that no longer do (expired past retention, or deleted).
+  ///
+  /// Both halves come from ONE snapshot. Working out "missing" on the screen
+  /// from two separate streams flashed a just-saved car as gone for the
+  /// moment the id had arrived and its listing had not.
+  Stream<SavedList> streamSavedList(String uid) {
     return _saved(uid).snapshots().asyncMap((snap) async {
-      final ids = snap.docs.map((d) => d.id).toList();
-      if (ids.isEmpty) return <CarModel>[];
-      final futures = ids.map(getCarById);
-      final cars = await Future.wait(futures);
-      return cars.whereType<CarModel>().toList();
+      // Newest save first. Firestore hands the documents back in id order,
+      // which to the reader is no order at all.
+      final ids = savedNewestFirst({
+        for (final d in snap.docs)
+          d.id: (d.data()['savedAt'] as Timestamp?)?.toDate(),
+      });
+      if (ids.isEmpty) return const SavedList(cars: [], gone: []);
+      final cars = await Future.wait(ids.map(getCarById));
+      return SavedList(
+        cars: cars.whereType<CarModel>().toList(),
+        gone: [
+          for (var i = 0; i < ids.length; i++)
+            if (cars[i] == null) ids[i],
+        ],
+      );
     });
+  }
+
+  /// Saved ids, the most recently saved first. A save still on its way to
+  /// the server has no `savedAt` yet; it is the newest by definition.
+  static List<String> savedNewestFirst(Map<String, DateTime?> savedAt) {
+    final far = DateTime(9999);
+    final ids = savedAt.keys.toList();
+    ids.sort((a, b) => (savedAt[b] ?? far).compareTo(savedAt[a] ?? far));
+    return ids;
+  }
+
+  /// Unsaves several at once: what is left of listings that expired or were
+  /// deleted, which the saved screen offers to clear in one tap.
+  Future<void> forgetSaved(String uid, Iterable<String> carIds) async {
+    final batch = _db.batch();
+    for (final id in carIds) {
+      batch.delete(_saved(uid).doc(id));
+    }
+    await batch.commit();
   }
 
   Future<void> toggleSaved(String uid, String carId, bool save) {
@@ -427,4 +462,15 @@ class CarRepository {
         ? doc.set({'savedAt': FieldValue.serverTimestamp()})
         : doc.delete();
   }
+}
+
+/// What [CarRepository.streamSavedList] returns.
+class SavedList {
+  const SavedList({required this.cars, required this.gone});
+
+  /// Listings that still open, sold and withdrawn ones included.
+  final List<CarModel> cars;
+
+  /// Saved ids whose listing no longer opens.
+  final List<String> gone;
 }

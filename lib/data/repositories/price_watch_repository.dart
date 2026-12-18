@@ -33,6 +33,11 @@ class PriceWatchRepository {
     await prefs.setDouble(_key(carId), price);
   }
 
+  /// The price remembered for a listing, or null. Read before an unsave, so
+  /// "undo" can put back the price the buyer first saw rather than today's.
+  Future<double?> rememberedPrice(String carId) async =>
+      (await _prefs).getDouble(_key(carId));
+
   /// Forgets a listing — called when it is unsaved, so re-saving later starts
   /// a fresh comparison rather than resurrecting a year-old price.
   Future<void> forget(String carId) async {

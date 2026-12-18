@@ -71,7 +71,7 @@ void main() {
 
     // The wiring, and only the wiring: the decision itself is tested above
     // against real document data. `getCarById` is one `await` and a call, and
-    // `streamSavedCars` fetches each saved id through `getCarById` — so a
+    // `streamSavedList` fetches each saved id through `getCarById` — so a
     // single cutoff serves the list, the link and the saved screen, with no
     // second copy to drift out of step. Firestore's own classes are sealed,
     // so the `await` is the one link no test here can hold.
