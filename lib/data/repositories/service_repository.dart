@@ -251,12 +251,18 @@ class ServiceRepository {
     final lastServiceAt = data['lastServiceAt'] as dynamic;
     final advancesLast =
         lastServiceAt == null || record.date.isAfter(lastServiceAt.toDate());
+    // An old invoice typed in today starts the history where it really
+    // started. The rule takes this date and no other.
+    final firstServiceAt =
+        (data['firstServiceAt'] as dynamic)?.toDate() as DateTime?;
+    final startsHistory = serviceCount == 0 ||
+        firstServiceAt == null ||
+        record.date.isBefore(firstServiceAt);
     final vehicleUpdate = <String, dynamic>{
       'serviceCount': FieldValue.increment(1),
       'lastServiceId': serviceRef.id,
       if (advancesLast) 'lastServiceAt': record.date,
-      if (serviceCount == 0 || data['firstServiceAt'] == null)
-        'firstServiceAt': record.date,
+      if (startsHistory) 'firstServiceAt': record.date,
       // A correction does not advance the odometer: it exists precisely
       // because the earlier reading was wrong.
       if (!record.isCorrection) 'currentKm': math.max(currentKm, record.km),
@@ -274,12 +280,12 @@ class ServiceRepository {
     final activeCarId = data['activeCarId'];
     if (data['isListed'] == true && activeCarId is String) {
       final count = serviceCount + 1;
-      final first = (data['firstServiceAt'] as dynamic)?.toDate() ?? record.date;
+      final first = startsHistory ? record.date : firstServiceAt;
       final last = _laterOf(data['lastServiceAt'], record.date);
       batch.update(_db.collection('cars').doc(activeCarId), {
         'vehicleId': vehicleId,
         'serviceCount': count,
-        'historySpanMonths': last.difference(first as DateTime).inDays ~/ 30,
+        'historySpanMonths': last.difference(first).inDays ~/ 30,
         'hasDocumentedHistory':
             count >= 3 && last.difference(first).inDays ~/ 30 >= 6,
       });

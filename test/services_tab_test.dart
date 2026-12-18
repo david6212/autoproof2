@@ -102,6 +102,28 @@ void main() {
       expect(await km(), 84300);
     });
 
+    test('an old service moves the start of the history back, and only back',
+        () async {
+      await db.doc('cars/c1').set({'sellerId': 'me'});
+      await db
+          .doc('vehicles/v1')
+          .update({'isListed': true, 'activeCarId': 'c1'});
+      await repo.addService('v1', s('b', DateTime(2026, 5, 1), 80000));
+      await repo.addService('v1', s('c', DateTime(2026, 6, 1), 82000));
+      Future<DateTime> first() async =>
+          ((await db.doc('vehicles/v1').get()).data()!['firstServiceAt']
+                  as dynamic)
+              .toDate() as DateTime;
+      expect(await first(), DateTime(2026, 5, 1));
+
+      await repo.addService('v1', s('a', DateTime(2024, 6, 1), 60000));
+      expect(await first(), DateTime(2024, 6, 1));
+      // The live listing says the same thing, or the rules refuse the batch.
+      final car = (await db.doc('cars/c1').get()).data()!;
+      expect(car['historySpanMonths'], 24);
+      expect(car['hasDocumentedHistory'], isTrue);
+    });
+
     test('editing an old record keeps a higher reading from elsewhere',
         () async {
       await repo.addService('v1', s('a', DateTime(2024, 5, 1), 60000));
