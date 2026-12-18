@@ -69,6 +69,11 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
         actions: [
           if (!isGuest && (vehiclesAsync.valueOrNull?.isNotEmpty ?? false)) ...[
             IconButton(
+              icon: const Icon(Icons.event_note_outlined),
+              tooltip: 'תזכורות',
+              onPressed: () => context.push('/reminders'),
+            ),
+            IconButton(
               icon: const Icon(Icons.key_outlined),
               tooltip: 'קניתי רכב דרך BonnetCheck',
               onPressed: () => context.push('/garage/claim'),

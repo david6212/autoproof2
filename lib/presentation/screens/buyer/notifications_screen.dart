@@ -79,6 +79,14 @@ class _Feed extends ConsumerWidget {
             const SizedBox(height: AppSpace.sm),
           ],
         const SizedBox(height: AppSpace.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.event_note_outlined, size: 18),
+            label: const Text('כל התזכורות לרכב'),
+            onPressed: () => context.push('/reminders'),
+          ),
+        ),
         const PhoneAlertsTile(),
         const SizedBox(height: AppSpace.sm),
         const _AlertSettings(),

@@ -155,7 +155,8 @@ class _QuickActions extends StatelessWidget {
       (Icons.payments_outlined, 'הוצאה', 'הוספת הוצאה',
           () => open(AddExpenseScreen(vehicleId: vehicle.id))),
       (Icons.notification_add_outlined, 'תזכורת', 'הוספת תזכורת',
-          () => AddReminderSheet.show(context, vehicle.id)),
+          () => AddReminderSheet.show(context, vehicle.id,
+              knownKm: vehicle.knownKm)),
       (Icons.speed_outlined, 'ק"מ', 'עדכון קילומטראז\'',
           () => showOdometerDialog(context, vehicle)),
     ];

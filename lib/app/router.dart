@@ -36,6 +36,7 @@ import '../presentation/screens/buyer/claim_vehicle_screen.dart';
 import '../presentation/screens/buyer/past_vehicles_screen.dart';
 import '../presentation/screens/buyer/compare_screen.dart';
 import '../presentation/screens/buyer/notifications_screen.dart';
+import '../presentation/screens/buyer/reminders_screen.dart';
 // Seller
 import '../presentation/screens/seller/seller_home_screen.dart';
 import '../presentation/screens/seller/create_listing_screen.dart';
@@ -295,6 +296,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/inspectors/:carId',
         builder: (c, s) => InspectorsScreen(carId: s.pathParameters['carId']!),
+      ),
+      GoRoute(
+        path: '/reminders',
+        builder: (c, s) => const RemindersScreen(),
       ),
       GoRoute(
         path: '/notifications',

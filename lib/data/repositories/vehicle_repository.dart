@@ -182,6 +182,16 @@ class VehicleRepository {
   ) =>
       _reminders(vehicleId).doc(reminderId).update({'isDone': isDone});
 
+  /// What the owner changed. Whether it is done, where it came from and when
+  /// it was written stay as they were.
+  Future<void> updateReminder(String vehicleId, VehicleReminder reminder) =>
+      _reminders(vehicleId).doc(reminder.id).update({
+        'type': reminder.type.name,
+        'title': reminder.title,
+        'dueDate': reminder.dueDate,
+        'dueKm': reminder.dueKm,
+      });
+
   Future<void> deleteReminder(String vehicleId, String reminderId) =>
       _reminders(vehicleId).doc(reminderId).delete();
 }

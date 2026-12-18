@@ -8,8 +8,8 @@ extension ReminderTypeX on ReminderType {
         ReminderType.test => 'טסט',
         ReminderType.insurance => 'ביטוח',
         ReminderType.timingBelt => 'רצועת תזמון',
-        ReminderType.serviceKm => 'טיפול לפי ק"מ',
-        ReminderType.custom => 'תזכורת',
+        ReminderType.serviceKm => 'טיפול',
+        ReminderType.custom => 'אחר',
       };
 }
 
