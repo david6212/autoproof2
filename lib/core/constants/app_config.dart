@@ -109,7 +109,7 @@ class AppConfig {
   /// fails if the two drift.
   static const operatorEmail = 'davidmalede@gmail.com';
 
-  static const appVersion = '0.9.55+69';
+  static const appVersion = '0.9.56+70';
 
   /// Whether a signed-in account's view of a listing is recorded and shown.
   ///

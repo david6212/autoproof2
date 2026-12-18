@@ -70,6 +70,14 @@ class HomeScreen extends ConsumerWidget {
         types.remove(f);
       } else if (types.length < 4) {
         types.add(f);
+      } else {
+        // Was ignored without a word, so the fifth pill simply did not light.
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+            content: Text('אפשר לבחור עד 4 סוגים. לכל הסוגים, לחצו על "הכל".'),
+          ));
+        return;
       }
       ref.read(carFiltersProvider.notifier).state = filters.copyWith(
         types: types,
@@ -170,6 +178,7 @@ class HomeScreen extends ConsumerWidget {
                               cars: cars,
                               savedIds: savedIds,
                               leading: leading(cars.length),
+                              filtering: filtering,
                             ),
               ),
             ),
@@ -257,6 +266,9 @@ class _PlateHero extends ConsumerStatefulWidget {
 }
 
 class _PlateHeroState extends ConsumerState<_PlateHero> {
+  /// Where the end of the list sends a reader back to.
+  static final anchor = GlobalKey();
+
   final _plate = TextEditingController();
   String? _error;
 
@@ -278,6 +290,7 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: anchor,
       color: context.colors.headerTint,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       child: Column(
@@ -1097,11 +1110,13 @@ class _CarList extends StatelessWidget {
     required this.cars,
     required this.savedIds,
     required this.leading,
+    this.filtering = false,
   });
 
   final List<CarModel> cars;
   final Set<String> savedIds;
   final List<Widget> leading;
+  final bool filtering;
 
   @override
   Widget build(BuildContext context) {
@@ -1110,6 +1125,9 @@ class _CarList extends StatelessWidget {
       // The section heading, with its count, is in [leading] — above the
       // search, so it names the whole section and not just the cards.
       leading: leading,
+      trailing: [
+        SliverToBoxAdapter(child: _EndOfList(filtering: filtering)),
+      ],
       cardBuilder:
           (car) => Consumer(
             builder: (context, ref, _) {
@@ -1123,18 +1141,94 @@ class _CarList extends StatelessWidget {
                     showLoginRequired(context, action: 'לשמור רכבים');
                     return;
                   }
-                  ref
-                      .read(toggleSavedProvider)
-                      .call(
-                        car.id,
-                        !savedIds.contains(car.id),
-                        price: car.price,
-                      );
+                  toggleSaveFromHome(
+                    context,
+                    ref,
+                    car,
+                    save: !savedIds.contains(car.id),
+                  );
                 },
                 onTap: () => context.push('/car/${car.id}'),
               );
             },
           ),
+    );
+  }
+}
+
+/// Saves or unsaves from the feed, and says so.
+///
+/// The tick used to change colour and nothing else: no word that the car was
+/// kept, nor where, and a save that failed (offline, say) failed in silence
+/// — the tick just went back. Saved lives behind a small icon at the top of
+/// Home, so the first save is also the moment to point at it.
+Future<void> toggleSaveFromHome(
+  BuildContext context,
+  WidgetRef ref,
+  CarModel car, {
+  required bool save,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.maybeOf(context);
+  final toggle = ref.read(toggleSavedProvider);
+  try {
+    await toggle(car.id, save, price: car.price);
+  } catch (_) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(save
+            ? 'לא הצלחנו לשמור את הרכב. בדקו את החיבור ונסו שוב.'
+            : 'לא הצלחנו להסיר את הרכב. בדקו את החיבור ונסו שוב.'),
+      ));
+    return;
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(save ? 'נשמר ברכבים השמורים' : 'הוסר מהרכבים השמורים'),
+      action: save && router != null
+          ? SnackBarAction(label: 'לשמורים', onPressed: () => router.push('/saved'))
+          : null,
+    ));
+}
+
+/// Under the last card. The feed is short today, and a list that just stops
+/// leaves the reader wondering whether more is loading. It also points back
+/// to the one thing that works for any car, listed here or not.
+class _EndOfList extends StatelessWidget {
+  const _EndOfList({required this.filtering});
+
+  final bool filtering;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          AppSpace.lg, AppSpace.sm, AppSpace.lg, 96 + navClearance(context)),
+      child: Column(
+        children: [
+          Text(
+            filtering ? 'אלה כל המודעות שמתאימות לסינון' : 'אלה כל המודעות כרגע',
+            textAlign: TextAlign.center,
+            style: context.text.caption,
+          ),
+          const SizedBox(height: AppSpace.xs),
+          TextButton.icon(
+            icon: const Icon(Icons.search, size: 18),
+            label: const Text('ראיתם רכב במקום אחר? בדקו אותו לפי מספר רישוי'),
+            onPressed: () {
+              final hero = _PlateHeroState.anchor.currentContext;
+              if (hero == null) return;
+              Scrollable.ensureVisible(
+                hero,
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeOutCubic,
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1156,7 +1250,13 @@ class _EmptyState extends StatelessWidget {
         AppSpace.lg,
         96,
       ),
-      child: AppCard(
+      // Top-aligned: the page hands this the whole remaining height, and a
+      // card given it stretched into a blank white slab to the bottom.
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+        width: double.infinity,
+        child: AppCard(
         padding: const EdgeInsets.all(AppSpace.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1207,6 +1307,8 @@ class _EmptyState extends StatelessWidget {
           ],
         ),
       ),
+      )
+      )
     );
   }
 }
@@ -1217,20 +1319,54 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 48, color: context.colors.errorRed),
-          const SizedBox(height: 12),
-          Text(
-            AppStrings.errorGeneric,
-            style: TextStyle(color: context.colors.textMuted),
-          ),
-          const SizedBox(height: 12),
-          TextButton(onPressed: onRetry, child: const Text(AppStrings.retry)),
-        ],
+    // Same card as the empty state, so a failed load reads as part of the
+    // page rather than as the app breaking.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.lg,
+        96,
       ),
+      // Top-aligned: the page hands this the whole remaining height, and a
+      // card given it stretched into a blank white slab to the bottom.
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+        width: double.infinity,
+        child: AppCard(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const IconTile(
+              icon: Icons.cloud_off_outlined,
+              tone: IconTileTone.neutral,
+              size: 52,
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              'לא הצלחנו לטעון את המודעות',
+              textAlign: TextAlign.center,
+              style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'בדקו את החיבור לאינטרנט ונסו שוב.',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMuted,
+            ),
+            const SizedBox(height: AppSpace.lg),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text(AppStrings.retry),
+            ),
+          ],
+        ),
+      ),
+      )
+      )
     );
   }
 }
