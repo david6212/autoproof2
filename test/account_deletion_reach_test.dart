@@ -49,6 +49,7 @@ void main() {
 
     // ---- mine ----
     await db.doc('users/$me').set({'name': 'דוד'});
+    await db.doc('users/$other/blocked/$me').set({'chatId': 'c'});
     await db.doc('cars/mine').set({'sellerId': me, 'photos': ['p.jpg']});
     await db.doc('cars/mine/stats/views').set({'count': 1});
     await db.doc('cars/mine/viewers/$other').set({'uid': other});
@@ -137,6 +138,8 @@ void main() {
       expect(await exists('vehicles/v1/documents/d1/file/f1'), isFalse);
       expect(await exists('vehicles/v1'), isFalse);
       expect(await exists('users/$me'), isFalse);
+      expect(await exists('users/$other/blocked/$me'), isTrue,
+          reason: 'their block is theirs');
     });
 
     test('a note on somebody else\'s listing (SEC-18)', () async {

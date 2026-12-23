@@ -1,13 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Which published promise a request falls under.
-enum InboxKind { correction, noteReport, reviewReport, proApplication }
+enum InboxKind {
+  correction,
+  noteReport,
+  reviewReport,
+  chatReport,
+  proApplication,
+}
 
 extension InboxKindX on InboxKind {
   String get label => switch (this) {
         InboxKind.correction => 'בקשת תיקון',
         InboxKind.noteReport => 'דיווח על הערה',
         InboxKind.reviewReport => 'דיווח על ביקורת',
+        InboxKind.chatReport => 'דיווח על שיחה',
         InboxKind.proApplication => 'בקשה להצטרף כבעל מקצוע',
       };
 
@@ -15,6 +22,7 @@ extension InboxKindX on InboxKind {
         InboxKind.correction => 'data_corrections',
         InboxKind.noteReport => 'note_reports',
         InboxKind.reviewReport => 'review_reports',
+        InboxKind.chatReport => 'chat_reports',
         InboxKind.proApplication => 'pro_applications',
       };
 }
@@ -32,6 +40,7 @@ class InboxItem {
     this.proId,
     this.claimedLicence,
     this.reviewUid,
+    this.reportedUid,
   });
 
   final String id;
@@ -50,6 +59,9 @@ class InboxItem {
   /// act on it directly rather than send the operator hunting for it.
   final String? placeId;
   final String? reviewUid;
+
+  /// Set on a chat report: the account it is about.
+  final String? reportedUid;
 
   /// An escort application: whose profile it is, and the licence number they
   /// typed. The number is a claim — the operator's screen looks it up live
@@ -85,6 +97,7 @@ class InboxItem {
       subKind: d['kind'] as String?,
       placeId: d['placeId'] as String?,
       reviewUid: d['reviewUid'] as String?,
+      reportedUid: d['reportedUid'] as String?,
       proId: d['proId'] as String?,
       claimedLicence: d['claimedLicence'] as String?,
     );

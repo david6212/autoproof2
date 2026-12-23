@@ -17,6 +17,19 @@ final userChatsProvider = StreamProvider<List<ChatModel>>((ref) {
   return ref.watch(chatRepositoryProvider).streamUserChats(user.uid);
 });
 
+/// The people the signed-in user has blocked.
+final blockedPeopleProvider = StreamProvider<List<BlockedPerson>>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(chatRepositoryProvider).streamBlocked(user.uid);
+});
+
+final blockedUidsProvider = Provider<Set<String>>((ref) => {
+      for (final p in ref.watch(blockedPeopleProvider).valueOrNull ??
+          const <BlockedPerson>[])
+        p.uid,
+    });
+
 /// Chats with a message the signed-in user hasn't opened yet, newest first.
 /// This is the whole of the notifications feed — there is no other real
 /// event source on the free plan, and inventing one is how the screen ended
@@ -25,7 +38,11 @@ final unreadChatsProvider = Provider<List<ChatModel>>((ref) {
   final uid = ref.watch(authStateProvider).valueOrNull?.uid;
   if (uid == null) return const [];
   final chats = ref.watch(userChatsProvider).valueOrNull ?? const [];
-  return chats.where((c) => c.isUnreadFor(uid)).toList();
+  final blocked = ref.watch(blockedUidsProvider);
+  return chats
+      .where((c) =>
+          c.isUnreadFor(uid) && !blocked.contains(c.otherParticipant(uid)))
+      .toList();
 });
 
 /// Badge count for the bell on the home screen.

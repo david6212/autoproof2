@@ -152,6 +152,11 @@ class _Row extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: context.text.micro,
                 ),
+              // The account, so it can be looked up and closed in the
+              // console: the app itself has no way to suspend anybody.
+              if (item.reportedUid != null)
+                SelectableText('חשבון: ${item.reportedUid}',
+                    style: context.text.micro),
               if (item.createdAt != null)
                 Text(DateFormatter.format(item.createdAt!),
                     style: context.text.micro),

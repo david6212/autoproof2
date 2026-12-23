@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/app_config.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 
@@ -22,7 +23,8 @@ Future<void> showLoginRequired(
     ),
     builder: (sheetContext) {
       return SafeArea(
-        child: Padding(
+        // Scrolls: the sheet may take only part of a short phone.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -46,7 +48,9 @@ Future<void> showLoginRequired(
               ),
               const SizedBox(height: 6),
               Text(
-                'ההתחברות מהירה — רק מספר טלפון וקוד SMS.',
+                AppConfig.phoneAuthEnabled
+                    ? 'בלחיצה אחת עם חשבון Google, או במספר טלפון.'
+                    : 'בלחיצה אחת, עם חשבון Google.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.colors.textMuted),
               ),

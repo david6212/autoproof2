@@ -20,7 +20,7 @@ import {
   assertFails,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, setDoc, deleteDoc, getDocs, writeBatch, collectionGroup, query, where,
+  doc, setDoc, deleteDoc, getDocs, writeBatch, collection, collectionGroup, query, where,
   Timestamp, serverTimestamp,
 } from 'firebase/firestore';
 
@@ -61,6 +61,7 @@ async function seed() {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'users', ME), { name: 'דוד' });
+    await setDoc(doc(db, `users/${ME}/blocked/${OTHER}`), { chatId: 'c', carTitle: '', createdAt: NOW });
     await setDoc(doc(db, 'vehicles', 'v1'), {
       ownerId: ME, serviceCount: 1, isListed: false, createdAt: NOW,
     });
@@ -93,6 +94,11 @@ await refused('a report cannot be withdrawn by a live account', () =>
 
 await allowed('1. the profile document goes first', () =>
   deleteDoc(doc(mine, 'users', ME)));
+await allowed('2. then the people I had blocked', async () => {
+  const snap = await getDocs(collection(mine, `users/${ME}/blocked`));
+  if (snap.size !== 1) throw new Error('the block was not found');
+  await deleteDoc(snap.docs[0].ref);
+});
 
 await allowed('3. the invoice image under a service record (SEC-17)', () =>
   deleteDoc(doc(mine, 'vehicles/v1/services/s1/file/blob')));

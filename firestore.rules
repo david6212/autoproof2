@@ -132,6 +132,32 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
     }
 
+    // Whether either of the two people in [participants] has blocked the
+    // other. Both directions: whoever blocks also stops writing, so a block
+    // is never a way to keep talking at somebody who cannot answer.
+    //
+    // The block itself is private to the person who made it. A rule may look
+    // where the client may not, which is how the other side is refused
+    // without being able to read the reason.
+    function isBlockedPair(participants) {
+      return exists(/databases/$(database)/documents/users/$(participants[0])/blocked/$(participants[1]))
+             || exists(/databases/$(database)/documents/users/$(participants[1])/blocked/$(participants[0]));
+    }
+
+    function chatReportShape(reportId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['chatId', 'reportedUid', 'reporterUid', 'note',
+                               'createdAt', 'handledAt'])
+             && d.reporterUid == request.auth.uid
+             && d.reportedUid != request.auth.uid
+             && d.chatId is string && d.chatId.matches('[A-Za-z0-9_-]{1,200}')
+             && reportId == d.chatId + '__' + d.reportedUid + '__' + request.auth.uid
+             && d.note is string && d.note.size() > 0 && d.note.size() <= 1000
+             && d.createdAt == request.time
+             && d.handledAt == null
+             && chatParticipants(d.chatId).hasAll([request.auth.uid, d.reportedUid]);
+    }
+
     // A chat carries three uid-keyed maps — who has read it, whose device has
     // it, and who has hidden it. Each entry is a statement about ONE person,
     // and only that person may make it.
@@ -219,6 +245,22 @@ service cloud.firestore {
       // (the document ids are the handover codes).
       match /past_vehicles/{vehicleId} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // The people this user has blocked in the chat, one document each,
+      // keyed by the other person's uid. Nobody else can read it — being
+      // blocked is not announced — but the chat rules look here.
+      match /blocked/{otherUid} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+                              && otherUid != uid
+                              && request.resource.data.keys()
+                                   .hasOnly(['chatId', 'carTitle', 'createdAt'])
+                              && request.resource.data.chatId is string
+                              && request.resource.data.chatId.size() <= 200
+                              && request.resource.data.carTitle is string
+                              && request.resource.data.carTitle.size() <= 200
+                              && request.resource.data.createdAt == request.time;
       }
     }
 
@@ -494,8 +536,16 @@ service cloud.firestore {
       allow read: if isSignedIn()
                   && (resource == null
                       || request.auth.uid in resource.data.participants);
+      //
+      // Exactly the two people it names, in the order the app writes them. A
+      // third name, or a `buyerId` that is nobody, would be a conversation
+      // whose "other side" is not the person actually writing — and blocking
+      // the name on screen would then block no one.
       allow create: if isSignedIn()
-                    && request.auth.uid in request.resource.data.participants;
+                    && request.auth.uid in request.resource.data.participants
+                    && request.resource.data.participants
+                       == [request.resource.data.buyerId, request.resource.data.sellerId]
+                    && !isBlockedPair(request.resource.data.participants);
       allow update: if isSignedIn()
                     && request.auth.uid in resource.data.participants
                     && onlyMyEntry('lastRead')
@@ -503,7 +553,17 @@ service cloud.firestore {
                     && onlyMyEntry('hiddenAt')
                     // Participants are fixed at creation. Nobody joins or is
                     // removed from a conversation after the fact.
-                    && request.resource.data.participants == resource.data.participants;
+                    && request.resource.data.participants == resource.data.participants
+                    // Only what a message or a read mark changes, so who is
+                    // in the conversation and which car it is about hold too.
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['lastRead', 'deliveredAt', 'hiddenAt',
+                                   'lastMessage', 'lastMessageAt', 'lastSenderId'])
+                    // `lastMessage` is shown in the other side's list. After a
+                    // block it must not become the way to keep writing to them.
+                    && (request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['lastRead', 'deliveredAt', 'hiddenAt'])
+                        || !isBlockedPair(resource.data.participants));
 
       // Messages — readable by participants; a sender may only write as itself.
       match /messages/{messageId} {
@@ -520,6 +580,7 @@ service cloud.firestore {
         // and shorter than anything worth abusing.
         allow create: if isSignedIn()
                       && request.auth.uid in chatParticipants(chatId)
+                      && !isBlockedPair(chatParticipants(chatId))
                       && request.resource.data.senderId == request.auth.uid
                       && request.resource.data.get('text', '') is string
                       && request.resource.data.get('text', '').size() <= 2000;
@@ -978,6 +1039,22 @@ service cloud.firestore {
       allow get: if isOwnReportId(requestId);
       allow create: if isSignedIn() && correctionShape(requestId);
       allow update: if reopensOwnHandledReport() && correctionShape(requestId);
+      allow update: if isOperator()
+                    && request.resource.data.diff(resource.data)
+                         .affectedKeys().hasOnly(['handledAt']);
+      allow delete: if false;
+    }
+
+    // ---- Chat reports ("this person is harassing me") ----
+    //
+    // Holds who, which conversation, and the reason the reporter chose. NOT
+    // the messages: reporting does not open a private conversation to the
+    // operator, and the form says so.
+    match /chat_reports/{reportId} {
+      allow read: if isOperator();
+      allow get: if isOwnReportId(reportId);
+      allow create: if isSignedIn() && chatReportShape(reportId);
+      allow update: if reopensOwnHandledReport() && chatReportShape(reportId);
       allow update: if isOperator()
                     && request.resource.data.diff(resource.data)
                          .affectedKeys().hasOnly(['handledAt']);

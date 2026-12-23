@@ -11,6 +11,7 @@ import '../../providers/chat_provider.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/chat_safety.dart';
 import '../../widgets/guest_prompt_view.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/error_retry.dart';
@@ -29,6 +30,8 @@ class ChatListScreen extends ConsumerWidget {
     // a message has demonstrably reached this device, which is the only
     // definition of "delivered" available without push notifications.
     ref.watch(markDeliveredProvider);
+    final blocked = ref.watch(blockedPeopleProvider).valueOrNull ?? const [];
+    final blockedUids = ref.watch(blockedUidsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('צ\'אטים')),
@@ -55,8 +58,12 @@ class ChatListScreen extends ConsumerWidget {
                           onRetry: () => ref.invalidate(userChatsProvider),
                         ),
                       ),
-                  data: (chats) {
-                    if (chats.isEmpty) {
+                  data: (all) {
+                    final chats = [
+                      for (final c in all)
+                        if (!blockedUids.contains(c.otherParticipant(me))) c,
+                    ];
+                    if (chats.isEmpty && blocked.isEmpty) {
                       return Padding(
                         padding: EdgeInsets.only(bottom: navClearance(context)),
                         child: const _EmptyChats(),
@@ -72,14 +79,22 @@ class ChatListScreen extends ConsumerWidget {
                         AppSpace.lg,
                         AppSpace.xl + navClearance(context),
                       ),
-                      itemCount: chats.length,
+                      itemCount: chats.length + (blocked.isEmpty ? 0 : 1),
                       itemBuilder:
-                          (context, i) => _ChatTile(
-                            chat: chats[i],
-                            me: me,
-                            onHide:
-                                () => _confirmHide(context, ref, chats[i], me),
-                          ),
+                          (context, i) =>
+                              i == chats.length
+                                  ? _Blocked(people: blocked)
+                                  : _ChatTile(
+                                    chat: chats[i],
+                                    me: me,
+                                    onHide:
+                                        () => _confirmHide(
+                                          context,
+                                          ref,
+                                          chats[i],
+                                          me,
+                                        ),
+                                  ),
                     );
                   },
                 ),
@@ -265,6 +280,55 @@ class _ChatTile extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Everybody this person blocked, folded away under the conversations.
+///
+/// Built from the blocks themselves and not from the chats: a conversation
+/// that was also hidden would otherwise leave a block nobody could undo.
+class _Blocked extends ConsumerWidget {
+  const _Blocked({required this.people});
+  final List<BlockedPerson> people;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Theme(
+        // The tile draws two lines of its own when open, inside the card's.
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: Icon(Icons.block_rounded, color: context.colors.textMuted),
+          title: Text(
+            'חסומים (${people.length})',
+            style: AppText.subtitle.copyWith(fontWeight: FontWeight.w700),
+          ),
+          children: [
+            for (final p in people)
+              ListTile(
+                title: Text(
+                  p.carTitle.isEmpty ? 'שיחה' : p.carTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySm,
+                ),
+                onTap:
+                    p.chatId.isEmpty
+                        ? null
+                        : () => context.push('/chat/${p.chatId}'),
+                trailing: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.colors.tealText2,
+                  ),
+                  onPressed: () => unblock(context, ref, p.uid),
+                  child: const Text('ביטול החסימה'),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

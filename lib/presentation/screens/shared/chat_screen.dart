@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/chat_bubble_widget.dart';
+import '../../widgets/chat_safety.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/icon_tile.dart';
 
@@ -60,7 +62,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
     try {
       await ref.read(sendMessageProvider).call(widget.chatId, text);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       // Give the words back. They used to be gone: the field was cleared, the
       // write refused, and nothing on screen said either thing.
@@ -71,7 +73,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ההודעה לא נשלחה. נסו שוב.')),
+        // A refusal is not a hiccup: trying again will not help. It says
+        // what is true and not why, because a block is not announced.
+        SnackBar(
+          content: Text(e is FirebaseException && e.code == 'permission-denied'
+              ? 'אי אפשר לשלוח הודעות בשיחה הזו.'
+              : 'ההודעה לא נשלחה. נסו שוב.'),
+        ),
       );
     }
   }
@@ -98,6 +106,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messagesAsync = ref.watch(messagesProvider(widget.chatId));
     final me = ref.watch(authStateProvider).valueOrNull?.uid ?? '';
     final chat = chatAsync.valueOrNull;
+    final other = chat?.otherParticipant(me) ?? '';
+    final blocked = ref.watch(blockedUidsProvider).contains(other);
 
     return Scaffold(
       appBar: AppBar(
@@ -112,6 +122,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: chat == null
             ? const Text(AppStrings.appName)
             : _Header(chat: chat, me: me),
+        actions: [
+          if (chat != null && me.isNotEmpty && other.isNotEmpty && other != me)
+            ChatSafetyMenu(chat: chat, blocked: blocked),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -128,6 +142,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 data: (messages) => messages.isEmpty
                     ? _EmptyChat(
                         isSeller: chat != null && chat.sellerId == me,
+                        blocked: blocked,
                         onSuggest: _suggest,
                       )
                     : _Thread(
@@ -138,7 +153,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
               ),
             ),
-            _InputBar(controller: _controller, focus: _focus, onSend: _send),
+            if (blocked)
+              BlockedBar(otherUid: other)
+            else
+              _InputBar(controller: _controller, focus: _focus, onSend: _send),
           ],
         ),
       ),
@@ -365,9 +383,16 @@ class _InfoBanner extends StatelessWidget {
 }
 
 class _EmptyChat extends StatelessWidget {
-  const _EmptyChat({required this.isSeller, required this.onSuggest});
+  const _EmptyChat({
+    required this.isSeller,
+    required this.blocked,
+    required this.onSuggest,
+  });
 
   final bool isSeller;
+
+  /// Nothing can be sent, so nothing is suggested.
+  final bool blocked;
   final ValueChanged<String> onSuggest;
 
   /// What a buyer needs to know before travelling to see a car.
@@ -388,10 +413,13 @@ class _EmptyChat extends StatelessWidget {
             const HeroIcon(icon: Icons.chat_bubble_outline_rounded),
             const SizedBox(height: AppSpace.lg),
             Text(
-              isSeller ? 'עוד לא נשלחה הודעה' : 'מה תרצו לשאול את המוכר?',
+              isSeller || blocked
+                  ? 'עוד לא נשלחה הודעה'
+                  : 'מה תרצו לשאול את המוכר?',
               textAlign: TextAlign.center,
               style: AppText.title.copyWith(fontWeight: FontWeight.w800),
             ),
+            if (!blocked) ...[
             const SizedBox(height: AppSpace.xs),
             Text(
               isSeller
@@ -401,7 +429,8 @@ class _EmptyChat extends StatelessWidget {
               textAlign: TextAlign.center,
               style: context.text.bodySmMuted,
             ),
-            if (!isSeller) ...[
+            ],
+            if (!isSeller && !blocked) ...[
               const SizedBox(height: AppSpace.lg),
               for (final q in _openers)
                 Padding(

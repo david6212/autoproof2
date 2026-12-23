@@ -19,7 +19,7 @@ void main() {
       expect(repo, contains("collection('$collection')"),
           reason: '$collection holds data belonging to the account');
     }
-    for (final sub in const ['saved', 'past_vehicles']) {
+    for (final sub in const ['saved', 'past_vehicles', 'blocked']) {
       expect(repo, contains("'$sub'"));
     }
   });

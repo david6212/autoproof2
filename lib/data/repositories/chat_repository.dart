@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/car_model.dart';
 import '../models/chat_model.dart';
 import '../models/message_model.dart';
+import 'operator_inbox_repository.dart';
 
 /// Real-time chat backed by Firestore.
 ///
@@ -106,9 +107,58 @@ class ChatRepository {
   /// something two people did, and removing your own clutter is not grounds
   /// for reaching into someone else's history. A later message un-hides it,
   /// which is what people expect — hiding tidies a finished conversation, it
-  /// does not block anyone.
+  /// does not block anyone. [block] does.
   Future<void> hideChat({required String chatId, required String uid}) {
     return _chats.doc(chatId).update({'hiddenAt.$uid': DateTime.now()});
+  }
+
+  CollectionReference<Map<String, dynamic>> _blocked(String uid) =>
+      _db.collection('users').doc(uid).collection('blocked');
+
+  /// Blocks the other side of [chat], across every car the two talk about.
+  ///
+  /// The rules do the refusing (`isBlockedPair`), in both directions, so it
+  /// holds against an old version of the app as well as this one.
+  Future<void> block({required String uid, required ChatModel chat}) {
+    final title = chat.carTitle;
+    return _blocked(uid).doc(chat.otherParticipant(uid)).set({
+      'chatId': chat.id,
+      'carTitle': title.length > 200 ? title.substring(0, 200) : title,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> unblock({required String uid, required String otherUid}) =>
+      _blocked(uid).doc(otherUid).delete();
+
+  Stream<List<BlockedPerson>> streamBlocked(String uid) =>
+      _blocked(uid).snapshots().map((s) => [
+            for (final d in s.docs)
+              BlockedPerson(
+                uid: d.id,
+                chatId: d.data()['chatId'] as String? ?? '',
+                carTitle: d.data()['carTitle'] as String? ?? '',
+              ),
+          ]);
+
+  /// Reports the other side of [chat] to the operator. The messages are not
+  /// copied. False when this person's earlier report is still open.
+  Future<bool> report({
+    required String uid,
+    required ChatModel chat,
+    required String note,
+  }) {
+    final other = chat.otherParticipant(uid);
+    return fileOnce(
+      _db.collection('chat_reports').doc(reportId([chat.id, other], uid)),
+      {
+        'chatId': chat.id,
+        'reportedUid': other,
+        'reporterUid': uid,
+        'note': note,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   /// Puts a hidden chat back in [uid]'s list.

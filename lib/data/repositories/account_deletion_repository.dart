@@ -69,6 +69,9 @@ import 'storage_repository.dart';
 /// - Complaints filed to the operator (`note_reports`, `review_reports`,
 ///   `data_corrections`): kept as the record of how a complaint was handled.
 /// - Chat messages: a conversation has a second party.
+/// - A chat report (`chat_reports`), kept like the other complaints, and
+///   somebody else's block of this account: it is theirs, and only they can
+///   read it.
 class AccountDeletionRepository {
   AccountDeletionRepository({
     FirebaseAuth? auth,
@@ -110,7 +113,7 @@ class AccountDeletionRepository {
     await _firestore.collection('users').doc(uid).delete();
 
     // 2. What lived under the profile.
-    for (final sub in const ['saved', 'past_vehicles']) {
+    for (final sub in const ['saved', 'past_vehicles', 'blocked']) {
       await _deleteAll(_firestore.collection('users').doc(uid).collection(sub));
     }
 

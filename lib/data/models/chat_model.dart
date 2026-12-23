@@ -151,3 +151,20 @@ class ChatModel {
   String otherParticipant(String me) =>
       me == buyerId ? sellerId : buyerId;
 }
+
+/// Somebody the signed-in person blocked, as kept under their own account.
+class BlockedPerson {
+  const BlockedPerson({
+    required this.uid,
+    required this.chatId,
+    required this.carTitle,
+  });
+
+  final String uid;
+
+  /// The conversation they were blocked from, and the car it was about. No
+  /// name is kept: the chat does not know one, and the car is what the
+  /// conversation is recognised by.
+  final String chatId;
+  final String carTitle;
+}

@@ -801,9 +801,15 @@ class _ActionBar extends ConsumerWidget {
                     context.push('/chat/$chatId');
                   } catch (e) {
                     if (!context.mounted) return;
+                    final blocked = ref
+                        .read(blockedUidsProvider)
+                        .contains(car.sellerId);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('לא ניתן לפתוח צ\'אט כרגע. נסו שוב.')),
+                      SnackBar(
+                          content: Text(blocked
+                              ? 'חסמתם את המוכר הזה. אפשר לבטל את החסימה '
+                                  'במסך הצ\'אטים.'
+                              : 'לא ניתן לפתוח צ\'אט כרגע. נסו שוב.')),
                     );
                   }
                 },
