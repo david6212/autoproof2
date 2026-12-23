@@ -1,0 +1,25 @@
+{
+  "_readme": "Manufacturer maintenance tables. Every entry needs source.title and source.url or the app ignores it. Rules for adding one: docs/MAINTENANCE_SCHEDULES.md",
+  "schedules": [
+    {
+      "id": "tesla-model-y-eu",
+      "makeKeywords": ["טסלה", "tesla"],
+      "modelKeywords": ["model y"],
+      "fuel": ["חשמל"],
+      "note": "לפי Tesla הרשימה אינה מלאה: רפידות בלמים ומצבר 12V נבדקים לפי הצורך.",
+      "source": {
+        "title": "מדריך הבעלים של Tesla Model Y",
+        "url": "https://www.tesla.com/ownersmanual/modely/en_eu/GUID-E95DAAD9-646E-4249-9930-B109ED7B1D91.html",
+        "market": "אירופה",
+        "checkedAt": "2026-12-17"
+      },
+      "items": [
+        { "id": "tire_rotation", "label": "סבב צמיגים", "action": "rotate", "everyKm": 10000, "anchoredBy": "tires" },
+        { "id": "cabin_filter", "label": "מסנן אוויר לתא הנוסעים", "action": "replace", "everyMonths": 24 },
+        { "id": "hepa_carbon", "label": "מסנני HEPA ופחם (ברכבים שיש בהם)", "action": "replace", "everyMonths": 36 },
+        { "id": "brake_fluid", "label": "נוזל בלמים", "action": "inspect", "everyMonths": 48 },
+        { "id": "wipers", "label": "להבי מגבים", "action": "replace", "everyMonths": 12 }
+      ]
+    }
+  ]
+}

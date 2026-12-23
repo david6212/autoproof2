@@ -24,6 +24,7 @@ import '../../data/sources/remote/gov_api_service.dart' show GovApiException;
 import 'auth_provider.dart';
 import 'cars_provider.dart' show carRepositoryProvider;
 import 'gov_api_provider.dart';
+import 'maintenance_provider.dart';
 
 final vehicleRepositoryProvider =
     Provider<VehicleRepository>((ref) => VehicleRepository());
@@ -61,19 +62,26 @@ final vehicleRemindersProvider =
 
 /// What is coming up on one car, most pressing first. See [CarDue].
 ///
-/// The service records are read only for a car whose owner gave an interval:
-/// without one they cannot change the answer.
+/// The service records are read only for a car whose owner gave an interval
+/// or that has a maker's table: without either they cannot change the answer.
+/// Distances count from today's estimated odometer, labelled as such.
 final carDuesProvider = Provider.family<List<CarDue>, String>((ref, id) {
   final v = (ref.watch(myVehiclesProvider).valueOrNull ?? const <Vehicle>[])
       .where((v) => v.id == id)
       .firstOrNull;
   if (v == null) return const [];
+  final schedule = ref
+      .watch(maintenanceCatalogProvider)
+      .valueOrNull
+      ?.forVehicle(v.govSnapshot);
   return CarDue.all(
     vehicle: v,
     reminders: ref.watch(vehicleRemindersProvider(v.id)).valueOrNull ?? const [],
-    services: v.hasServicePlan
+    services: v.hasServicePlan || schedule != null
         ? ref.watch(vehicleServicesProvider(v.id)).valueOrNull ?? const []
         : const [],
+    projectKm: true,
+    schedule: schedule,
   );
 });
 

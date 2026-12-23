@@ -9,6 +9,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/utils/car_due.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/vehicle.dart';
+import '../../providers/maintenance_provider.dart';
 import '../../providers/vehicle_provider.dart';
 import '../../screens/buyer/add_expense_screen.dart';
 import '../../screens/buyer/add_service_screen.dart';
@@ -23,6 +24,7 @@ import 'car_assistant_card.dart';
 import 'car_guide_link.dart';
 import 'due_strip.dart';
 import 'insurance_prompt.dart';
+import 'maker_schedule_card.dart';
 import 'reminders_section.dart';
 import 'service_plan_card.dart';
 
@@ -40,12 +42,18 @@ class VehicleOverview extends ConsumerWidget {
     final gov = vehicle.govSnapshot ?? const {};
     final services =
         ref.watch(vehicleServicesProvider(vehicle.id)).valueOrNull ?? const [];
+    final schedule = ref
+        .watch(maintenanceCatalogProvider)
+        .valueOrNull
+        ?.forVehicle(vehicle.govSnapshot);
     final dues = CarDue.all(
       vehicle: vehicle,
       reminders:
           ref.watch(vehicleRemindersProvider(vehicle.id)).valueOrNull ??
               const [],
       services: services,
+      projectKm: true,
+      schedule: schedule,
     );
 
     return ListView(
@@ -66,6 +74,11 @@ class VehicleOverview extends ConsumerWidget {
         _QuickActions(vehicle: vehicle),
         const SizedBox(height: AppSpace.xl),
         ServicePlanCard(vehicle: vehicle),
+        if (schedule != null) ...[
+          const SizedBox(height: AppSpace.md),
+          MakerScheduleCard(
+              vehicle: vehicle, schedule: schedule, services: services),
+        ],
         const SizedBox(height: AppSpace.xl),
         RemindersSection(vehicle: vehicle),
         const SizedBox(height: AppSpace.md),
