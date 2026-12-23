@@ -30,7 +30,7 @@ plugins {
 }
 
 android {
-    namespace = "il.autoproof.autoproof"
+    namespace = "com.bonnetcheck.app"
     // Pinned, not inherited. Google Play stops accepting a FIRST submission
     // below API 36 on 31/08/2026, and the installed Flutter's default is 35 —
     // so inheriting it would have failed at upload with no warning in the
@@ -52,8 +52,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "il.autoproof.autoproof"
+        // Permanent from the first Google Play upload. It was
+        // `il.autoproof.autoproof` until 23/12/2026; changing it again means a
+        // new Firebase app, its SHA fingerprints, and google-services.json.
+        applicationId = "com.bonnetcheck.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Firebase Auth requires minSdk 23; this is 24 for a second reason.

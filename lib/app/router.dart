@@ -41,6 +41,7 @@ import '../presentation/screens/buyer/reminders_screen.dart';
 import '../presentation/screens/seller/seller_home_screen.dart';
 import '../presentation/screens/seller/create_listing_screen.dart';
 import '../presentation/screens/seller/my_listing_screen.dart';
+import '../presentation/screens/seller/edit_listing_screen.dart';
 // Shared
 import '../presentation/screens/shared/chat_list_screen.dart';
 import '../core/guide/car_guide.dart' show Drive;
@@ -335,6 +336,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               serviceRecordIds:
                   s.uri.queryParameters['serviceIds']?.split(',') ?? const [],
             ),
+      ),
+
+      // Outside the shell: a form with a tab bar under it is one stray tap
+      // from losing what was typed.
+      GoRoute(
+        path: '/seller/listing/edit',
+        builder: (c, s) => const EditListingScreen(),
       ),
 
       // Seller shell

@@ -122,7 +122,7 @@ class _NoListing extends StatelessWidget {
           const HeroIcon(icon: Icons.directions_car_rounded, size: 64),
           const SizedBox(height: AppSpace.lg),
           Text(
-            'אין לך מודעה פעילה',
+            'אין לכם מודעה פעילה',
             style: AppText.h3.copyWith(
               fontWeight: FontWeight.w800,
               color: context.colors.tealText,

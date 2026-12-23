@@ -539,11 +539,22 @@ final documentListingProvider =
     // One passport per car per owner. Somebody who publishes, removes the
     // listing and publishes again must land back on the same history rather
     // than starting a second one.
-    final existing = await repo.findMyVehicleByPlate(uid, car.plate);
+    final linked = await repo.findMyVehicleByListing(uid, car.id);
+    if (linked != null) return linked.id;
+
+    // The public listing has not carried the plate since 08/2026. Reading it
+    // from there made a passport with no number, and never found the one the
+    // owner already had.
+    final plate = car.plate.isNotEmpty
+        ? car.plate
+        : await ref.read(carRepositoryProvider).plateFor(car.id);
+    if (plate.isEmpty) return null;
+
+    final existing = await repo.findMyVehicleByPlate(uid, plate);
     final vehicleId = existing?.id ??
         await repo.createVehicle(
           ownerId: uid,
-          plate: car.plate,
+          plate: plate,
           currentKm: car.km,
           govSnapshot: {
             'make': car.make,

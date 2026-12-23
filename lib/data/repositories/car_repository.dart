@@ -210,8 +210,51 @@ class CarRepository {
     await batch.commit();
   }
 
-  Future<void> updateStatus(String carId, CarStatus status) {
-    return _cars.doc(carId).update({'status': status.name});
+  /// Takes the seller's own listing down, along with whatever passport still
+  /// points at it.
+  ///
+  /// The passport is found from its side (`activeCarId`): a listing published
+  /// the ordinary way and documented later does not carry a `vehicleId`.
+  /// Changing the status alone left the passport "listed" for good — its
+  /// service history readable by everyone, and the car impossible to publish
+  /// again from the garage.
+  Future<void> closeMyListing({
+    required String ownerId,
+    required String carId,
+    required CarStatus status,
+  }) async {
+    // Filtered here, so no composite index is needed.
+    final mine =
+        await _db
+            .collection('vehicles')
+            .where('ownerId', isEqualTo: ownerId)
+            .get();
+    final batch = _db.batch();
+    batch.update(_cars.doc(carId), {'status': status.name});
+    for (final d in mine.docs) {
+      if (d.data()['activeCarId'] == carId) {
+        batch.update(d.reference, {'isListed': false, 'activeCarId': null});
+      }
+    }
+    await batch.commit();
+  }
+
+  /// The parts of a listing that are the seller's word. Anything else — the
+  /// registry's answer, the history claims, the dates — has its own way in.
+  static const editableFields = {
+    'price',
+    'km',
+    'area',
+    'hand',
+    'handStated',
+    'description',
+    'reasonForSelling',
+  };
+
+  Future<void> updateDetails(String carId, Map<String, Object> changes) {
+    final other = changes.keys.toSet().difference(editableFields);
+    if (other.isNotEmpty) throw ArgumentError('not editable: $other');
+    return _cars.doc(carId).update(changes);
   }
 
   /// Replaces the registry answer stored on a listing, and stamps the time.

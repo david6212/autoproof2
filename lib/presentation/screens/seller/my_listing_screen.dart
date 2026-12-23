@@ -66,9 +66,9 @@ class _Content extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpace.lg),
       children: [
-        // The seller is the only one who can refresh what buyers see from the
-        // registry, because the refresh needs the plate.
-        RegistryRefreshCard(car: car),
+        // Up here only while buyers have no registry date to read. Once there
+        // is one, the refresh is upkeep and waits at the bottom.
+        if (car.govCheckedAt == null) RegistryRefreshCard(car: car),
         if (!car.handStated) _StateHandCard(car: car),
         AppCard(
           padding: EdgeInsets.zero,
@@ -77,7 +77,8 @@ class _Content extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                height: 180,
+                // A placeholder does not need the room a photo does.
+                height: car.coverPhoto == null ? 120 : 180,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -121,6 +122,25 @@ class _Content extends ConsumerWidget {
                         color: context.colors.tealText2,
                       ),
                     ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      [
+                        '${car.year}',
+                        car.handLabel,
+                        '${NumberFormat('#,###', 'en').format(car.km)} ק"מ',
+                        if (car.area.isNotEmpty) car.area,
+                      ].join(' · '),
+                      style: context.text.bodySmMuted,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('ערכו מחיר ופרטים'),
+                      onPressed: () => context.push('/seller/listing/edit'),
+                    ),
                   ],
                 ),
               ),
@@ -161,11 +181,6 @@ class _Content extends ConsumerWidget {
           children: [
             if (!counting) wrote,
             _Stat(
-              icon: Icons.calendar_today_outlined,
-              label: 'ימים באוויר',
-              value: '$_daysActive',
-            ),
-            _Stat(
               icon: Icons.build_outlined,
               label: 'טיפולים מתועדים',
               value: '${car.serviceCount}',
@@ -191,6 +206,12 @@ class _Content extends ConsumerWidget {
           child: Column(
             children: [
               _ActionRow(
+                icon: Icons.visibility_outlined,
+                label: 'צפו בעמוד המודעה',
+                onTap: () => context.push('/car/${car.id}'),
+              ),
+              Divider(height: 1, color: context.colors.cardBorder),
+              _ActionRow(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: 'הצ\'אטים שלי',
                 onTap: () => context.go('/chats'),
@@ -213,6 +234,7 @@ class _Content extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: AppSpace.xl),
+        if (car.govCheckedAt != null) RegistryRefreshCard(car: car),
         _SellerActions(carId: car.id),
       ],
     );
@@ -358,12 +380,24 @@ class _SellerActions extends ConsumerWidget {
     CarStatus status,
     String snackText,
   ) async {
-    await ref.read(updateListingStatusProvider).call(carId, status);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(snackText)));
-    context.go('/seller');
+    // Held before the write: the live list drops the car the moment it is
+    // closed, and this widget goes with it.
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.maybeOf(context);
+    try {
+      await ref.read(updateListingStatusProvider).call(carId, status);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'לא הצלחנו לעדכן, והמודעה עדיין פעילה. בדקו את החיבור ונסו שוב.',
+          ),
+        ),
+      );
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(snackText)));
+    router?.go('/seller');
   }
 
   @override
@@ -412,7 +446,9 @@ class _SellerActions extends ConsumerWidget {
             final ok = await _confirm(
               context,
               title: 'להסיר את המודעה?',
-              body: 'המודעה תוסר מהמערכת. פעולה זו אינה הפיכה.',
+              body:
+                  'הקונים לא יראו אותה יותר ברשימה. כדי להחזיר אותה תצטרכו '
+                  'לפרסם מחדש.',
               confirmLabel: 'הסירו',
               confirmColor: context.colors.errorRed,
             );
@@ -543,25 +579,35 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const HeroIcon(icon: Icons.directions_car_rounded),
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            'אין לך מודעה פעילה',
-            style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: AppSpace.lg),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: context.colors.tealFill,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const HeroIcon(icon: Icons.directions_car_rounded),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              'אין לכם מודעה פעילה',
+              style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
             ),
-            onPressed: () => context.go('/seller/create'),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('פרסמו מודעה'),
-          ),
-        ],
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'אחרי הפרסום תוכלו לערוך כאן את המחיר, לראות כמה פנו אליכם '
+              'ולסמן שהרכב נמכר.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmMuted,
+            ),
+            const SizedBox(height: AppSpace.lg),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: context.colors.tealFill,
+              ),
+              onPressed: () => context.go('/seller/create'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('פרסמו מודעה'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -589,7 +635,13 @@ class _DocumentServicesButtonState
 
   Future<void> _open() async {
     setState(() => _working = true);
-    final vehicleId = await ref.read(documentListingProvider)(widget.car);
+    String? vehicleId;
+    try {
+      vehicleId = await ref.read(documentListingProvider)(widget.car);
+    } catch (_) {
+      // Same message as "none": either way there is nothing to open, and the
+      // spinner must not turn forever.
+    }
     if (!mounted) return;
     setState(() => _working = false);
     if (vehicleId == null) {

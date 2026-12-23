@@ -1,4 +1,4 @@
-package il.autoproof.autoproof
+package com.bonnetcheck.app
 
 import io.flutter.embedding.android.FlutterActivity
 

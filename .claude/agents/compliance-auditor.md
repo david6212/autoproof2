@@ -52,7 +52,7 @@ Two rules specific to this project, learned the hard way:
 | Photo/camera access | `image_picker` | listing photos, receipts | Store rejection | iOS `Info.plist` currently declares **no** usage descriptions. |
 | Image caching | `cached_network_image` | listing photos | Licence | What is cached, for how long, and whether it is licensed for that. |
 | Sharing / external links | `share_plus`, `url_launcher` | `share_listing_button.dart`, buyer journey `_OfficialLink`/`_ReportLink` | Misrepresentation | Links to gov.il services and to insurers. Commercial vs official links must stay visibly separate. |
-| Store presence | Google Play, Apple App Store | `android/app/build.gradle.kts` (`il.autoproof.autoproof`), `ios/` | Store rejection | App id still says `autoproof` while the product is BonnetCheck; `google-services.json` is keyed to it. |
+| Store presence | Google Play, Apple App Store | `android/app/build.gradle.kts` (`com.bonnetcheck.app`), `ios/` | Store rejection | iOS bundle id still says `autoproof`; Android was renamed 23/12/2026 and `google-services.json` is keyed to it. |
 | Legal documents | Published by us | `lib/core/constants/legal_docs.dart` → `tool/gen_legal.dart` → `/legal/*` | Legal | Must describe what the code actually does. Generated, so drift is a code question. |
 | Landing site | Firebase Hosting | `landing/`, `firebase.json` | Legal | Public claims about the product. |
 

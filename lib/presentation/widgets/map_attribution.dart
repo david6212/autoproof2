@@ -78,8 +78,7 @@ class MapAttribution extends StatelessWidget {
 ///
 /// The policy asks for "a clear, unique User-Agent string that names your app
 /// and optionally includes a contact URL or email" — flutter_map's default
-/// names the package id (`il.autoproof.autoproof`), which identifies a product
-/// that no longer carries that name and gives OSMF nobody to contact before
+/// names only the package id (`com.bonnetcheck.app`), which gives OSMF nobody to contact before
 /// blocking it.
 ///
 /// The header cannot be set from a browser, so on web this falls back to
@@ -87,7 +86,7 @@ class MapAttribution extends StatelessWidget {
 /// is the only identification available.
 TileLayer osmTileLayer() => TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'il.autoproof.autoproof',
+      userAgentPackageName: 'com.bonnetcheck.app',
       tileProvider: NetworkTileProvider(
         // NOT const. flutter_map writes its own `User-Agent` into this very
         // map at runtime, and a const map is unmodifiable — the write throws

@@ -19,8 +19,9 @@
 >
 > **What is still open:** the five legal documents (blocked on the operating
 > entity, a contact email and an address — do not invent them), Firebase
-> Storage, and `applicationId` still being `il.autoproof.autoproof`, which must
-> be sorted before a Play Store launch or Google Sign-In breaks.
+> Storage, and the iOS bundle id still being `il.autoproof.autoproof`, which must
+> be sorted before an App Store launch (Android became `com.bonnetcheck.app` on
+> 23/12/2026).
 >
 > Keep this file for the design intent and the wording rules, which still hold.
 > Do not follow its setup instructions.

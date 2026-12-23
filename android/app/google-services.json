@@ -7,26 +7,26 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:424043770826:android:2423b7e09e8f3290ae5533",
+        "mobilesdk_app_id": "1:424043770826:android:49ab48750b686a85ae5533",
         "android_client_info": {
-          "package_name": "il.autoproof.autoproof"
+          "package_name": "com.bonnetcheck.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "424043770826-0k1bsag8t9mpp44itnm0aopv5uepsi8a.apps.googleusercontent.com",
+          "client_id": "424043770826-qvlghuh45tte5fgatso6ch4qdtvqdhcs.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "il.autoproof.autoproof",
-            "certificate_hash": "01f645084195407507441d9724c42e7f62b67639"
+            "package_name": "com.bonnetcheck.app",
+            "certificate_hash": "f0192dd94a96a23f6ee8f51c4dc43064d5c8c01c"
           }
         },
         {
-          "client_id": "424043770826-j8t5iupmb6bm1idkv2tsndgauga537uh.apps.googleusercontent.com",
+          "client_id": "424043770826-t81luu0l8cmjr16vbs2g74b7tfoc81rt.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "il.autoproof.autoproof",
-            "certificate_hash": "f0192dd94a96a23f6ee8f51c4dc43064d5c8c01c"
+            "package_name": "com.bonnetcheck.app",
+            "certificate_hash": "01f645084195407507441d9724c42e7f62b67639"
           }
         },
         {

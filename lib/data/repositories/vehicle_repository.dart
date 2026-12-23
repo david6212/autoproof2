@@ -67,6 +67,17 @@ class VehicleRepository {
     return Vehicle.fromFirestore(d.data(), d.id);
   }
 
+  /// The passport already pointing at this listing, if there is one.
+  Future<Vehicle?> findMyVehicleByListing(String uid, String carId) async {
+    final snap = await _vehicles.where('ownerId', isEqualTo: uid).get();
+    for (final d in snap.docs) {
+      if (d.data()['activeCarId'] == carId) {
+        return Vehicle.fromFirestore(d.data(), d.id);
+      }
+    }
+    return null;
+  }
+
   /// Creates a passport and returns its id.
   ///
   /// `serviceCount` starts at 0 and the rules require it — a vehicle cannot be

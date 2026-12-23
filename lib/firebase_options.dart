@@ -79,7 +79,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyB6PWMaHZu8X8TGpi-3lwfe7a4TcNOl0co',
-    appId: '1:424043770826:android:2423b7e09e8f3290ae5533',
+    appId: '1:424043770826:android:49ab48750b686a85ae5533',
     messagingSenderId: '424043770826',
     projectId: 'autoproof-8d827',
     storageBucket: 'autoproof-8d827.firebasestorage.app',

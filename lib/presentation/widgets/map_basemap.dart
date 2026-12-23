@@ -77,7 +77,7 @@ class _RasterFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TileLayer(
         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        userAgentPackageName: 'il.autoproof.autoproof',
+        userAgentPackageName: 'com.bonnetcheck.app',
         tileProvider: NetworkTileProvider(
           // NOT const: flutter_map writes its own User-Agent into this map,
           // and a const map is unmodifiable. That threw during build and took

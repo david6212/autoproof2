@@ -463,8 +463,13 @@ final forgetSavedProvider =
 /// seller from the "My listing" screen.
 final updateListingStatusProvider =
     Provider<Future<void> Function(String carId, CarStatus status)>((ref) {
-      return (carId, status) {
-        return ref.read(carRepositoryProvider).updateStatus(carId, status);
+      return (carId, status) async {
+        final uid = ref.read(authStateProvider).valueOrNull?.uid;
+        if (uid == null) throw StateError('צריך להתחבר כדי לעדכן מודעה');
+        await ref
+            .read(carRepositoryProvider)
+            .closeMyListing(ownerId: uid, carId: carId, status: status);
+        ref.invalidate(carByIdProvider(carId));
       };
     });
 
