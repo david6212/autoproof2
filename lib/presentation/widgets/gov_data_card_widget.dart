@@ -324,7 +324,9 @@ class _Header extends StatelessWidget {
             spacing: AppSpace.sm,
             runSpacing: AppSpace.sm,
             children: [
-              _Chip(text: PlateFormatter.masked(data.plate)),
+              // A listing carries no plate, only the registry's answer.
+              if (data.plate.isNotEmpty)
+                _Chip(text: PlateFormatter.masked(data.plate)),
               if (data.fuelType.isNotEmpty) _Chip(text: data.fuelType),
               if (data.trim.isNotEmpty) _Chip(text: data.trim),
             ],

@@ -125,23 +125,29 @@ String _shell({
 <title>${_esc(title)}</title>
 <meta name="description" content="${_esc(description)}">
 <link rel="canonical" href="$canonical">
-<meta name="theme-color" content="#558B6E">
+<meta name="theme-color" content="#1E6B45">
 <link rel="icon" href="/app/favicon.png">
 <style>
+@font-face{font-family:'Heebo';font-style:normal;font-weight:400 500;font-display:swap;src:url('/fonts/heebo-regular.ttf') format('truetype')}
+@font-face{font-family:'Heebo';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/heebo-semibold.ttf') format('truetype')}
+@font-face{font-family:'Heebo';font-style:normal;font-weight:700 900;font-display:swap;src:url('/fonts/heebo-bold.ttf') format('truetype')}
 :root{
-  --ink:#1B1F1D; --muted:#5C6661; --line:#E2E7E4; --bg:#FFFFFF;
-  --brand:#1E6B45; --surface:#F6F8F7;
+  --ink:#1B1F1D; --muted:#5C6661; --line:#E2E7E4; --bg:#F3F6F4;
+  --brand:#1E6B45; --surface:#FFFFFF; --fill:#1E6B45; --lift:0 1px 2px rgb(16 40 28/.05),0 14px 34px -18px rgb(16 40 28/.22);
 }
 @media (prefers-color-scheme: dark){
-  :root{ --ink:#ECEFED; --muted:#A3ADA8; --line:#2A302D; --bg:#141816;
-         --brand:#6FA98A; --surface:#1B201E; }
+  :root{ --ink:#ECEFED; --muted:#A3ADA8; --line:#2A302D; --bg:#101312;
+         --brand:#8FC4A6; --surface:#191D1C; --lift:none; }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
-  font:400 17px/1.75 "Segoe UI",Arial,system-ui,sans-serif;}
+  font:400 17px/1.75 "Heebo","Segoe UI",Arial,system-ui,sans-serif;}
 .wrap{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem}
 a{color:var(--brand)}
-header.top{border-bottom:1px solid var(--line);margin-bottom:2rem;padding-bottom:1.25rem}
+header.top{position:relative;overflow:hidden;margin-bottom:2rem;padding:1.7rem 1.6rem;border-radius:28px;color:#fff;
+  background:radial-gradient(circle at 0 0,transparent 0 58px,rgb(255 255 255/.055) 59px 84px,transparent 85px 124px,rgb(255 255 255/.055) 125px 150px,transparent 151px),linear-gradient(225deg,#1E6B45,#12442B)}
+header.top .lead,header.top .updated{color:#DCEBE2}
+header.top a{color:#fff}
 .back{display:inline-block;margin-bottom:1.5rem;font-size:.95rem;text-decoration:none}
 .back:hover{text-decoration:underline}
 h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4rem}
@@ -152,8 +158,8 @@ ul{padding-inline-start:1.2rem}
 .updated{color:var(--muted);font-size:.9rem;margin-top:.9rem}
 .docs{list-style:none;padding:0}
 .docs li{margin-bottom:.75rem}
-.docs a{display:block;padding:1rem 1.1rem;border:1px solid var(--line);
-  border-radius:14px;background:var(--surface);text-decoration:none;color:var(--ink)}
+.docs a{display:block;padding:1rem 1.2rem;border:1px solid transparent;
+  border-radius:20px;background:var(--surface);box-shadow:var(--lift);text-decoration:none;color:var(--ink)}
 .docs a:hover{border-color:var(--brand)}
 .docs span{display:block;color:var(--muted);font-size:.95rem;margin-top:.2rem}
 footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1.25rem;

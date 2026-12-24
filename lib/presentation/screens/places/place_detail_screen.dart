@@ -86,7 +86,7 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.lg,
-        0,
+        AppSpace.md,
         AppSpace.lg,
         AppSpace.xxl,
       ),

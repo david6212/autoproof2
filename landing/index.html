@@ -7,7 +7,7 @@
 <title>BonnetCheck — בדיקת רכב לפי מספר רישוי, בחינם</title>
 <meta name="description" content="בדיקת רכב לפי מספר רישוי מול מאגרי משרד התחבורה — טסט, קילומטראז' בטסט, ריקולים ושינויי מבנה — ותיק רכב דיגיטלי לטסט, לביטוח ולטיפולים. בחינם, בלי הרשמה לבדיקה.">
 <link rel="canonical" href="https://bonnetcheck.web.app/">
-<meta name="theme-color" content="#558B6E">
+<meta name="theme-color" content="#1E6B45">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BonnetCheck">
@@ -15,7 +15,10 @@
 <meta property="og:url" content="https://bonnetcheck.web.app/">
 <meta property="og:title" content="BonnetCheck — בדיקת רכב לפי מספר רישוי, בחינם">
 <meta property="og:description" content="הקלידו מספר רישוי ותראו מה רשום עליו במאגרי משרד התחבורה: טסט אחרון, קילומטראז' בטסט, ריקולים פתוחים ושינויי מבנה. בלי הרשמה.">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://bonnetcheck.web.app/img/share.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
 
 <link rel="icon" href="/app/favicon.png">
 <link rel="apple-touch-icon" href="/app/icons/Icon-192.png">
@@ -44,40 +47,36 @@
      enumerates exactly who sees a visitor's IP — Google/Firebase, data.gov.il
      and the map tile server — and hotlinking would quietly add a fourth.
      Heebo and Poppins are both SIL OFL, so hosting them is permitted.
-     Heebo here is variable (400-800 in one file per subset). */
-  @font-face{
-    font-family:'Heebo';font-style:normal;font-weight:400 800;font-display:swap;
-    src:url('/fonts/heebo-hebrew.woff2') format('woff2');
-    unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
-  }
-  @font-face{
-    font-family:'Heebo';font-style:normal;font-weight:400 800;font-display:swap;
-    src:url('/fonts/heebo-latin.woff2') format('woff2');
-    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215;
-  }
+     These are the app's own Heebo files. The two subset files that were here
+     held no Hebrew letters at all, so Windows drew every heading in Times. */
+  @font-face{font-family:'Heebo';font-style:normal;font-weight:400 500;font-display:swap;src:url('/fonts/heebo-regular.ttf') format('truetype')}
+  @font-face{font-family:'Heebo';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/heebo-semibold.ttf') format('truetype')}
+  @font-face{font-family:'Heebo';font-style:normal;font-weight:700 900;font-display:swap;src:url('/fonts/heebo-bold.ttf') format('truetype')}
   @font-face{
     font-family:'Poppins';font-style:normal;font-weight:700;font-display:swap;
     src:url('/fonts/poppins-700-latin.woff2') format('woff2');
     unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+2122,U+2212;
   }
 </style>
-<link rel="preload" href="/fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/heebo-bold.ttf" as="font" type="font/ttf" crossorigin>
 
 <style>
   :root{
-    --brand:#558B6E; --brand-deep:#3C614C; --brand-wash:#E7EFEA;
+    --brand:#1E6B45; --fill:#1E6B45; --fill-hover:#17573A; --brand-deep:#12442B; --brand-wash:#E7EFEA;
     --ink:#1A202C; --muted:#5A6169; --subtle:#767C81;
-    --ground:#F8FAF9; --surface:#FFFFFF; --line:#E6EAE8;
+    --ground:#F3F6F4; --surface:#FFFFFF; --line:#E6EAE8;
+    --panel:linear-gradient(225deg,#1E6B45 0,#12442B 100%);
+    --lift:0 1px 2px rgb(16 40 28/.05),0 14px 34px -18px rgb(16 40 28/.22);
     --official:#3E6DB5; --official-wash:#E7EFFA;
     --community:#B4671C; --community-wash:#FBEFE0;
     --sans:"Heebo","Assistant","Noto Sans Hebrew","Segoe UI",system-ui,sans-serif;
     --mark:"Poppins","Century Gothic","Futura",system-ui,sans-serif;
     --gap:clamp(3.2rem,7vw,6rem); --pad:clamp(1.15rem,5vw,3rem);
-    --r:14px; --pill:999px;
+    --r:20px; --R:28px; --pill:999px;
   }
   @media (prefers-color-scheme:dark){
     :root{
-      --brand-wash:#1F2B25; --ink:#E8EBEA; --muted:#A2ABA6; --subtle:#8A938D;
+      --brand:#8FC4A6; --brand-wash:#1F2B25; --lift:none; --ink:#E8EBEA; --muted:#A2ABA6; --subtle:#8A938D;
       --ground:#101312; --surface:#191D1C; --line:#2A302E;
       --official:#7FA8E0; --official-wash:#1B2534;
       --community:#E0A05A; --community-wash:#33261A;
@@ -106,7 +105,7 @@
      letters of each word apart. */
   .eyebrow{font-size:.8rem;font-weight:800;letter-spacing:.02em;color:var(--brand);display:block;margin-bottom:.7rem}
 
-  .nav{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+  .nav{position:sticky;top:0;z-index:30;background:var(--surface);box-shadow:0 1px 0 var(--line)}
   .nav__in{display:flex;align-items:center;gap:1.5rem;height:4.1rem}
   .nav__links{display:flex;gap:1.5rem;font-size:.88rem;color:var(--muted);margin-inline-start:auto}
   .nav__links a:hover{color:var(--brand)}
@@ -121,48 +120,37 @@
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:.55rem;
     font:inherit;font-weight:700;font-size:.94rem;cursor:pointer;
-    padding:.82rem 1.7rem;border-radius:var(--pill);border:1.5px solid transparent;
+    padding:.82rem 1.7rem;border-radius:16px;border:1.5px solid transparent;
     transition:transform .12s,background .2s,border-color .2s;
   }
   .btn:active{transform:translateY(1px)}
   .btn:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-  .btn--go{background:var(--brand);color:#fff}
-  .btn--go:hover{background:var(--brand-deep)}
+  .btn--go{background:var(--fill);color:#fff;box-shadow:0 12px 24px -14px rgb(18 68 43/.75)}
+  .btn--go:hover{background:var(--fill-hover)}
   .btn--onDark{background:#fff;color:var(--brand-deep)}
   .btn--onDark:hover{background:var(--brand-wash)}
   .btn--wireDark{background:transparent;color:#fff;border-color:rgb(255 255 255/.42)}
   .btn--wireDark:hover{border-color:#fff}
-  .btn--sm{padding:.55rem 1.15rem;font-size:.85rem}
+  .btn--sm{padding:.55rem 1.15rem;font-size:.85rem;border-radius:12px}
   .ctas{display:flex;flex-wrap:wrap;gap:.7rem}
   .fine{font-size:.79rem;color:rgb(255 255 255/.62);flex-basis:100%}
 
   .hero{
     position:relative;overflow:hidden;color:#fff;
-    background:radial-gradient(120% 90% at 50% -20%,#6FA98A 0,transparent 55%),
-               linear-gradient(200deg,#4A7C61 0,var(--brand-deep) 55%,#2C4A39 100%);
-    padding-block:clamp(3.4rem,9vw,6rem);
+    background:var(--panel);
+    padding-block:clamp(3rem,7vw,5.4rem);
   }
-  /* Soft diagonal light rather than hard stripes: at full strength the
-     repeating gradient read as a pattern laid over the panel instead of
-     light falling across it. */
-  .hero::after{
-    content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
-    background:
-      repeating-linear-gradient(112deg,
-        transparent 0 64px, rgb(255 255 255/.055) 64px 66px),
-      radial-gradient(70% 55% at 78% 8%, rgb(255 255 255/.14) 0, transparent 60%);
-    -webkit-mask-image:radial-gradient(95% 80% at 50% 35%,#000 0,transparent 88%);
-    mask-image:radial-gradient(95% 80% at 50% 35%,#000 0,transparent 88%);
-  }
-  /* Grounds the panel so the section below does not butt against it flatly. */
-  .hero::before{
-    content:"";position:absolute;inset:auto 0 0;height:38%;pointer-events:none;
-    background:linear-gradient(to top,rgb(0 0 0/.22),transparent);
+  /* The app's brand panel, at page width: one deep green surface and two wide
+     rings off the far corner. */
+  .hero::after,.close::after{
+    content:"";position:absolute;inset-block-start:0;inset-inline-end:0;pointer-events:none;
+    width:min(46rem,92vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+    background:radial-gradient(closest-side,transparent 0 44%,rgb(255 255 255/.055) 44.2% 58%,transparent 58.2% 84%,rgb(255 255 255/.055) 84.2% 99.6%,transparent 100%);
   }
   .hero .inner{position:relative;z-index:1}
   .hero__grid{display:grid;grid-template-columns:1fr .82fr;gap:clamp(2rem,5vw,4rem);align-items:center}
   @media (max-width:900px){
-    .hero__grid{grid-template-columns:1fr;text-align:center}
+    .hero__grid{grid-template-columns:minmax(0,1fr);text-align:center}
     .hero .ctas{justify-content:center}
     .hero h1,.hero p{margin-inline:auto}
   }
@@ -189,63 +177,34 @@
   }
   .phone--back{transform:scale(var(--s)) translate(28%,-6%) rotate(-6deg);z-index:1;filter:saturate(.9) brightness(.97)}
   .phone--front{transform:scale(var(--s)) translate(-26%,5%) rotate(3deg);z-index:2}
-  .phone__screen{width:100%;height:100%;background:#F8FAF9;overflow:hidden;position:relative;direction:rtl}
+  .phone__screen{width:100%;height:100%;background:#F3F6F4;overflow:hidden;position:relative;direction:rtl}
   .phone__notch{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:72px;height:7px;border-radius:var(--pill);background:#0E1412;z-index:5}
 
-  /* screen 1 — the entrance. Proportions taken from BrandLogo: a 140x150 box
-     holding a 120x135 shield, the car 72 wide nudged 6 up, and the check on a
-     60px badge pinned bottom-right. */
-  .splash{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;background:#F8FAF9}
-  .emblem{position:relative;width:140px;height:150px}
-  .emblem__shield{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;height:135px}
-  .emblem__car{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - 6px));width:72px;height:auto}
-  .emblem__badge{position:absolute;right:0;bottom:2px;width:60px;height:60px;border-radius:50%;background:#fff;border:3px solid #558B6E;display:grid;place-items:center}
-  .emblem__badge svg{width:34px;height:34px}
-  .splash__word{font-family:var(--mark);font-weight:700;font-size:34px;color:#1A202C;display:flex;align-items:flex-end;gap:1px;direction:ltr;line-height:1}
-  .splash__word svg{width:.86em;height:.86em;margin-bottom:.03em}
-  .splash__tag{font-size:13px;color:#558B6E;font-weight:600;letter-spacing:.02em}
-
-  /* screen 2 — the vehicle passport ("הרכב שלי") */
-  .pp__car{margin-top:11px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .pp__name{font-size:15px;font-weight:800}
-  .pp__plate{direction:ltr;background:#F7C600;color:#15171A;border-radius:4px;font-size:10px;font-weight:800;padding:3px 6px;font-variant-numeric:tabular-nums}
-  .pp__row{display:flex;gap:9px;align-items:center;background:#fff;border:1px solid #E6EAE8;border-radius:12px;padding:10px 11px}
+  /* Both screens are drawn after the app's own: a plain bar with the title,
+     one green panel, white cards lifted off the page. Fixed colours — the
+     app inside a phone does not follow the visitor's theme. */
+  .scr{height:100%;display:flex;flex-direction:column;gap:11px;background:#F3F6F4;color:#1A202C}
+  .scr__bar{flex:none;padding:27px 14px 9px;font-size:15px;font-weight:800;border-bottom:1px solid #E6EAE8}
+  .scr__panel{margin:0 12px;border-radius:20px;padding:15px 14px;color:#fff;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 0 0,transparent 0 46px,rgb(255 255 255/.06) 47px 62px,transparent 63px 96px,rgb(255 255 255/.06) 97px 112px,transparent 113px),linear-gradient(225deg,#1E6B45,#12442B);
+    box-shadow:0 14px 26px -16px rgb(18 68 43/.8)}
+  .scr__panel>b{display:block;font-size:15px;font-weight:800;line-height:1.3}
+  .scr__panel>span{display:block;font-size:10.5px;color:#DCEBE2;margin-top:2px;font-variant-numeric:tabular-nums}
+  .pp__car{display:block;width:128px;margin:6px auto 0 0}
+  .scr__panel>.pp__plate{direction:ltr;display:inline-block;color:#15171A;margin-top:9px;background:#F7C600;color:#15171A;border-radius:5px;font-size:11px;font-weight:800;margin-top:9px;padding:3px 7px;font-variant-numeric:tabular-nums}
+  .pp__rows{padding:0 12px;display:grid;gap:9px}
+  .pp__row{display:flex;gap:9px;align-items:center;background:#fff;border-radius:14px;padding:10px 11px;box-shadow:0 1px 2px rgb(16 40 28/.05),0 9px 18px -13px rgb(16 40 28/.3)}
   .pp__row b{display:block;font-size:12.5px;color:#1A202C}
   .pp__row div span{display:block;font-size:10.5px;color:#5A6169;font-variant-numeric:tabular-nums}
-  .pp__row--soon{border-color:#E0B37A;background:#FDF6EC}
-  .pp__row>span{flex:none;width:26px;height:26px;border-radius:8px;background:#E7EFEA center/60% no-repeat}
-  .pp__ok{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7' fill='none' stroke='%23558B6E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-  .pp__row--soon>span{background-color:#FBEFE0}
-  .pp__due{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8' fill='none' stroke='%23B4671C' stroke-width='2.4'/%3E%3Cpath d='M12 7.5V12l3 2' fill='none' stroke='%23B4671C' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")}
-  .pp__tool{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3 2.5-2.5Z' fill='none' stroke='%23558B6E' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E")}
-  .pp__doc{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h7l4 4v14H7V3Z M14 3v4h4' fill='none' stroke='%23558B6E' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E")}
-  .pp__add{justify-self:start;font-size:11.5px;font-weight:800;color:#fff;background:#558B6E;border-radius:999px;padding:7px 13px}
-  /* the list chrome the passport screen reuses */
-  .list{height:100%;display:flex;flex-direction:column;background:#F8FAF9}
-  .list__top{background:#558B6E;padding:14px 12px 15px;color:#fff;flex:none}
-  .list__brand{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
-  .list__search{margin-top:11px;background:#fff;border-radius:12px;height:38px;display:flex;align-items:center;gap:7px;padding:0 11px;font-size:12px;color:#767C81}
-  .list__pills{display:flex;gap:6px;padding:11px 12px 0;flex:none}
-  .pill{font-size:11px;font-weight:700;padding:5px 12px;border-radius:var(--pill);border:1px solid #E6EAE8;background:#fff;color:#5A6169;white-space:nowrap}
-  .pill--on{background:#558B6E;border-color:#558B6E;color:#fff}
-  .list__body{padding:11px 12px;display:grid;gap:11px;overflow:hidden}
-  .lc{background:#fff;border:1px solid #E6EAE8;border-radius:14px;overflow:hidden}
-  .lc__img{height:96px;position:relative;display:grid;place-items:center;background:linear-gradient(135deg,#E7EFEA,#D6E2DA)}
-  .lc__badge{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:7px;background:#fff;color:#294539;border:1px solid #E6EAE8}
-  .lc__badge--agent{color:#3E6DB5}
-  .lc__body{padding:9px 11px 11px}
-  .lc__row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-  .lc__name{font-size:14px;font-weight:800;color:#1A202C}
-  .lc__price{font-size:14px;font-weight:800;color:#558B6E;font-variant-numeric:tabular-nums}
-  .lc__meta{font-size:11px;color:#5A6169;margin-top:3px;font-variant-numeric:tabular-nums}
-  .lc__gov{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:10px;font-weight:700;color:#3E6DB5;background:#E7EFFA;padding:2px 7px;border-radius:6px}
-  .list__nav{margin:auto 11px 11px;flex:none;background:#fff;border:1px solid #E6EAE8;border-radius:var(--pill);height:46px;display:flex;align-items:center;justify-content:space-around;padding:0 7px}
-  .nav-pill{background:#558B6E;border-radius:var(--pill);height:32px;padding:0 11px;display:flex;align-items:center;gap:5px;color:#fff;font-size:11px;font-weight:700}
-  .nav-dot{width:9px;height:9px;border-radius:50%;background:#C9D2CD}
+  .pp__row--soon{background:#FBE7D4}
+  .pp__row--soon b,.pp__row--soon div span{color:#7A3E0A}
+  .pp__row>svg{flex:none;width:27px;height:27px;border-radius:9px;background:#E7EFEA;color:#40634F;padding:5.5px}
+  .pp__row--soon>svg{background:rgb(255 255 255/.55);color:#7A3E0A}
+  .pp__add{align-self:flex-start;margin:auto 12px 16px;font-size:12px;font-weight:700;color:#fff;background:#1E6B45;border-radius:13px;padding:10px 15px;box-shadow:0 10px 18px -10px rgb(18 68 43/.8)}
 
   .props{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(1.8rem,4vw,3rem);text-align:center}
   @media (max-width:800px){.props{grid-template-columns:1fr;gap:2.4rem}}
-  .prop__ico{width:3.4rem;height:3.4rem;margin:0 auto .95rem;border-radius:var(--pill);display:grid;place-items:center;background:var(--brand-wash);color:var(--brand)}
+  .prop__ico{width:3.4rem;height:3.4rem;margin:0 auto .95rem;border-radius:16px;display:grid;place-items:center;background:var(--brand-wash);color:var(--brand)}
   .prop h3{font-size:1.12rem;font-weight:800;margin-bottom:.45rem}
   .prop p{color:var(--muted);font-size:.93rem}
 
@@ -253,7 +212,7 @@
   @media (max-width:860px){.nine{grid-template-columns:1fr 1fr}}
   @media (max-width:560px){.nine{grid-template-columns:1fr}}
   .nine__i{display:flex;gap:.85rem;align-items:flex-start}
-  .nine__ico{flex:none;width:2.3rem;height:2.3rem;border-radius:10px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--brand)}
+  .nine__ico{flex:none;width:2.3rem;height:2.3rem;border-radius:12px;display:grid;place-items:center;background:var(--brand-wash);color:var(--brand)}
   .nine h4{font-size:.99rem;font-weight:800;margin-bottom:.22rem}
   .nine p{font-size:.87rem;color:var(--muted)}
   /* One label per group beats a badge on every card: the split between
@@ -271,7 +230,7 @@
 
   .honest{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1.2rem,3vw,2.2rem)}
   @media (max-width:760px){.honest{grid-template-columns:1fr}}
-  .honest__col{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:1.5rem}
+  .honest__col{background:var(--ground);border-radius:var(--r);padding:1.5rem}
   .honest__col h3{font-size:1.02rem;font-weight:800;margin-bottom:.9rem}
   .honest ul{list-style:none;margin:0;padding:0;display:grid;gap:.6rem;font-size:.9rem}
   .honest li{display:flex;gap:.6rem;align-items:flex-start}
@@ -279,7 +238,7 @@
   .honest__foot{font-size:.82rem;color:var(--subtle);margin-top:1rem}
 
   .faq{max-width:56rem;margin-inline:auto;display:grid;gap:.6rem}
-  .q{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .q{background:var(--surface);box-shadow:var(--lift);border-radius:var(--r);overflow:hidden}
   .q summary{cursor:pointer;list-style:none;padding:1.05rem 1.25rem;font-weight:700;font-size:.98rem;display:flex;align-items:center;gap:.8rem}
   .q summary::-webkit-details-marker{display:none}
   .q summary:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
@@ -287,12 +246,12 @@
   .q[open] .q__plus{transform:rotate(45deg)}
   .q__a{padding:0 1.25rem 1.15rem;color:var(--muted);font-size:.92rem}
 
-  .close{text-align:center;color:#fff;background:linear-gradient(200deg,#4A7C61 0,var(--brand-deep) 100%);padding-block:clamp(3rem,7vw,5rem)}
+  .close{text-align:center;color:#fff;background:var(--panel);padding-block:clamp(3rem,7vw,5rem)}
   .close h2{font-size:clamp(1.6rem,1.1rem + 2vw,2.4rem);font-weight:800}
   .close p{color:rgb(255 255 255/.85);margin:.9rem auto 1.9rem;max-width:44ch}
   .close .ctas{justify-content:center}
 
-  .foot{background:#121917;color:rgb(255 255 255/.7);padding-block:2.6rem 2rem;font-size:.86rem}
+  .foot{background:#0C2B1C;color:rgb(255 255 255/.7);padding-block:2.6rem 2rem;font-size:.86rem}
   .foot__grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:2rem}
   @media (max-width:760px){.foot__grid{grid-template-columns:1fr;gap:1.6rem}}
   .foot h5{color:#fff;font-size:.9rem;font-weight:800;margin:0 0 .7rem}
@@ -310,7 +269,7 @@
   @media (max-width:520px){.plate{flex-direction:column}}
   .plate__box{
     flex:1;display:flex;height:4.1rem;direction:ltr;cursor:text;
-    background:#F7C600;border:2.5px solid #15171A;border-radius:9px;overflow:hidden;
+    background:#F7C600;border:2.5px solid #15171A;border-radius:14px;overflow:hidden;
     box-shadow:0 14px 34px -14px rgb(0 0 0/.55);
   }
   .plate__box:focus-within{box-shadow:0 0 0 4px rgb(255 255 255/.55),0 14px 34px -14px rgb(0 0 0/.55)}
@@ -350,7 +309,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-  .rc{background:var(--surface);color:var(--ink);border-radius:20px;overflow:hidden;box-shadow:0 30px 70px -30px rgb(0 0 0/.65);animation:rise .4s ease-out both}
+  .rc{background:var(--surface);color:var(--ink);border-radius:var(--R);overflow:hidden;box-shadow:0 30px 70px -30px rgb(0 0 0/.65);animation:rise .4s ease-out both}
   .rc__head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;padding:1.4rem 1.5rem 1.1rem;border-bottom:1px solid var(--line)}
   .rc__kicker{display:block;font-size:.8rem;font-weight:800;letter-spacing:.02em;color:var(--brand);margin-bottom:.35rem}
   .rc__title{font-size:clamp(1.35rem,1.1rem + 1vw,1.75rem);font-weight:800;line-height:1.2}
@@ -399,16 +358,16 @@
   .join__copy>p{color:var(--muted);margin-top:.85rem;max-width:42ch}
   .join__why{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.85rem}
   .join__why li{display:flex;gap:.7rem;align-items:flex-start}
-  .join__why li::before{content:"";flex:none;width:1.35rem;height:1.35rem;margin-top:.15rem;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+  .join__why li::before{content:"";flex:none;width:1.35rem;height:1.35rem;margin-top:.15rem;border-radius:50%;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
   .join__why b{display:block}
   .join__why span{color:var(--muted);font-size:.9rem}
-  .jf{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(1.2rem,3vw,1.8rem);box-shadow:0 20px 50px -35px rgb(0 0 0/.4);display:grid;grid-template-columns:1fr 1fr;gap:1rem 1rem}
+  .jf{background:var(--surface);border-radius:var(--R);padding:clamp(1.2rem,3vw,1.8rem);box-shadow:var(--lift);display:grid;grid-template-columns:1fr 1fr;gap:1rem 1rem}
   .jf[hidden]{display:none}
   .jf .wide{grid-column:1/-1}
   @media (max-width:520px){.jf{grid-template-columns:1fr}}
   .jf label,.jf legend{display:block;font-size:.85rem;font-weight:700;margin-bottom:.35rem}
   .jf .opt{font-weight:400;color:var(--subtle)}
-  .jf input[type=text],.jf input[type=tel],.jf select{width:100%;font:500 1rem var(--sans);color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:.7rem .8rem;min-height:2.9rem}
+  .jf input[type=text],.jf input[type=tel],.jf select{width:100%;font:500 1rem var(--sans);color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:.7rem .9rem;min-height:2.9rem}
   .jf input:focus-visible,.jf select:focus-visible{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
   .jf input[type=tel],.jf #j-year,.jf #j-price{direction:ltr;text-align:right}
   .jf fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -429,29 +388,27 @@
   .join__done h3{font-size:1.3rem;font-weight:800;margin-bottom:.4rem}
   .join__done p{color:var(--muted)}
   .hero__sell{display:inline-block;margin-top:.9rem;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
-  /* hero, 12/2026: one accent colour — the plate's own yellow — on the
-     one action that matters. */
-  .btn--accent{background:#F7C600;color:#15171A;box-shadow:0 10px 26px -12px rgb(247 198 0/.7)}
-  .btn--accent:hover{background:#FFD52E}
+  /* White on the green, as in the app: the plate is the only yellow. */
+  .btn--accent{background:#fff;color:#1E6B45;box-shadow:0 14px 30px -16px rgb(0 0 0/.6)}
+  .btn--accent:hover{background:#E7EFEA}
   .btn--accent:focus-visible{outline-color:#fff}
   .hero__sell{text-decoration-color:#F7C600!important;text-decoration-thickness:2px!important}
 
   /* The demo screen: a check plays itself. Every element's resting style is
      its FINAL state and the keyframes start it hidden — so with motion
      turned off the phone simply shows the answer. */
-  .demo{height:100%;display:flex;flex-direction:column;gap:12px;padding:0 0 14px;background:#F8FAF9;position:relative}
-  .demo__top{background:#558B6E;color:#fff;font-size:13px;font-weight:800;padding:30px 14px 14px;text-align:center}
-  .demo__plate{margin:2px 14px 0;display:flex;height:50px;border:2.5px solid #15171A;border-radius:8px;overflow:hidden;background:#F7C600;direction:ltr}
+  .demo{height:100%;display:flex;flex-direction:column;gap:12px;padding:0 0 14px;background:#F3F6F4;color:#1A202C;position:relative}
+  .demo__plate{margin:10px 0 0;display:flex;height:48px;border:2px solid #15171A;border-radius:9px;overflow:hidden;background:#F7C600;direction:ltr}
   .demo__band{width:24px;background:#1C3F94;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px}
   .demo__num{flex:1;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:800;color:#15171A;letter-spacing:.04em;font-variant-numeric:tabular-nums}
   .demo__num span{display:inline-block;overflow:hidden;white-space:nowrap;width:136px;border-inline-end:2px solid transparent;animation:dType 10s steps(9,end) infinite}
-  .demo__go{margin:0 14px;background:#F7C600;color:#15171A;font-size:13px;font-weight:800;border-radius:999px;text-align:center;padding:10px;animation:dPress 10s infinite}
+  .demo__go{margin:9px 0 0;background:#fff;color:#1E6B45;font-size:13px;font-weight:700;border-radius:13px;text-align:center;padding:10px;animation:dPress 10s infinite}
   .demo__steps{list-style:none;margin:2px 18px 0;padding:0;display:grid;gap:7px}
   .demo__steps li{font-size:12px;color:#294539;display:flex;align-items:center;gap:8px}
-  .demo__steps li::before{content:"";width:15px;height:15px;border-radius:50%;flex:none;background:#558B6E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+  .demo__steps li::before{content:"";width:15px;height:15px;border-radius:50%;flex:none;background:#1E6B45 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
   .demo__steps .d1{animation:dS1 10s infinite}.demo__steps .d2{animation:dS2 10s infinite}
   .demo__steps .d3{animation:dS3 10s infinite}.demo__steps .d4{animation:dS4 10s infinite}
-  .demo__card{margin:2px 14px 0;background:#fff;border:1px solid #E6EAE8;border-radius:14px;padding:11px 12px;box-shadow:0 12px 26px -18px rgb(0 0 0/.45);animation:dCard 10s infinite}
+  .demo__card{margin:2px 14px 0;background:#fff;border-radius:16px;padding:11px 12px;box-shadow:0 1px 2px rgb(16 40 28/.05),0 14px 26px -16px rgb(16 40 28/.35);animation:dCard 10s infinite}
   .demo__card b{display:block;font-size:15px;color:#1A202C;margin-bottom:6px}
   .demo__row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:6px 0;border-top:1px solid #EEF1EF}
   .demo__row span:first-child{color:#5A6169}
@@ -465,16 +422,17 @@
   @keyframes dS4{0%,51%{opacity:0;transform:translateY(4px)}54%,94%{opacity:1;transform:none}100%{opacity:0}}
   @keyframes dCard{0%,58%{opacity:0;transform:translateY(10px) scale(.98)}63%,94%{opacity:1;transform:none}100%{opacity:0}}
   /* photos (Unsplash, self-hosted — no third party sees the visitor) */
-  .photo{display:block;width:100%;height:auto;border-radius:20px;object-fit:cover;background:var(--line)}
+  .photo{display:block;width:100%;height:auto;border-radius:var(--R);object-fit:cover;background:var(--line)}
   .photo--join{aspect-ratio:16/10;margin-bottom:1.6rem;box-shadow:0 24px 50px -30px rgb(20 40 30/.55)}
   .photo--garage{aspect-ratio:21/8;max-width:920px;margin:0 auto 1.4rem;object-position:50% 35%}
   @media (max-width:640px){.photo--garage{aspect-ratio:16/10}}
-  .close{background:linear-gradient(200deg,rgb(74 124 97/.8) 0,rgb(44 74 57/.88) 100%),url("/img/drive-sunset.webp") center 40%/cover no-repeat}
+  .close{position:relative;overflow:hidden;background:linear-gradient(225deg,rgb(30 107 69/.86) 0,rgb(18 68 43/.94) 100%),url("/img/drive-sunset.webp") center 40%/cover no-repeat}
+  .close .inner{position:relative;z-index:1}
   /* design pass, 12/2026 */
   .stats{background:var(--surface);border-bottom:1px solid var(--line)}
   .stats__in{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding-block:clamp(1.4rem,3vw,2rem)}
   .stat{text-align:center;display:flex;flex-direction:column;gap:.2rem}
-  .stat b{font-size:clamp(1.5rem,1.1rem + 1.8vw,2.4rem);font-weight:800;color:var(--brand-deep);line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat b{font-size:clamp(1.5rem,1.1rem + 1.8vw,2.4rem);font-weight:800;color:var(--brand);line-height:1.1;font-variant-numeric:tabular-nums}
   .stat span{font-size:clamp(.76rem,.7rem + .3vw,.92rem);color:var(--muted)}
   .stat+.stat{border-inline-start:1px solid var(--line)}
   @media (prefers-color-scheme:dark){.stat b{color:#9CC9AE}}
@@ -484,7 +442,9 @@
   .nine--2{grid-template-columns:1fr 1fr}
   @media (max-width:560px){.nine--2{grid-template-columns:1fr}}
   .sample{margin:0}
-  .sample .rc{animation:none;box-shadow:0 30px 60px -32px rgb(20 40 30/.45);border:1px solid var(--line);transform:rotate(-1.2deg)}
+  .sample .rc{animation:none;box-shadow:0 30px 60px -32px rgb(20 40 30/.45);}
+  .sample .rc__head{background:var(--panel);color:#fff;border:0}
+  .sample .rc__kicker,.sample .rc__sub{color:#DCEBE2}
   .sample .facts{grid-template-columns:1fr;padding:.3rem 1.4rem .6rem}
   .sample .fact{animation:none}
   .sample .fact:last-child{border-bottom:0}
@@ -495,7 +455,7 @@
 
   .props--4{grid-template-columns:repeat(2,1fr);max-width:920px;margin-inline:auto;gap:1rem}
   @media (max-width:640px){.props--4{grid-template-columns:1fr}}
-  .props--4 .prop{text-align:start;background:var(--ground);border:1px solid var(--line);border-radius:18px;padding:1.4rem 1.5rem;transition:transform .2s ease,box-shadow .2s ease}
+  .props--4 .prop{text-align:start;background:var(--ground);border-radius:var(--r);padding:1.4rem 1.5rem;transition:transform .2s ease,box-shadow .2s ease}
   .props--4 .prop:hover{transform:translateY(-3px);box-shadow:0 18px 40px -28px rgb(20 40 30/.5)}
   .props--4 .prop__ico{margin:0 0 .9rem;width:2.9rem;height:2.9rem;border-radius:12px}
 
@@ -504,6 +464,12 @@
   @supports (animation-timeline: view()){
     .head,.prop,.nine__i,.sample,.honest__col,.join__copy,.jf,.q{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
   }
+  /* Real screens of the app. */
+  .screens{list-style:none;margin:clamp(2rem,4vw,3rem) auto 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(.9rem,2vw,1.6rem);max-width:980px}
+  .screens img{display:block;width:100%;height:auto;border-radius:26px;border:6px solid #0E1412;box-shadow:0 26px 48px -28px rgb(16 40 28/.55);background:#F3F6F4}
+  .screens span{display:block;text-align:center;font-weight:700;font-size:.92rem;margin-top:.8rem}
+  .screens__n{text-align:center;color:var(--subtle);font-size:.78rem;margin-top:.9rem}
+  @media (max-width:760px){.screens{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:0 var(--pad) 1rem;scrollbar-width:none}.screens li{flex:0 0 58%;scroll-snap-align:center}}
   /* the rewrite, 12/2026 */
   .more{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5rem;margin-top:clamp(2rem,4vw,2.8rem)}
   .more__k{font-weight:800;font-size:.9rem;margin-inline-end:.3rem}
@@ -578,25 +544,16 @@
         <div class="phone phone--back">
           <span class="phone__notch"></span>
           <div class="phone__screen">
-            <div class="list">
-              <div class="list__top">
-                <div class="list__brand">
-                  <svg width="14" height="16" viewBox="0 0 100 115" fill="none"><path d="M50 5C75 5 95 18 95 28L95 65C95 92 65 108 50 112C35 108 5 92 5 65L5 28C5 18 25 5 50 5Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></svg>
-                  הרכב שלי
-                </div>
-                <div class="pp__car"><span class="pp__name">מאזדה 3 · 2019</span><span class="pp__plate">12-345-67</span></div>
+            <div class="scr">
+              <div class="scr__bar">הרכב שלי</div>
+              <div class="scr__panel"><b>מאזדה 3 · 2019</b><span class="pp__plate">12-345-67</span><svg class="pp__car" viewBox="0 0 200 84"><ellipse cx="100" cy="77" rx="90" ry="5" fill="#000" opacity=".22"/><path d="M7 57C5 49 8 43 16 40 28 36 42 34 56 32 68 22 80 13 96 11c20-2.5 42-2.5 58 1 14 4 24 12 31 20 7 4 9 14 8 26 0 5-3 8-8 8H14c-5 0-6-4-7-9Z" fill="#fff" opacity=".93"/><path d="M7 57l.6 -2H193.2l-.2 3c0 5-3 8-8 8H14c-5 0-6-4-7-9Z" fill="#A9C7B6"/><path d="M66 32C76 22 86 16 98 15l16-1v18ZM119 14c15-.6 27 0 34 2.5 9 3.5 16 9.5 21 15.5h-55Z" fill="#1E6B45"/><g fill="#12442B"><circle cx="46" cy="63" r="15.5"/><circle cx="156" cy="63" r="15.5"/></g><g fill="#DCEBE2"><circle cx="46" cy="63" r="8.5"/><circle cx="156" cy="63" r="8.5"/></g></svg></div>
+              <div class="pp__rows">
+                <div class="pp__row pp__row--soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><div><b>ביטוח מתחדש בעוד 23 יום</b><span>תזכורת</span></div></div>
+                <div class="pp__row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><div><b>טסט בתוקף</b><span>עד 04/2027 · מהמרשם</span></div></div>
+                <div class="pp__row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3 2.5-2.5Z"/></svg><div><b>טיפול 80,000</b><span>03/2026 · 82,400 ק"מ</span></div></div>
+                <div class="pp__row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7V3ZM14 3v4h4"/></svg><div><b>3 מסמכים</b><span>פרטיים · לא משותפים</span></div></div>
               </div>
-              <div class="list__body">
-                <div class="pp__row"><span class="pp__ok"></span><div><b>טסט בתוקף</b><span>עד 04/2027 · מהמרשם</span></div></div>
-                <div class="pp__row pp__row--soon"><span class="pp__due"></span><div><b>ביטוח מתחדש בעוד 23 יום</b><span>תזכורת</span></div></div>
-                <div class="pp__row"><span class="pp__tool"></span><div><b>טיפול 80,000</b><span>03/2026 · 82,400 ק"מ</span></div></div>
-                <div class="pp__row"><span class="pp__doc"></span><div><b>3 מסמכים</b><span>פרטיים · לא משותפים</span></div></div>
-                <span class="pp__add">+ הוספת טיפול</span>
-              </div>
-              <div class="list__nav">
-                <span class="nav-pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16v3h-2.2v-1.6H7.2V19H5v-3Z" fill="#fff"/></svg>הרכב שלי</span>
-                <span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span><span class="nav-dot"></span>
-              </div>
+              <span class="pp__add">+ הוספת טיפול</span>
             </div>
           </div>
         </div>
@@ -605,9 +562,12 @@
           <span class="phone__notch"></span>
           <div class="phone__screen">
             <div class="demo">
-              <div class="demo__top">בדיקת רכב לפי מספר רישוי</div>
+              <div class="scr__bar">בדיקת רכב</div>
+              <div class="scr__panel">
+              <b>מה רשום על הרכב?</b>
               <div class="demo__plate"><span class="demo__band">IL</span><span class="demo__num"><span>12-345-67</span></span></div>
-              <div class="demo__go">בדקו את הרכב</div>
+              <div class="demo__go">בדקו</div>
+              </div>
               <ul class="demo__steps">
                 <li class="d1">מרשם הרכבים</li>
                 <li class="d2">הטסט האחרון והקילומטראז'</li>
@@ -712,7 +672,7 @@
       <div class="prop">
         <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3 2.5-2.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></div>
         <h3>היסטוריית טיפולים שנשמרת</h3>
-        <p>כל טיפול נרשם עם תאריך, קילומטראז' ומוסך. רשומה לא נמחקת ולא משתנה בדיעבד: תיקון נרשם כרשומה חדשה, ושתיהן נשארות.</p>
+        <p>כל טיפול נרשם עם תאריך, קילומטראז' ומוסך. רשומה לא נמחקת, ואם תיקנתם אותה, מוצג לידה התאריך שבו עודכנה.</p>
       </div>
       <div class="prop">
         <div class="prop__ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l4 4v14H7V3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></div>
@@ -725,6 +685,13 @@
         <p>היסטוריית הטיפולים מוצגת לקונה במודעה. ואת התיק כולו אפשר להעביר לבעלים הבאים, בקוד מסירה.</p>
       </div>
     </div>
+    <ul class="screens" aria-label="מסכים מהאפליקציה">
+      <li><img src="/img/app-my-car.webp" width="540" height="1080" loading="lazy" decoding="async" alt="מסך &quot;הרכב שלי&quot; עם פרטי הרכב, תזכורות וטיפול הבא"><span>הרכב שלי</span></li>
+      <li><img src="/img/app-services.webp" width="540" height="1080" loading="lazy" decoding="async" alt="רשימת הטיפולים של הרכב עם תאריך, קילומטראז' ועלות"><span>טיפולים</span></li>
+      <li><img src="/img/app-expenses.webp" width="540" height="1080" loading="lazy" decoding="async" alt="סיכום הוצאות הרכב לחודש, לפי סוג"><span>הוצאות</span></li>
+      <li><img src="/img/app-reminders.webp" width="540" height="1080" loading="lazy" decoding="async" alt="רשימת תזכורות לטסט, לביטוח ולטיפול"><span>תזכורות</span></li>
+    </ul>
+    <p class="screens__n">צילומי מסך מהאפליקציה, עם נתונים לדוגמה.</p>
     <div class="more">
       <span class="more__k">ועוד באפליקציה:</span>
       <span>השוואה בין רכבים</span>
@@ -820,19 +787,19 @@
       <div class="honest__col">
         <h3>מה נבדק בכל מודעה</h3>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שמספר הרישוי קיים במרשם</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את סוג הבעלות הרשום מול הסיווג שהמוכר בחר</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את הקילומטראז' במודעה מול הקריאה הרשמית, כשיש כזו</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="#558B6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שלמפרסם יש מספר טלפון מאומת בחשבון</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שמספר הרישוי קיים במרשם</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את סוג הבעלות הרשום מול הסיווג שהמוכר בחר</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>את הקילומטראז' במודעה מול הקריאה הרשמית, כשיש כזו</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5 11-12" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>שלמפרסם יש מספר טלפון מאומת בחשבון</li>
         </ul>
       </div>
       <div class="honest__col">
         <h3>ומה לא</h3>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>את זהות המוכר — לא נדרשת תעודה</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>שהוא בעל הרכב או מורשה למכור אותו</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>את מצבו המכני של הרכב</li>
-          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#767C81" stroke-width="3" stroke-linecap="round"/></svg>אובדן להלכה, עיקולים או שעבודים</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="var(--subtle)" stroke-width="3" stroke-linecap="round"/></svg>את זהות המוכר — לא נדרשת תעודה</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="var(--subtle)" stroke-width="3" stroke-linecap="round"/></svg>שהוא בעל הרכב או מורשה למכור אותו</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="var(--subtle)" stroke-width="3" stroke-linecap="round"/></svg>את מצבו המכני של הרכב</li>
+          <li><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="var(--subtle)" stroke-width="3" stroke-linecap="round"/></svg>אובדן להלכה, עיקולים או שעבודים</li>
         </ul>
         <p class="honest__foot">בדקו מסמכים מול המוכר ובצעו בדיקה עצמאית לפני כל עסקה.</p>
       </div>

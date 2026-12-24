@@ -82,6 +82,16 @@ void main() {
       expect(find.byType(RegistryRefreshCard), findsNothing);
     });
 
+    testWidgets('no blank pill where the plate used to be', (t) async {
+      await t.pumpWidget(host(const VehicleHistoryScreen(carId: 'c1'), [
+        carByIdProvider('c1').overrideWith(
+            (ref) async => listing(checkedAt: DateTime(2026, 11, 3))),
+      ]));
+      await settle(t);
+      expect(find.text('בנזין'), findsWidgets);
+      expect(find.text(''), findsNothing);
+    });
+
     testWidgets('a listing without a date says so instead of hiding it',
         (t) async {
       await t.pumpWidget(host(const VehicleHistoryScreen(carId: 'c1'), [
