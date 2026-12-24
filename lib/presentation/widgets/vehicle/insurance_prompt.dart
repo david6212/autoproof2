@@ -10,6 +10,7 @@ import '../../../data/models/vehicle_reminder.dart';
 import '../../providers/vehicle_provider.dart';
 import '../add_reminder_sheet.dart';
 import '../app_card.dart';
+import '../icon_tile.dart';
 
 /// Asks the owner when their insurance runs out, once, and then never again.
 ///
@@ -60,14 +61,16 @@ class InsurancePrompt extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                Icon(Icons.shield_outlined, size: 18, color: colors.tealText2),
-                const SizedBox(width: AppSpace.sm),
-                const Text('מתי מסתיים הביטוח?', style: AppText.subtitle),
+                IconTile(icon: Icons.shield_outlined),
+                SizedBox(width: AppSpace.sm + 2),
+                Expanded(
+                  child: Text('מתי מסתיים הביטוח?', style: AppText.title),
+                ),
               ],
             ),
-            const SizedBox(height: AppSpace.xs),
+            const SizedBox(height: AppSpace.sm),
             Text(
               // Says why it is asking. A form that explains itself gets filled
               // in; one that just demands a date gets closed.

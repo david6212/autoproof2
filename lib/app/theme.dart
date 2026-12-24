@@ -82,7 +82,11 @@ class AppTheme {
           backgroundColor: p.tealFill,
           foregroundColor: p.onBrand,
           minimumSize: const Size.fromHeight(54),
-          elevation: 0,
+          // A low green lift on the light page; the one thing to press should
+          // sit above the page, not be printed on it. Flat in the dark, where
+          // a shadow is invisible, and Material drops it when disabled.
+          elevation: brightness == Brightness.light ? 3 : 0,
+          shadowColor: p.brandDeep.withValues(alpha: 0.55),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),

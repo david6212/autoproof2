@@ -13,6 +13,7 @@ import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/seller_verification_provider.dart';
 import '../../providers/vehicle_draft_provider.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../../core/theme/app_text.dart';
@@ -125,15 +126,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     const SizedBox(height: 12),
                     // Same mark as the splash screen (shield + car + check),
-                    // on a soft green panel. At 132px it was half the screen
+                    // on a white panel. At 132px it was half the screen
                     // and pushed the one thing to do here below the fold.
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
-                      decoration: BoxDecoration(
-                        color: context.colors.headerTint,
-                        borderRadius: BorderRadius.circular(AppRadius.xxl),
-                      ),
-                      child: const BrandLogo(size: 92, withWordmark: true),
+                    const AppCard(
+                      padding: EdgeInsets.symmetric(vertical: AppSpace.xl),
+                      radius: AppRadius.xxl,
+                      child: BrandLogo(size: 92, withWordmark: true),
                     ),
                     const SizedBox(height: AppSpace.md),
                     Text(

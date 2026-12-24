@@ -9,6 +9,7 @@ import '../../core/utils/plate_formatter.dart';
 import '../../data/models/gov_data_model.dart';
 import '../../core/theme/app_text.dart';
 import 'app_card.dart';
+import 'brand_panel.dart';
 import 'icon_tile.dart';
 import 'spec_tile.dart';
 
@@ -295,12 +296,7 @@ class _Header extends StatelessWidget {
       if (data.year > 0) '${data.year}',
       if (data.color.isNotEmpty) data.color,
     ].join(' · ');
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.xl),
-      decoration: BoxDecoration(
-        color: c.tealDark,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-      ),
+    return BrandPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

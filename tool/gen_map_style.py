@@ -39,7 +39,7 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets
 # app_palette.dart. If a token changes there, change it here and re-run.
 
 LIGHT = {
-    "background": "#F8FAF9",   # AppColors.background — the app's own page colour
+    "background": "#F3F6F4",   # AppColors.background — the app's own page colour
     "park":       "#E7EFEA",   # tealLight: green space reads as brand-adjacent
     "wood":       "#DFE9E2",
     "water":      "#CDDBDD",   # desaturated, so it never competes with a pin
@@ -51,13 +51,13 @@ LIGHT = {
     "roadCasing": "#E6EAE8",   # cardBorder — the same hairline the UI uses
     "roadMinor":  "#F2F4F3",
     "rail":       "#E6EAE8",
-    "railDash":   "#F8FAF9",
+    "railDash":   "#F3F6F4",
     "boundary":   "#C6CDC9",
     "labelMajor": "#1A202C",   # textPrimary
     "labelMinor": "#5A6169",   # textMuted
     "labelFaint": "#767C81",   # textSubtle
     "labelWater": "#5B7B84",
-    "halo":       "#F8FAF9",
+    "halo":       "#F3F6F4",
 }
 
 DARK = {

@@ -25,6 +25,9 @@ class AppColors {
   /// to carry white legibly.
   static const tealFill = Color(0xFF1E6B45);
   static const tealDark = Color(0xFF3C614C);
+
+  /// Where the brand panel's gradient ends. See `BrandPanel`.
+  static const brandDeep = Color(0xFF12442B);
   static const tealLight = Color(0xFFE7EFEA);
   /// A region wash — the home header. Fainter than [tealLight], which tints a
   /// component rather than an area.
@@ -33,8 +36,9 @@ class AppColors {
   static const tealText = Color(0xFF294539);
   static const tealText2 = Color(0xFF40634F);
 
-  // Backgrounds — cool near-white like the splash background.
-  static const background = Color(0xFFF8FAF9);
+  // Backgrounds. A shade deeper than the splash's #F8FAF9: a white card on a
+  // page that is all but white has nothing to stand out from.
+  static const background = Color(0xFFF3F6F4);
   static const cardBorder = Color(0xFFE6EAE8);
 
   /// Cards, sheets, inputs — anything the page's content sits on.
@@ -48,7 +52,7 @@ class AppColors {
 
   /// Fills the gutters either side of the app on a desktop window. A shade
   /// deeper than [background] so the app column reads as the page.
-  static const pageBackdrop = Color(0xFFEDF1EF);
+  static const pageBackdrop = Color(0xFFE8EDEA);
 
   // Text — splash ink.
   static const textPrimary = Color(0xFF1A202C);

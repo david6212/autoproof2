@@ -4,6 +4,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_text.dart';
+import 'icon_tile.dart';
 
 /// The app's standard surface: white, [AppRadius.xl] corners, lifted by a soft
 /// shadow in light mode and outlined in dark mode (see [build]).
@@ -86,18 +87,7 @@ class AppCard extends StatelessWidget {
                 ? Border.all(color: context.colors.cardBorder, width: borderWidth)
                 : null,
         boxShadow: soft
-            ? const [
-                BoxShadow(
-                  color: Color(0x0A10241A),
-                  blurRadius: 2,
-                  offset: Offset(0, 1),
-                ),
-                BoxShadow(
-                  color: Color(0x1410241A),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ]
+            ? AppShadow.card
             : elevated
             ? [
                 BoxShadow(
@@ -142,7 +132,7 @@ enum DataSource {
   demo,
 }
 
-/// An [AppCard] with the app's standard section header: a teal icon, a bold
+/// An [AppCard] with the app's standard section header: an icon tile, a bold
 /// title, an optional trailing badge, and an explanatory line underneath.
 ///
 /// The car page's panels (official data, notes, encounters, journey, plate
@@ -184,9 +174,9 @@ class AppSectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: context.colors.teal),
-              const SizedBox(width: AppSpace.sm - 2),
-              Expanded(child: Text(title, style: AppText.subtitle)),
+              IconTile(icon: icon),
+              const SizedBox(width: AppSpace.sm + 2),
+              Expanded(child: Text(title, style: AppText.title)),
               if (trailing != null) trailing!,
             ],
           ),

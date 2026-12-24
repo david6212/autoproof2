@@ -18,6 +18,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.teal,
     required this.tealFill,
     required this.tealDark,
+    required this.brandDeep,
     required this.tealLight,
     required this.headerTint,
     required this.tealText,
@@ -58,6 +59,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color tealFill;
 
   final Color tealDark;
+
+  /// The far end of the brand panel's gradient, from [tealFill]. Identical in
+  /// both themes: what it carries is white either way (11.7:1).
+  final Color brandDeep;
   final Color tealLight;
 
   /// The pale wash behind the top of a screen — the home header, an icon well.
@@ -101,6 +106,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     teal: AppColors.teal,
     tealFill: AppColors.tealFill,
     tealDark: AppColors.tealDark,
+    brandDeep: AppColors.brandDeep,
     tealLight: AppColors.tealLight,
     headerTint: AppColors.headerTint,
     tealText: AppColors.tealText,
@@ -139,6 +145,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     // Same value in both themes: what it carries is white either way.
     tealFill: AppColors.tealFill,
     tealDark: Color(0xFF2C4A39),
+    brandDeep: AppColors.brandDeep,
     // Was a pale wash behind icons and banners; now a deep one.
     tealLight: Color(0xFF1F2B25),
     // Barely a tint at all in the dark: a green wash over near-black turns
@@ -179,6 +186,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? teal,
     Color? tealFill,
     Color? tealDark,
+    Color? brandDeep,
     Color? tealLight,
     Color? headerTint,
     Color? tealText,
@@ -209,6 +217,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       teal: teal ?? this.teal,
       tealFill: tealFill ?? this.tealFill,
       tealDark: tealDark ?? this.tealDark,
+      brandDeep: brandDeep ?? this.brandDeep,
       tealLight: tealLight ?? this.tealLight,
       headerTint: headerTint ?? this.headerTint,
       tealText: tealText ?? this.tealText,
@@ -245,6 +254,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       teal: c(teal, other.teal),
       tealFill: c(tealFill, other.tealFill),
       tealDark: c(tealDark, other.tealDark),
+      brandDeep: c(brandDeep, other.brandDeep),
       tealLight: c(tealLight, other.tealLight),
       headerTint: c(headerTint, other.headerTint),
       tealText: c(tealText, other.tealText),

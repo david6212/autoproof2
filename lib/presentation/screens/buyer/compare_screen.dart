@@ -13,6 +13,7 @@ import '../../../core/utils/car_compare.dart';
 import '../../../data/models/car_model.dart';
 import '../../providers/compare_provider.dart';
 import '../../providers/gov_api_provider.dart';
+import '../../widgets/car_art.dart';
 import '../../widgets/app_bar_action.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/icon_tile.dart';
@@ -221,21 +222,13 @@ class _HeaderCell extends ConsumerWidget {
                     height: 68,
                     width: double.infinity,
                     child: car.coverPhoto == null
-                        ? Container(
-                            color: context.colors.tealLight,
-                            child: Icon(Icons.directions_car,
-                                size: 26, color: context.colors.tealText2),
-                          )
+                        ? const CarPlaceholder()
                         : CachedNetworkImage(
                             imageUrl: car.coverPhoto!,
                             fit: BoxFit.cover,
                             placeholder: (_, __) =>
                                 Container(color: context.colors.tealLight),
-                            errorWidget: (_, __, ___) => Container(
-                              color: context.colors.tealLight,
-                              child: Icon(Icons.directions_car,
-                                  size: 26, color: context.colors.tealText2),
-                            ),
+                            errorWidget: (_, __, ___) => const CarPlaceholder(),
                           ),
                   ),
                 ),

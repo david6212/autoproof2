@@ -15,6 +15,7 @@ import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
 import '../../providers/notifications_provider.dart';
+import '../../widgets/brand_panel.dart';
 import '../../widgets/publish_fab.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/car_card_widget.dart';
@@ -291,9 +292,19 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
   Widget build(BuildContext context) {
     return Container(
       key: anchor,
-      color: context.colors.headerTint,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      child: Column(
+      // The header's wash runs out behind the panel instead of ending in a
+      // straight line under it.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [context.colors.headerTint, context.colors.background],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: BrandPanel(
+        padding: const EdgeInsets.all(AppSpace.lg + AppSpace.xs),
+        child: Builder(builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text('ראיתם רכב? בדקו מה רשום עליו', style: AppText.h1),
@@ -330,6 +341,7 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
             ],
           ),
         ],
+      )),
       ),
     );
   }

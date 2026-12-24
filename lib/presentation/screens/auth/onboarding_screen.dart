@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../providers/onboarding_seen_provider.dart';
+import '../../widgets/car_art.dart';
 import '../../widgets/onboarding_art.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../../core/theme/app_text.dart';
@@ -108,7 +109,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               height: 248,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: context.colors.headerTint,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: CarBackdrop.wash(context.colors),
+                                ),
                                 shape: BoxShape.circle,
                               ),
                               child: OnboardingArt(index: i),

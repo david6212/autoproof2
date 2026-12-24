@@ -44,13 +44,7 @@ class SpecTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: light ? null : Border.all(color: context.colors.cardBorder),
         boxShadow: light
-            ? const [
-                BoxShadow(
-                  color: Color(0x0F10241A),
-                  blurRadius: 12,
-                  offset: Offset(0, 3),
-                ),
-              ]
+            ? AppShadow.card
             : null,
       ),
       child: Row(
@@ -148,12 +142,14 @@ class RecordRow extends StatelessWidget {
         ),
     };
 
+    final light = Theme.of(context).brightness == Brightness.light;
     final row = Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: context.colors.cardBorder),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: light ? null : Border.all(color: context.colors.cardBorder),
+        boxShadow: light ? AppShadow.card : null,
       ),
       child: Row(
         children: [

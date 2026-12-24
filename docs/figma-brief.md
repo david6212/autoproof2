@@ -127,7 +127,7 @@ Extracted from the running code, not written alongside it.
 | `tealText` | `#294539` | Darkest green ink, used on green washes |
 | `tealLight` | `#E7EFEA` | Pale green wash behind icons and banners |
 | `headerTint` | `#EAF3ED` | Header tint |
-| `background` | `#F8FAF9` | Page background |
+| `background` | `#F3F6F4` | Page background |
 | `surface` | `#FFFFFF` | Cards |
 | `cardBorder` | `#E6EAE8` | Hairline borders |
 | `pageBackdrop` | `#EDF1EF` | Backdrop behind the app frame on wide screens |

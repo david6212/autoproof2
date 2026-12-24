@@ -62,12 +62,9 @@ class AboutScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
           children: [
-            Container(
+            AppCard(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
-              decoration: BoxDecoration(
-                color: c.headerTint,
-                borderRadius: BorderRadius.circular(AppRadius.xxl),
-              ),
+              radius: AppRadius.xxl,
               child: Column(
                 children: [
                   const BrandLogo(size: 92, withWordmark: true),

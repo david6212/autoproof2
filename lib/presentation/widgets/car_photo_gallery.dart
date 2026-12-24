@@ -8,6 +8,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
 import '../../data/models/car_model.dart';
+import 'car_art.dart';
 import 'photo_viewer.dart';
 import 'seller_type_badge.dart';
 import 'share_listing_button.dart';
@@ -107,7 +108,6 @@ class _CarPhotoGalleryState extends State<CarPhotoGallery> {
               width: double.infinity,
               child: photos.isEmpty
                   ? const _GalleryMessage(
-                      icon: Icons.directions_car,
                       label: 'לא צורפו תמונות למודעה',
                     )
                   : Semantics(
@@ -353,15 +353,16 @@ class _Dots extends StatelessWidget {
 /// No photos, or a photo that would not load. One widget, because these were
 /// two copies of the same block and only one of them ever got updated.
 class _GalleryMessage extends StatelessWidget {
-  const _GalleryMessage({required this.icon, required this.label});
+  const _GalleryMessage({this.icon, required this.label});
 
-  final IconData icon;
+  /// Null draws the car: nothing went wrong, there is simply no photo.
+  final IconData? icon;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: context.colors.tealLight,
+    return CarBackdrop(
+      child: Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.all(AppSpace.lg),
       // Scaled down rather than laid out freely: as a failed image's stand-in
@@ -371,8 +372,11 @@ class _GalleryMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: context.colors.teal),
-            const SizedBox(height: AppSpace.sm),
+            if (icon == null)
+              const CarArt(width: 220)
+            else
+              Icon(icon, size: 64, color: context.colors.teal),
+            const SizedBox(height: AppSpace.md),
             Text(
               label,
               textAlign: TextAlign.center,
@@ -382,6 +386,7 @@ class _GalleryMessage extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

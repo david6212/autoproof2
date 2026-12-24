@@ -68,7 +68,8 @@ measures **3.96:1**, under the 4.5 floor. So:
 | `tealFill` | `#1E6B45` | Any surface that carries white text: primary buttons, the FAB, filled progress |
 | `tealText` | `#294539` | Green ink on a pale green wash |
 | `tealText2` | `#40634F` | The lighter green ink |
-| `tealDark` | `#3C614C` | Dark green panels (the registry card header) |
+| `brandDeep` | `#12442B` | The far end of the brand panel's gradient, from `tealFill`. Same in both themes |
+| `tealDark` | `#3C614C` | Small dark green pieces (the review count, tyres) |
 | `tealLight` | `#E7EFEA` | Pale green wash behind icons and banners |
 | `headerTint` | `#EAF3ED` | The faint tint behind a header |
 
@@ -76,10 +77,10 @@ measures **3.96:1**, under the 4.5 floor. So:
 
 | Token | Light | Dark |
 |---|---|---|
-| `background` | `#F8FAF9` | `#101312` |
+| `background` | `#F3F6F4` | `#101312` |
 | `surface` | `#FFFFFF` | `#191D1C` |
 | `cardBorder` | `#E6EAE8` | `#2A302E` |
-| `pageBackdrop` | `#EDF1EF` | `#0A0C0B` |
+| `pageBackdrop` | `#E8EDEA` | `#0A0C0B` |
 | `onBrand` | `#FFFFFF` | `#FFFFFF` |
 | `textPrimary` | `#1A202C` | `#E8EBEA` |
 | `textMuted` | `#5A6169` | `#A2ABA6` |
@@ -139,6 +140,9 @@ had fourteen different corner radii. Pick the nearest step; do not invent one.
 `md 14` inputs and primary buttons · `lg 16` cards, sheets, panels (the default)
 · `xl 20` bottom sheets · `pill 999` pills and avatars.
 
+**Shadow:** `AppShadow.card` under every white surface in light mode (dark draws a
+hairline instead), `AppShadow.panel` under the brand panel only.
+
 **Spacing** — multiples of 4: `xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 24 ·
 xxl 32`.
 
@@ -149,6 +153,8 @@ xxl 32`.
 | Component | Where | Notes |
 |---|---|---|
 | `AppCard` | `widgets/app_card.dart` | The container. Carries surface, radius, border colour and width. Hand-rolled `Container` cards were removed — three deliberate exceptions remain, each commented. |
+| `BrandPanel` | `widgets/brand_panel.dart` | The deep green gradient a screen opens with. **At most one per screen.** Inside it `context.colors` gives inks that read on green (use a `Builder`), and `ElevatedButton` turns white. |
+| `CarArt` / `CarPlaceholder` | `widgets/car_art.dart` | The drawn car where a listing has no photo. One generic shape in brand green, never the listing's colour or body type: it must not be read as the car. |
 | `PrimaryButton` | `widgets/primary_button_widget.dart` | Full-width, `tealFill`, white label, radius `md`. Its own loading state. |
 | `PublishFab` | `widgets/publish_fab.dart` | Extended FAB, `tealFill` + `onBrand`, car icon, labelled. A bare icon reads as "my cars" on a screen of cars. |
 | `SpecTile` / `SpecTileGrid` | `widgets/spec_tile.dart` | Pairs tiles, equalises row heights, refuses to stretch a lone tile. |

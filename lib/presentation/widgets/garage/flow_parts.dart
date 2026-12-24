@@ -4,6 +4,7 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../app_card.dart';
+import '../brand_panel.dart';
 import '../icon_tile.dart';
 import '../skeleton.dart';
 
@@ -25,21 +26,21 @@ class FlowPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      decoration: BoxDecoration(
-        color: context.colors.headerTint,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: AppSpace.xs),
-          Text(body, style: context.text.bodyMuted),
-          const SizedBox(height: AppSpace.lg),
-          ...children,
-        ],
+    return BrandPanel(
+      padding: const EdgeInsets.all(AppSpace.lg + AppSpace.xs),
+      // A Builder, so the inks below are the panel's and not the page's.
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
+                style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: AppSpace.xs),
+            Text(body, style: context.text.bodyMuted),
+            const SizedBox(height: AppSpace.lg),
+            ...children,
+          ],
+        ),
       ),
     );
   }
@@ -64,15 +65,9 @@ class FlowCarHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final line = details.where((d) => d.trim().isNotEmpty).join(' · ');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpace.xl),
-      decoration: BoxDecoration(
-        color: c.tealFill,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-      ),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: c.onBrand),
+    return BrandPanel(
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -11,6 +11,7 @@ import '../../providers/listing_stats_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_text.dart';
+import '../../widgets/car_art.dart';
 import '../../widgets/app_card.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../widgets/error_retry.dart';
@@ -198,15 +199,7 @@ class _ActiveListingCard extends StatelessWidget {
               height: 88,
               child:
                   car.coverPhoto == null
-                      ? Container(
-                        color: context.colors.tealLight,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.directions_car_rounded,
-                          size: 34,
-                          color: context.colors.tealText2,
-                        ),
-                      )
+                      ? const CarPlaceholder()
                       : CachedNetworkImage(
                         imageUrl: car.coverPhoto!,
                         fit: BoxFit.cover,

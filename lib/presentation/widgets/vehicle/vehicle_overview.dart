@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/guide/car_guide.dart' show Drive;
 import '../../../core/theme/app_dimens.dart';
-import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/utils/car_due.dart';
 import '../../../core/utils/money_formatter.dart';
@@ -14,6 +13,8 @@ import '../../screens/buyer/add_expense_screen.dart';
 import '../../screens/buyer/add_service_screen.dart';
 import '../add_reminder_sheet.dart';
 import '../app_card.dart';
+import '../brand_panel.dart';
+import '../car_art.dart';
 import '../garage/my_garages_section.dart';
 import '../garage/nearby_washes_section.dart';
 import '../icon_tile.dart';
@@ -106,12 +107,11 @@ class _Header extends StatelessWidget {
         '${MoneyFormatter.thousands(vehicle.knownKm)} ק"מ',
     ].join('‏ · ');
 
-    return AppCard(
-      child: Row(
+    return BrandPanel(
+      child: Builder(builder: (context) => Row(
         children: [
-          const HeroIcon(icon: Icons.directions_car_rounded, size: 56),
-          const SizedBox(width: AppSpace.lg),
           Expanded(
+            flex: 3,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,8 +131,16 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: AppSpace.md),
+          const Expanded(
+            flex: 2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: CarArt(width: 124, onBrand: true),
+            ),
+          ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -176,8 +184,8 @@ class _QuickActions extends StatelessWidget {
                 onTap: onTap,
                 child: Column(
                   children: [
-                    Icon(icon, color: context.colors.tealText2),
-                    const SizedBox(height: AppSpace.xs),
+                    IconTile(icon: icon, size: 38),
+                    const SizedBox(height: AppSpace.sm),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(label,

@@ -10,6 +10,7 @@ import '../../data/models/car_model.dart';
 import '../../core/theme/app_text.dart';
 import 'glass.dart';
 import 'app_card.dart';
+import 'car_art.dart';
 import 'fact_chip.dart';
 import 'responsive_frame.dart';
 import 'seller_type_badge.dart';
@@ -346,11 +347,7 @@ class CarCard extends StatelessWidget {
           height: photoHeight,
           width: double.infinity,
           child: car.coverPhoto == null
-              ? Container(
-                  color: context.colors.tealLight,
-                  child: Icon(Icons.directions_car,
-                      size: 56, color: context.colors.teal),
-                )
+              ? const CarPlaceholder()
               : CachedNetworkImage(
                   imageUrl: car.coverPhoto!,
                   fit: BoxFit.cover,
@@ -359,11 +356,7 @@ class CarCard extends StatelessWidget {
                     child: const Center(
                         child: CircularProgressIndicator(strokeWidth: 2)),
                   ),
-                  errorWidget: (_, __, ___) => Container(
-                    color: context.colors.tealLight,
-                    child: Icon(Icons.directions_car,
-                        size: 56, color: context.colors.teal),
-                  ),
+                  errorWidget: (_, __, ___) => const CarPlaceholder(),
                 ),
         ),
         // A soft shade along the top and bottom of a real photo, so the pills

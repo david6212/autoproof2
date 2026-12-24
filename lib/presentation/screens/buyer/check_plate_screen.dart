@@ -12,6 +12,7 @@ import '../../../core/utils/validators.dart';
 import '../../../data/sources/remote/gov_api_service.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/gov_api_provider.dart';
+import '../../widgets/brand_panel.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/gov_data_card_widget.dart';
 import '../../widgets/icon_tile.dart';
@@ -111,13 +112,9 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.lg),
           children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              decoration: BoxDecoration(
-                color: context.colors.headerTint,
-                borderRadius: BorderRadius.circular(AppRadius.xxl),
-              ),
-              child: Column(
+            _AskPanel(
+              brand: asked == null,
+              child: Builder(builder: (context) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // The introduction makes way once there is an answer: what
@@ -136,7 +133,9 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
                   ],
                   PlateField(
                     controller: _plate,
-                    autofocus: widget.initialPlate == null,
+                    // Not once there is an answer: the panel changes, the field is
+                    // rebuilt, and the keyboard would come up over the result.
+                    autofocus: widget.initialPlate == null && asked == null,
                     errorText: _error,
                     onSubmitted: (_) => _check(),
                   ),
@@ -159,7 +158,7 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
                     ],
                   ),
                 ],
-              ),
+              )),
             ),
             if (asked != null) ...[
               const SizedBox(height: AppSpace.lg),
@@ -170,6 +169,24 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
       ),
     );
   }
+}
+
+/// Where the number is typed. The brand panel while it is the question; once
+/// there is an answer the registry's own panel takes the green, and this steps
+/// back to a plain card so the page never has two.
+class _AskPanel extends StatelessWidget {
+  const _AskPanel({required this.brand, required this.child});
+
+  final bool brand;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => brand
+      ? BrandPanel(
+          padding: const EdgeInsets.all(AppSpace.lg + AppSpace.xs),
+          child: child,
+        )
+      : AppCard(radius: AppRadius.xxl, child: child);
 }
 
 class _Result extends ConsumerWidget {

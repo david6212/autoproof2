@@ -9,6 +9,7 @@ import '../../../core/utils/money_formatter.dart';
 import '../../../data/models/car_model.dart';
 import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_text.dart';
+import '../../widgets/car_art.dart';
 import '../../widgets/registry_refresh_card.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/share_listing_button.dart';
@@ -78,20 +79,12 @@ class _Content extends ConsumerWidget {
             children: [
               SizedBox(
                 // A placeholder does not need the room a photo does.
-                height: car.coverPhoto == null ? 120 : 180,
+                height: car.coverPhoto == null ? 150 : 180,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     car.coverPhoto == null
-                        ? Container(
-                          color: context.colors.tealLight,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.directions_car_rounded,
-                            size: 56,
-                            color: context.colors.tealText2,
-                          ),
-                        )
+                        ? const CarPlaceholder()
                         : CachedNetworkImage(
                           imageUrl: car.coverPhoto!,
                           fit: BoxFit.cover,
