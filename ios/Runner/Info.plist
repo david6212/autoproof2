@@ -7,10 +7,9 @@
 	<!-- Purpose strings. iOS raises SIGABRT — a crash, not a refusal — when a
 	     protected API is called without one, so their absence was a guaranteed
 	     rejection under guideline 2.1 as well as 5.1.1(ii). Each names the
-	     actual feature; a generic string is itself a rejection reason.
-	     NSCameraUsageDescription is deliberately NOT here: no code path uses
-	     ImageSource.camera, and declaring it would be the same over-reach the
-	     Android manifest just dropped. -->
+	     actual feature; a generic string is itself a rejection reason. -->
+	<key>NSCameraUsageDescription</key>
+	<string>כדי לצלם קבלה או מסמך לתיק הרכב, ולקרוא מספר רישוי מלוחית.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>כדי לצרף תמונות לרכב שאתם מפרסמים, ולצרף קבלה לרשומת טיפול בתיק הרכב.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

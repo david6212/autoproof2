@@ -194,6 +194,8 @@ void main() {
               matching: find.byType(Scrollable))
           .first,
     );
+    // The last step jumps to the card; the frame that shows it comes after.
+    await t.pump();
     expect(find.textContaining('CX-5'), findsWidgets);
   });
 

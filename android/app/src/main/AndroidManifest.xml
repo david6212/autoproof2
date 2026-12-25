@@ -16,6 +16,26 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
+    <!-- Scanning a number plate. Asked for the first time somebody opens the
+         scanner, never before. Not a required feature: every place that scans
+         a plate also takes it typed, so a device with no camera still installs
+         the app. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.any"
+        android:required="false" tools:replace="android:required"/>
+    <uses-feature android:name="android.hardware.camera"
+        android:required="false"/>
+    <!-- The camera plugin asks for these two because it can also record video.
+         Nothing here records, so they are removed at merge time. The read
+         permission is one the merge adds by itself for anything that asked to
+         write, even when the write is removed. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"
+        tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        tools:node="remove"/>
+
     <!-- The advertising ID, removed rather than inherited.
 
          Firebase Analytics' manifest merges these three in on its own, and a

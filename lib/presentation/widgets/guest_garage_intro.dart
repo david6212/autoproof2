@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/utils/plate_formatter.dart';
 import '../../data/models/gov_data_model.dart';
 import '../providers/vehicle_draft_provider.dart';
 import '../providers/vehicle_provider.dart';
@@ -16,6 +17,7 @@ import 'primary_button_widget.dart';
 import 'spec_tile.dart';
 import 'icon_tile.dart';
 import 'plate_field.dart';
+import 'plate_scan_button.dart';
 
 /// What a signed-out visitor meets in "הרכב שלי".
 ///
@@ -125,6 +127,13 @@ class _GuestGarageIntroState extends ConsumerState<GuestGarageIntro> {
         loading: _searching,
         onPressed: _search,
       ),
+      if (PlateScanButton.supported && !_searching) ...[
+        const SizedBox(height: AppSpace.sm),
+        PlateScanButton(onPlate: (digits) {
+          _plate.text = PlateFormatter.asTyped(digits);
+          _search();
+        }),
+      ],
       const SizedBox(height: AppSpace.xxl),
       // What the file is for, said once and plainly, below the action rather
       // than in front of it. Each line is something the app does today.

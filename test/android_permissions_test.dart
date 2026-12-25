@@ -45,12 +45,42 @@ void main() {
     // Documents are picked through the system picker, which needs no
     // permission, and there is nothing to write to the gallery.
     for (final gone in [
-      'READ_EXTERNAL_STORAGE',
-      'WRITE_EXTERNAL_STORAGE',
       'READ_MEDIA_IMAGES',
-      'CAMERA',
+      'ACCESS_MEDIA_LOCATION',
     ]) {
       expect(manifest.contains(gone), isFalse, reason: gone);
     }
+  });
+
+  test('the camera is for plates, and optional', () {
+    // The one permission added on purpose, for the plate scanner (12/2026).
+    // Without required="false" Play hides the app from devices with no camera,
+    // though every plate can also be typed.
+    expect(manifest, contains('android.permission.CAMERA'));
+    final features = RegExp('<uses-feature[^>]*>').allMatches(manifest);
+    expect(features.length, 2);
+    for (final f in features) {
+      expect(f[0], contains('android:required="false"'));
+    }
+  });
+
+  test('what the camera plugin asks for beyond that is removed', () {
+    // It can record video, so it brings the microphone and storage with it.
+    // Nothing here records.
+    for (final gone in [
+      'RECORD_AUDIO',
+      'WRITE_EXTERNAL_STORAGE',
+      'READ_EXTERNAL_STORAGE',
+    ]) {
+      final line = RegExp('<uses-permission[^>]*$gone[^>]*>')
+          .allMatches(manifest)
+          .toList();
+      expect(line, hasLength(1), reason: gone);
+      expect(line.single[0], contains('tools:node="remove"'), reason: gone);
+    }
+    final scanner =
+        File('lib/presentation/screens/shared/plate_scan_screen.dart')
+            .readAsStringSync();
+    expect(scanner, contains('enableAudio: false'));
   });
 }

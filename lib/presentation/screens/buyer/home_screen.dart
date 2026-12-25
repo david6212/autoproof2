@@ -9,8 +9,10 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../core/utils/plate_formatter.dart';
+import '../../../core/utils/plate_reader.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/car_model.dart';
+import 'check_plate_screen.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
@@ -28,6 +30,7 @@ import '../../widgets/saved_check_icon.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/plate_field.dart';
+import '../../widgets/plate_scan_button.dart';
 import '../../widgets/primary_button_widget.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -322,6 +325,13 @@ class _PlateHeroState extends ConsumerState<_PlateHero> {
           ),
           const SizedBox(height: AppSpace.md),
           PrimaryButton(label: 'בדקו את הרכב', onPressed: _check),
+          if (PlateScanButton.supported) ...[
+            const SizedBox(height: AppSpace.sm),
+            PlateScanButton(
+              onPlate: (digits) => context.push('/check',
+                  extra: PlateToCheck(digits, scanned: true)),
+            ),
+          ],
           const SizedBox(height: AppSpace.md),
           // What the reader is not asked for, said where they decide.
           const Wrap(

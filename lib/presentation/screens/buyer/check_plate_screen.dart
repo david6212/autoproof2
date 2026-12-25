@@ -17,6 +17,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/gov_data_card_widget.dart';
 import '../../widgets/icon_tile.dart';
 import '../../widgets/plate_field.dart';
+import '../../widgets/plate_scan_button.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/share_check_result.dart';
 import '../../widgets/skeleton.dart';
@@ -39,7 +40,9 @@ import '../../widgets/skeleton.dart';
 /// any document — a list of plates somebody checked is exactly the kind of
 /// record this app has refused to keep.
 class CheckPlateScreen extends ConsumerStatefulWidget {
-  const CheckPlateScreen({super.key, this.initialPlate, this.autoCheck = false});
+  const CheckPlateScreen({super.key, this.initialPlate,
+      this.autoCheck = false,
+      this.scanned = false});
 
   /// Prefilled when the reader arrives from somewhere that already has a
   /// number — the plate typed on Home, for instance.
@@ -49,6 +52,10 @@ class CheckPlateScreen extends ConsumerStatefulWidget {
   /// asked; making the reader press "בדקו" a second time would be a step that
   /// does nothing.
   final bool autoCheck;
+
+  /// The number came from the camera, so the reader is asked to compare it
+  /// with the plate.
+  final bool scanned;
 
   @override
   ConsumerState<CheckPlateScreen> createState() => _CheckPlateScreenState();
@@ -72,12 +79,21 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
   /// apart from the field so editing the number does not silently change what
   /// the card below is describing.
   String? _asked;
+
+  /// What the camera read, kept to know whether [_asked] is still that number.
+  late String? _scanned = widget.scanned ? widget.initialPlate : null;
   String? _error;
 
   @override
   void dispose() {
     _plate.dispose();
     super.dispose();
+  }
+
+  void _useScan(String digits) {
+    _plate.text = PlateFormatter.asTyped(digits);
+    _scanned = digits;
+    _check();
   }
 
   void _check() {
@@ -141,6 +157,10 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
                   ),
                   const SizedBox(height: AppSpace.md),
                   PrimaryButton(label: 'בדקו', onPressed: _check),
+                  if (PlateScanButton.supported) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    PlateScanButton(onPlate: _useScan),
+                  ],
                   const SizedBox(height: AppSpace.md),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,6 +182,10 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
             ),
             if (asked != null) ...[
               const SizedBox(height: AppSpace.lg),
+              if (asked == _scanned) ...[
+                const _CompareNote(),
+                const SizedBox(height: AppSpace.md),
+              ],
               _Result(plate: asked),
             ],
           ],
@@ -169,6 +193,29 @@ class _CheckPlateScreenState extends ConsumerState<CheckPlateScreen> {
       ),
     );
   }
+}
+
+/// A camera can take a 3 for an 8, and the answer would then be about another
+/// car with nothing on the page to say so.
+class _CompareNote extends StatelessWidget {
+  const _CompareNote();
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.photo_camera_outlined,
+              size: 18, color: context.colors.tealText2),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              'המספר נקרא מהמצלמה. ודאו שהוא זהה למה שכתוב על הלוחית, ואם לא '
+              '— תקנו אותו למעלה.',
+              style: context.text.bodySmMuted,
+            ),
+          ),
+        ],
+      );
 }
 
 /// Where the number is typed. The brand panel while it is the question; once

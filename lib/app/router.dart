@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../presentation/providers/auth_provider.dart';
 import '../core/constants/app_config.dart';
+import '../core/utils/plate_reader.dart';
 import '../presentation/providers/analytics_provider.dart';
 
 // Auth
@@ -239,7 +240,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/check',
         builder:
             (c, s) =>
-                s.extra is String
+                s.extra is PlateToCheck
+                    ? CheckPlateScreen(
+                      initialPlate: (s.extra as PlateToCheck).digits,
+                      autoCheck: true,
+                      scanned: (s.extra as PlateToCheck).scanned,
+                    )
+                    : s.extra is String
                     ? CheckPlateScreen(
                       initialPlate: s.extra as String,
                       autoCheck: true,

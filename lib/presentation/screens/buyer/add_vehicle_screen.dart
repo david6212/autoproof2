@@ -14,6 +14,7 @@ import '../../widgets/error_note.dart';
 import '../../widgets/form_section.dart';
 import '../../widgets/garage/flow_parts.dart';
 import '../../widgets/plate_field.dart';
+import '../../widgets/plate_scan_button.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../widgets/spec_tile.dart';
 
@@ -124,6 +125,13 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
             loading: _searching,
             onPressed: _search,
           ),
+          if (PlateScanButton.supported && !_searching) ...[
+            const SizedBox(height: AppSpace.sm),
+            PlateScanButton(onPlate: (digits) {
+              _plate.text = PlateFormatter.asTyped(digits);
+              _search();
+            }),
+          ],
         ],
       ),
       if (state.error != null && !_searching) ...[
