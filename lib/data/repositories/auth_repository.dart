@@ -126,6 +126,16 @@ class AuthRepository {
   }
 
   /// Reads users/{uid}; creates a fresh buyer document if none exists.
+  ///
+  /// Throws [AccountHasBeenErased] when this uid has an erasure tombstone.
+  /// Creating the profile again is refused by the rules, and it has to be:
+  /// the profile's absence is half of what grants the erasure exception, and
+  /// for seven weeks this method handed that exception back for free to any
+  /// account that had deleted its own profile document. The full account is in
+  /// the `isErasingAccount()` comment in `firestore.rules`.
+  ///
+  /// The caller signs the person out. A new sign-in is a new uid, which is
+  /// the point: leaving is one-way for the uid, not for the person.
   Future<UserModel> _ensureUserDoc({
     required String uid,
     required String phone,
@@ -146,7 +156,15 @@ class AuthRepository {
       rating: 0.0,
       createdAt: DateTime.now(),
     );
-    await ref.set(fresh.toFirestore());
+    try {
+      await ref.set(fresh.toFirestore());
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        await _auth.signOut();
+        throw AccountHasBeenErased();
+      }
+      rethrow;
+    }
     return fresh;
   }
 
@@ -257,3 +275,11 @@ class AuthRepository {
 
   String _mapAuthError(FirebaseAuthException e) => messageFor(e.code);
 }
+
+/// This account was deleted, and the uid cannot be used again.
+///
+/// Firestore refuses to re-create the profile for a uid that carries an
+/// erasure tombstone, which is what makes leaving one-way. The user has
+/// already been signed out by the time this is thrown; signing in again
+/// issues a new uid and a clean profile.
+class AccountHasBeenErased implements Exception {}

@@ -166,6 +166,11 @@ await refused('a live account cannot delete its public profile', () =>
   deleteDoc(doc(mine(), 'escort_pros', ME)));
 await allowed('but leaving takes the profile and the application with it', async () => {
   const db = mine();
+  // The tombstone first, then the profile — `AccountDeletionRepository`'s
+  // real order since 25/12/2026. Deleting the profile alone no longer grants
+  // the erasure exception, which is the whole point of `account_erasure.mjs`'s
+  // new cases; this sequence used to be the exploit.
+  await setDoc(doc(db, 'erasures', ME), { at: serverTimestamp() });
   await deleteDoc(doc(db, 'users', ME));
   await deleteDoc(doc(db, 'escort_pros', ME));
   await deleteDoc(doc(db, 'pro_applications', ME));

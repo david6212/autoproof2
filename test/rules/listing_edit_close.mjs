@@ -2,6 +2,13 @@
 // passport in the same batch. Shapes match CarRepository.updateDetails and
 // CarRepository.closeMyListing.
 //
+// Also the odometer evidence (SEC-01): `plateHistorySnapshot` is what the
+// buyer's rollback banner reads, the seller's own document is where it lives,
+// and until 25/12/2026 no rule mentioned it at all — so an honest publish
+// could be followed by one `PATCH` that emptied it and the banner was gone.
+// Remove the `plateHistorySnapshot` clause from the cars update rule and the
+// three `assertFails` cases below go green the wrong way.
+//
 // Run: cd test/rules && npm test
 
 import { readFileSync } from 'node:fs';
@@ -26,6 +33,11 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, 'cars', 'c1'), {
     sellerId: 'seller', status: 'active', price: 98000, km: 92000,
     createdAt: Timestamp.now(), serviceCount: 2, hasDocumentedHistory: false,
+    // This plate's earlier listings, copied on at publish time. It is the only
+    // thing a buyer's rollback check reads (SEC-01).
+    plateHistorySnapshot: [
+      { carId: 'older', km: 180000, price: 70000, sellerType: 'private' },
+    ],
   });
   await setDoc(doc(db, 'vehicles', 'v1'), {
     ownerId: 'seller', serviceCount: 2, isListed: true, activeCarId: 'c1',
@@ -44,6 +56,17 @@ const close = (db) => {
 
 await check('the seller edits price and details', assertSucceeds, () => updateDoc(doc(seller, 'cars', 'c1'), edit));
 await check('nobody else can', assertFails, () => updateDoc(doc(other, 'cars', 'c1'), { price: 1 }));
+await check('the odometer evidence cannot be emptied', assertFails,
+  () => updateDoc(doc(seller, 'cars', 'c1'), { plateHistorySnapshot: [] }));
+await check('nor rewritten to a kinder number', assertFails,
+  () => updateDoc(doc(seller, 'cars', 'c1'), {
+    plateHistorySnapshot: [{ carId: 'older', km: 60000, price: 70000, sellerType: 'private' }],
+  }));
+await check('nor smuggled out beside an honest price edit', assertFails,
+  () => updateDoc(doc(seller, 'cars', 'c1'), { price: 94000, plateHistorySnapshot: [] }));
+await check('and an edit that leaves it alone still goes through', assertSucceeds,
+  () => updateDoc(doc(seller, 'cars', 'c1'), { price: 94000 }));
+
 await check('the seller finds their passports', assertSucceeds,
   () => getDocs(query(collection(seller, 'vehicles'), where('ownerId', '==', 'seller'))));
 await check('nobody else can close it', assertFails, () => close(other));

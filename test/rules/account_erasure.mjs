@@ -92,8 +92,41 @@ const mine = env.authenticatedContext(ME).firestore();
 await refused('a report cannot be withdrawn by a live account', () =>
   deleteDoc(doc(mine, 'places/p1/reports', ME)));
 
-await allowed('1. the profile document goes first', () =>
+// ---- The exception is not self-service (25/12/2026) ----
+//
+// Until this date `isErasingAccount()` keyed on the profile's absence alone,
+// and `users/{uid}` granted `write`, which includes `delete`. So the sequence
+// below — delete the profile, delete an append-only record, write the profile
+// back — went through for any account, at the cost of one document the app
+// itself rewrites on the next sign-in. These five cases are the proof that it
+// no longer does; revert the `hasLeft()` clause in `isErasingAccount()` and
+// the three `refused` ones go green the wrong way.
+await allowed('the profile can still be deleted on its own', () =>
   deleteDoc(doc(mine, 'users', ME)));
+await refused('but that alone does not unlock an append-only record', () =>
+  deleteDoc(doc(mine, 'vehicles/v1/services/s1')));
+await refused('nor the passport behind it', () =>
+  deleteDoc(doc(mine, 'vehicles', 'v1')));
+await allowed('and until the tombstone, the profile comes straight back', () =>
+  setDoc(doc(mine, 'users', ME), { name: 'דוד' }));
+
+await allowed('0. the tombstone, written first and for good', () =>
+  setDoc(doc(mine, 'erasures', ME), { at: serverTimestamp() }));
+await refused('it carries nothing but the moment', () =>
+  setDoc(doc(mine, 'erasures', 'other-uid-2'), { at: serverTimestamp(), why: 'x' }));
+await refused('its date is the server\'s, not the client\'s', () =>
+  setDoc(doc(mine, 'erasures', 'other-uid-3'), { at: NOW }));
+await refused('it cannot be updated', () =>
+  setDoc(doc(mine, 'erasures', ME), { at: serverTimestamp() }));
+await refused('it cannot be deleted', () =>
+  deleteDoc(doc(mine, 'erasures', ME)));
+await refused('and nobody plants one on somebody else', () =>
+  setDoc(doc(mine, 'erasures', OTHER), { at: serverTimestamp() }));
+
+await allowed('1. the profile document goes next', () =>
+  deleteDoc(doc(mine, 'users', ME)));
+await refused('and now it cannot be written back', () =>
+  setDoc(doc(mine, 'users', ME), { name: 'דוד' }));
 await allowed('2. then the people I had blocked', async () => {
   const snap = await getDocs(collection(mine, `users/${ME}/blocked`));
   if (snap.size !== 1) throw new Error('the block was not found');

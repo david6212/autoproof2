@@ -213,12 +213,30 @@ service cloud.firestore {
     // data with them when they leave. Both are right, and the difference
     // between them is exactly whether the account still exists.
     //
-    // It cannot be used to launder a history: reaching this state costs the
-    // attacker their entire account, which is a far higher price than the
-    // record they wanted gone.
+    // Until 25/12/2026 this keyed on the profile document's absence ALONE,
+    // and the comment here claimed that "reaching this state costs the
+    // attacker their entire account". That was false. `users/{uid}` granted
+    // `write`, which in these rules includes `delete`, so any account could
+    // turn the exception on with one request, delete a service record or a
+    // whole passport — its own or, through the paths that only ask the
+    // vehicle's `ownerId`, one it had been handed — and then let
+    // `_ensureUserDoc` write the profile back for nothing on the next
+    // sign-in. The Auth credential was never touched and the uid never
+    // changed. One document, rewritten by the app itself, was the entire
+    // price.
+    //
+    // So the signal is now a tombstone the account cannot remove, and the
+    // profile cannot be created again once it exists. Leaving is one-way for
+    // the uid — which is what the paragraph above always claimed. Nobody is
+    // locked out of the product: a new sign-in is a new uid.
+    function hasLeft(uid) {
+      return exists(/databases/$(database)/documents/erasures/$(uid));
+    }
+
     function isErasingAccount() {
       return isSignedIn()
-             && !exists(/databases/$(database)/documents/users/$(request.auth.uid));
+             && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             && hasLeft(request.auth.uid);
     }
 
     function transferData(claimCode) {
@@ -229,10 +247,37 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/vehicles/$(vehicleId)/documents/$(documentId)).data;
     }
 
+    // ---- Erasure tombstones ----
+    //
+    // One document per uid that has left, holding nothing but the moment it
+    // did. It is what `isErasingAccount()` keys on, so it must be impossible
+    // to take back: create once, never update, never delete, by anybody. The
+    // operator has no branch here either — a tombstone an operator could lift
+    // is a tombstone an operator can be talked into lifting.
+    //
+    // `get` and not `list`: the client checks its own, and nobody enumerates
+    // who has left.
+    match /erasures/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['at'])
+                    && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     // ---- Users (profile + saved cars) ----
     // A user can only read and write their own profile document.
+    //
+    // `write` is split: a profile may be deleted and re-created freely by its
+    // owner in the ordinary case, but NOT once this uid has a tombstone. That
+    // is the whole of the erasure fix — see `isErasingAccount()`.
     match /users/{uid} {
-      allow read, write: if isSignedIn() && request.auth.uid == uid;
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+                    && request.auth.uid == uid
+                    && !hasLeft(uid);
+      allow update, delete: if isSignedIn() && request.auth.uid == uid;
 
       // Saved cars live under the owner and are private to them.
       match /saved/{carId} {
@@ -380,7 +425,29 @@ service cloud.firestore {
                           .hasAny(['govSnapshot', 'govCheckedAt'])
                         || request.resource.data.govCheckedAt == request.time)
                     && (claimsUnchanged(resource.data, request.resource.data)
-                        || claimsMatchThePassport(request.resource.data));
+                        || claimsMatchThePassport(request.resource.data))
+                    // ---- The odometer evidence, frozen ----
+                    // `plateHistorySnapshot` is this plate's earlier listings,
+                    // copied onto the document at publish time. It is the ONLY
+                    // thing a buyer's rollback check reads: the honest records
+                    // live at `plate_history/{plate}/snapshots/*`, and a buyer
+                    // holds no plate to look them up with.
+                    //
+                    // So until 25/12/2026 the evidence that accuses a seller
+                    // was a field the seller could rewrite. The rules named it
+                    // nowhere; `claimsUnchanged` froze three other claims and
+                    // not this one. One REST `PATCH` setting it to `[]` after
+                    // an honest publish and the rollback banner never renders
+                    // again (SEC-01).
+                    //
+                    // Frozen outright rather than re-proved: no client path
+                    // has ever written it after create, so nothing installed
+                    // breaks. What the rules still cannot do is check that it
+                    // was COMPLETE when it was written — that needs a server
+                    // reading `plate_history` at create, as with the registry
+                    // answer above.
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                         .hasAny(['plateHistorySnapshot']);
 
       allow delete: if isSignedIn()
                     && resource.data.sellerId == request.auth.uid;

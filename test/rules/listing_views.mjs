@@ -11,7 +11,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   doc, setDoc, getDoc, getDocs, deleteDoc, writeBatch, increment, Timestamp,
-  collection, collectionGroup, query, where,
+  collection, collectionGroup, query, where, serverTimestamp,
 } from 'firebase/firestore';
 
 const SELLER = 'seller-1';
@@ -133,7 +133,21 @@ await allowed('a leaving account finds its marks and withdraws each', async () =
   await withdraw(buyer, 'live', 'buyer');
 });
 await allowed('and the number went down with it', () => countIs(1));
-await allowed('a leaving seller: the profile first', () => deleteDoc(doc(seller, 'users', SELLER)));
+// Deleting the profile is not leaving (25/12/2026). Until that date these
+// three lines WERE the exploit for the viewer list: a seller who had no
+// intention of going anywhere deleted their own profile document, listed
+// every account that had opened their listing, and signed back in to a
+// profile the app rewrote for free. The marker holds only a uid — but
+// `cars/*/notes` and `places/*/reviews` publish `authorUid` beside a public
+// name, so a uid resolves to a person.
+await allowed('a seller deletes their own profile, as anyone may', () =>
+  deleteDoc(doc(seller, 'users', SELLER)));
+await refused('and still cannot list who looked', () =>
+  getDocs(collection(seller, 'cars', 'live', 'viewers')));
+await refused('nor take the number down', () => deleteDoc(views(seller, 'live')));
+
+await allowed('a leaving seller: the tombstone first', () =>
+  setDoc(doc(seller, 'erasures', SELLER), { at: serverTimestamp() }));
 await refused('the markers before the number', () => deleteDoc(marker(seller, 'live', 'second')));
 await allowed('then the number', () => deleteDoc(views(seller, 'live')));
 await allowed('then the markers', async () => {

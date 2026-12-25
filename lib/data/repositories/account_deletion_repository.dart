@@ -101,15 +101,32 @@ class AccountDeletionRepository {
   /// design. The caller signs the user in again and retries.
   ///
   /// Safe to retry after a failure part-way through: every step deletes what
-  /// it finds, and the erasure exception the rules grant keys on the user
-  /// document being absent, which stays true across a retry.
+  /// it finds, and the two things the erasure exception keys on — the
+  /// tombstone being present and the profile being absent — both stay true
+  /// across a retry. The tombstone is written only if it is not already
+  /// there, because the rules refuse to update one.
   Future<void> deleteEverything() async {
     final user = _auth.currentUser;
     if (user == null) return;
     final uid = user.uid;
 
-    // 1. The profile document, FIRST — it is what tells the rules this is an
-    //    erasure and not an edit. Everything below depends on it being gone.
+    // 0. The tombstone, BEFORE the profile. Together with the profile's
+    //    absence it is what tells the rules this is an erasure and not an
+    //    edit, and it is the half that cannot be taken back: the rules allow
+    //    it to be created once and never updated or deleted, by anybody.
+    //
+    //    Before 25/12/2026 the signal was the profile's absence alone, and
+    //    `users/{uid}` granted `write` — which includes `delete`. Any account
+    //    could therefore switch the exception on with one request, erase a
+    //    service record, and sign back in to a profile the app rewrote for
+    //    free. Append-only was one REST call from being optional.
+    final tombstone = _firestore.collection('erasures').doc(uid);
+    if (!(await tombstone.get()).exists) {
+      await tombstone.set({'at': FieldValue.serverTimestamp()});
+    }
+
+    // 1. The profile document, before everything it owns. Everything below
+    //    depends on it being gone.
     await _firestore.collection('users').doc(uid).delete();
 
     // 2. What lived under the profile.
