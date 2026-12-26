@@ -74,6 +74,15 @@ void main() {
     await db.doc('cars/theirs/stats/views').set({'count': 2});
     await db.doc('cars/theirs/viewers/$me').set({'uid': me});
     await db.doc('cars/theirs/viewers/$other').set({'uid': other});
+    await db.doc('chats/theirs_$me').set({
+      'participants': [me, other], 'buyerId': me, 'sellerId': other,
+      'carId': 'theirs',
+    });
+    await db.doc('cars/theirs/meetings/$me').set({'status': 'agreed'});
+    await db.doc('cars/theirs/meetings/$other').set({'status': 'agreed'});
+    await db.doc('cars/theirs/stats/meetings').set({'count': 2});
+    await db.doc('cars/mine/meetings/$other').set({'status': 'agreed'});
+    await db.doc('cars/mine/stats/meetings').set({'count': 1});
     await db.doc('cars/theirs/journeys/$me').set({'uid': me, 'stage': 2});
 
     // A place with two reviews: mine (5) and theirs (3), and one hidden one
@@ -118,6 +127,16 @@ void main() {
       expect(await exists('cars/theirs/viewers/$other'), isTrue);
       final views = await db.doc('cars/theirs/stats/views').get();
       expect(views.data(), {'count': 1});
+    });
+
+    test('the meeting I set to see their car, and its place in the number',
+        () async {
+      expect(await exists('cars/theirs/meetings/$me'), isFalse);
+      expect(await exists('cars/theirs/meetings/$other'), isTrue);
+      final n = await db.doc('cars/theirs/stats/meetings').get();
+      expect(n.data(), {'count': 1});
+      expect(await exists('cars/mine/meetings/$other'), isFalse);
+      expect(await exists('cars/mine/stats/meetings'), isFalse);
     });
 
     test('my files in Storage — swept after the profile, before the listing',

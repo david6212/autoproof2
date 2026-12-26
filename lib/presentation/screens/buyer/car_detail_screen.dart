@@ -26,6 +26,7 @@ import '../../widgets/common/collapsible_section.dart';
 import '../../widgets/share_listing_button.dart';
 import '../../widgets/buyer_journey_card.dart';
 import '../../widgets/car_notes_section.dart';
+import '../../widgets/meetings_count_card.dart';
 import '../../widgets/car_photo_gallery.dart';
 import '../../widgets/login_required_sheet.dart';
 import '../../widgets/plate_history_card.dart';
@@ -233,6 +234,8 @@ class _ContentState extends ConsumerState<_Content> {
             _StatsRow(car: car),
             const SizedBox(height: 14),
             _SellerCard(car: car),
+            // Beside who is selling: how many people already came this far.
+            MeetingsCountCard(car: car),
 
             // ---- LEVEL 2 · affects price and decision --------------------
             //

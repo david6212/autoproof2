@@ -538,6 +538,144 @@ service cloud.firestore {
         allow delete: if erasingOwnListing() && !exists(viewsPath());
       }
 
+      // ---- Meetings to see the car, agreed in the chat ----
+      //
+      //   meetings/{buyerId}  — one per buyer: when, who proposed, its state.
+      //                         Read by the two of them and nobody else.
+      //   stats/meetings      — how many stand agreed. Public, a bare number.
+      //
+      // They move together. Agreeing takes both people (whoever proposed
+      // cannot accept), and one buyer is one meeting, so one person cannot
+      // raise the number alone. It also cannot be lowered by the person it is
+      // inconvenient for: once the time has passed only the BUYER may say it
+      // did not happen.
+      //
+      // The number is public, so it cannot say whose meeting moved it. A
+      // buyer's own is found by their uid; a seller names the buyer in
+      // `private/lastMeeting`, which only they read. One name per batch, so
+      // two meetings can never move behind one step of the number.
+      function meetingPath(buyerId) {
+        return /databases/$(database)/documents/cars/$(carId)/meetings/$(buyerId);
+      }
+      function meetingsPath() {
+        return /databases/$(database)/documents/cars/$(carId)/stats/meetings;
+      }
+      function pointedBuyer() {
+        return getAfter(/databases/$(database)/documents/cars/$(carId)/private/lastMeeting).data.buyerId;
+      }
+      function meetingsBefore() {
+        return exists(meetingsPath()) ? get(meetingsPath()).data.count : 0;
+      }
+      function movesMeetingsBy(n) {
+        return existsAfter(meetingsPath())
+               && getAfter(meetingsPath()).data.count == meetingsBefore() + n;
+      }
+      // The step of the number and the meeting that justifies it.
+      function agreedNow(buyerId) {
+        return existsAfter(meetingPath(buyerId))
+               && getAfter(meetingPath(buyerId)).data.status == 'agreed'
+               && get(meetingPath(buyerId)).data.status == 'proposed';
+      }
+      function droppedNow(buyerId) {
+        return get(meetingPath(buyerId)).data.status == 'agreed'
+               && (!existsAfter(meetingPath(buyerId))
+                   || getAfter(meetingPath(buyerId)).data.status == 'cancelled');
+      }
+      function movingBuyer() {
+        return carSellerId(carId) == request.auth.uid ? pointedBuyer() : request.auth.uid;
+      }
+
+      match /stats/meetings {
+        function bareMeetings() {
+          return request.resource.data.keys().hasOnly(['count'])
+                 && request.resource.data.count is int;
+        }
+        allow get: if true;
+        allow create: if isSignedIn() && bareMeetings()
+                      && request.resource.data.count == 1
+                      && agreedNow(movingBuyer());
+        allow update: if isSignedIn() && bareMeetings()
+                      && ((request.resource.data.count == resource.data.count + 1
+                           && agreedNow(movingBuyer()))
+                          || (request.resource.data.count == resource.data.count - 1
+                              && droppedNow(movingBuyer())));
+        allow delete: if erasingOwnListing();
+      }
+
+      match /meetings/{buyerId} {
+        function isBuyer() {
+          return isSignedIn() && request.auth.uid == buyerId;
+        }
+        function isTheirSeller() {
+          return isSignedIn() && request.auth.uid != buyerId
+                 && carSellerId(carId) == request.auth.uid;
+        }
+        // A seller's step of the number has to name this very meeting.
+        function named() {
+          return isBuyer() || pointedBuyer() == buyerId;
+        }
+        function shape() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['at', 'status', 'proposedBy', 'by', 'updatedAt'])
+                 && d.at is timestamp
+                 && d.by == request.auth.uid
+                 && d.updatedAt == request.time;
+        }
+        // The two people of a conversation about this car, still talking, and
+        // a car that is still for sale.
+        function canArrange() {
+          return get(/databases/$(database)/documents/cars/$(carId)).data.status == 'active'
+                 && carSellerId(carId) != buyerId
+                 && chatParticipants(carId + '_' + buyerId) == [buyerId, carSellerId(carId)]
+                 && !isBlockedPair([buyerId, carSellerId(carId)]);
+        }
+        function proposes() {
+          let d = request.resource.data;
+          return d.status == 'proposed' && d.proposedBy == request.auth.uid
+                 && d.at > request.time
+                 && d.at < request.time + duration.value(60, 'd')
+                 && canArrange();
+        }
+        function sameMeeting() {
+          return request.resource.data.at == resource.data.at
+                 && request.resource.data.proposedBy == resource.data.proposedBy;
+        }
+
+        allow get: if isBuyer() || isTheirSeller();
+        allow create: if (isBuyer() || isTheirSeller()) && shape() && proposes();
+        allow update: if (isBuyer() || isTheirSeller()) && shape()
+          && (
+            // Another time, instead of one nobody agreed to.
+            (resource.data.status in ['proposed', 'cancelled'] && proposes())
+            // The other side says yes.
+            || (resource.data.status == 'proposed'
+                && request.resource.data.status == 'agreed'
+                && sameMeeting()
+                && resource.data.proposedBy != request.auth.uid
+                && resource.data.at > request.time
+                && canArrange()
+                && named() && movesMeetingsBy(1))
+            // Either side says no to a proposal.
+            || (resource.data.status == 'proposed'
+                && request.resource.data.status == 'cancelled'
+                && sameMeeting())
+            // Or calls off what was agreed: both beforehand, the buyer after.
+            || (resource.data.status == 'agreed'
+                && request.resource.data.status == 'cancelled'
+                && sameMeeting()
+                && (isBuyer() || resource.data.at > request.time)
+                && named() && movesMeetingsBy(-1))
+          );
+        // Erasure. A leaving buyer takes their meeting out of the number, a
+        // leaving seller takes the whole listing.
+        allow list: if erasingOwnListing();
+        allow delete: if erasingOwnListing()
+                      || (isErasingAccount() && isBuyer()
+                          && (resource.data.status != 'agreed'
+                              || !exists(meetingsPath())
+                              || movesMeetingsBy(-1)));
+      }
+
       // A buyer likes a car — the doc is keyed by the buyer's uid.
       match /buyer_likes/{buyerId} {
         allow read: if isSignedIn();

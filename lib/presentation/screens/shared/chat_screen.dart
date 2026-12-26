@@ -21,6 +21,7 @@ import '../../widgets/chat_bubble_widget.dart';
 import '../../widgets/chat_safety.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/meeting_card.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.chatId});
@@ -131,6 +132,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         child: Column(
           children: [
             const _InfoBanner(),
+            if (chat != null && me.isNotEmpty)
+              MeetingCard(chat: chat, me: me, blocked: blocked),
             Expanded(
               child: messagesAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -156,7 +159,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             if (blocked)
               BlockedBar(otherUid: other)
             else
-              _InputBar(controller: _controller, focus: _focus, onSend: _send),
+              _InputBar(
+                controller: _controller,
+                focus: _focus,
+                onSend: _send,
+                leading: chat == null || me.isEmpty || other == me
+                    ? null
+                    : MeetingButton(chat: chat),
+              ),
           ],
         ),
       ),
@@ -460,6 +470,7 @@ class _InputBar extends StatelessWidget {
     required this.controller,
     required this.focus,
     required this.onSend,
+    this.leading,
   });
 
   /// The ceiling `firestore.rules` puts on a message. Past it the write is
@@ -473,6 +484,9 @@ class _InputBar extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focus;
   final VoidCallback onSend;
+
+  /// Before the field: setting a meeting.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -490,6 +504,7 @@ class _InputBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (leading != null) leading!,
           Expanded(
             child: TextField(
               controller: controller,

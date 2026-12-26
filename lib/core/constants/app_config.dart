@@ -126,4 +126,11 @@ class AppConfig {
   /// notes already written stay in Firestore, unseen, and still go with their
   /// author's account.
   static const visitorNotesEnabled = false;
+
+  /// Whether two people in a chat can set a meeting to see the car, and the
+  /// listing says how many were set.
+  ///
+  /// Needs the `meetings` rules deployed, and the privacy policy saying that
+  /// a meeting is stored and its number shown.
+  static const meetingsEnabled = false;
 }

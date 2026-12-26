@@ -183,6 +183,7 @@ class AccountDeletionRepository {
         'private', // the plate
         'stats', // the view counter; the rules want it gone before...
         'viewers', // ...the markers it was counted from
+        'meetings',
         'journeys',
         'buyer_likes',
         'seller_likes',
@@ -225,6 +226,7 @@ class AccountDeletionRepository {
         .where('reporterUid', isEqualTo: uid));
     await _withdrawReviews(uid);
     await _withdrawViews(uid);
+    await _withdrawMeetings(uid);
 
     // A professional's public profile — a display name, an area and a price —
     // and the application behind it, which carries the licence number they
@@ -302,6 +304,42 @@ class AccountDeletionRepository {
         // The listing's seller was erased half-way and took the counter; with
         // no number left to correct, the rules let the marker go alone.
         await marker.reference.delete();
+      }
+    }
+  }
+
+  /// Removes the meetings this account set to see other people's cars, each
+  /// with its step of the public number.
+  ///
+  /// Found through the account's own chats, which stay: a meeting is keyed by
+  /// the buyer and only ever made inside a chat about that car.
+  Future<void> _withdrawMeetings(String uid) async {
+    final chats = await _firestore
+        .collection('chats')
+        .where('participants', arrayContains: uid)
+        .get();
+    for (final chat in chats.docs) {
+      final carId = chat.data()['carId'];
+      if (chat.data()['buyerId'] != uid || carId is! String || carId.isEmpty) {
+        continue;
+      }
+      final listing = _firestore.collection('cars').doc(carId);
+      final ref = listing.collection('meetings').doc(uid);
+      final meeting = await ref.get();
+      if (!meeting.exists) continue;
+      if (meeting.data()?['status'] != 'agreed') {
+        await ref.delete();
+        continue;
+      }
+      final batch = _firestore.batch()
+        ..delete(ref)
+        ..update(listing.collection('stats').doc('meetings'),
+            {'count': FieldValue.increment(-1)});
+      try {
+        await batch.commit();
+      } on FirebaseException {
+        // The seller was erased half-way and took the number with them.
+        await ref.delete();
       }
     }
   }
