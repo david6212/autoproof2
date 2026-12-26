@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,7 +66,6 @@ class NavigateSheet extends StatelessWidget {
   /// Exposed so the 0,0 case can be asserted directly. It is the one failure
   /// here that would not look like a failure: every button would work, every
   /// app would open, and the driver would be sent to the Atlantic.
-  @visibleForTesting
   static ({String destination, bool isCoords}) destinationFor({
     double? lat,
     double? lng,

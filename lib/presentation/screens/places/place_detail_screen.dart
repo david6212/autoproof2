@@ -45,7 +45,10 @@ class PlaceDetailScreen extends ConsumerWidget {
     final placeAsync = ref.watch(placeByIdProvider(placeId));
 
     return Scaffold(
-      appBar: AppBar(leading: BackButton(onPressed: () => popOrHome(context))),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => popOrHome(context)),
+        title: const Text('פרטי המקום'),
+      ),
       body: SafeArea(
         child: placeAsync.when(
           loading: () => const FlowLoading(),
@@ -81,7 +84,6 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reviewsAsync = ref.watch(placeReviewsProvider(place.id));
-    final mine = ref.watch(myPlaceReviewProvider(place.id)).valueOrNull;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -92,28 +94,10 @@ class _Body extends ConsumerWidget {
       ),
       children: [
         _Header(place: place),
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.md),
         _Actions(place: place),
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.xl),
         _UsedHere(place: place),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            icon: Icon(
-              mine == null ? Icons.star_outline_rounded : Icons.edit_outlined,
-              size: 18,
-            ),
-            label: Text(mine == null ? 'כתבו ביקורת' : 'ערכו את הביקורת שלכם'),
-            onPressed: () {
-              if (ref.read(authStateProvider).valueOrNull == null) {
-                showLoginRequired(context, action: 'לכתוב ביקורת');
-                return;
-              }
-              context.push('/place/${place.id}/review');
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpace.lg),
         reviewsAsync.when(
           loading:
               () => const Skeleton(
@@ -134,12 +118,21 @@ class _Body extends ConsumerWidget {
                 myUid: ref.watch(authStateProvider).valueOrNull?.uid,
               ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.md),
         const _Disclaimer(),
         _ReportRow(place: place),
       ],
     );
   }
+}
+
+/// Opens the review form, or says why it cannot.
+void _openReview(BuildContext context, WidgetRef ref, String placeId) {
+  if (ref.read(authStateProvider).valueOrNull == null) {
+    showLoginRequired(context, action: 'לכתוב ביקורת');
+    return;
+  }
+  context.push('/place/$placeId/review');
 }
 
 class _Header extends StatelessWidget {
@@ -150,6 +143,12 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final address = [
+      place.address,
+      place.city,
+    ].map((s) => s.trim()).where((s) => s.isNotEmpty).join(', ');
+    final phone = (place.phone ?? '').trim();
+
     return Container(
       padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
@@ -171,75 +170,101 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.md),
               Expanded(
-                child: Text(
-                  place.name,
-                  style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      place.name,
+                      style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(place.category.label, style: context.text.bodyMuted),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
-          Wrap(
-            spacing: AppSpace.xs + 2,
-            runSpacing: AppSpace.xs,
-            children: [
-              // Where the entry came from. Never optional: a community entry and
-              // an official one are different claims, and the name alone does
-              // not tell them apart.
-              _Chip(
-                text:
-                    place.isCommunity
-                        ? 'נוסף על ידי הקהילה'
-                        : 'רשום במשרד התחבורה',
-                fg: place.isCommunity ? colors.dealerOrange : colors.agentBlue,
-                bg:
-                    place.isCommunity
-                        ? colors.dealerOrangeBg
-                        : colors.agentBlueBg,
-              ),
-              _Chip(
-                text: place.category.label,
-                fg: colors.tealText,
-                bg: colors.tealLight,
-              ),
-            ],
-          ),
-          if (place.address.isNotEmpty || place.city.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              [place.address, place.city].where((s) => s.isNotEmpty).join(', '),
-              style: context.text.bodyMuted,
-            ),
-          ],
-          const SizedBox(height: AppSpace.md),
-          // Below three reviews there is no average, only a count — and an
-          // invitation, because the honest thing to say is that nobody has
-          // rated this yet.
-          if (place.hasEnoughRatings)
-            Row(
+          // Below three reviews there is no average here at all; the reviews
+          // section says how many there are and when a number will appear.
+          if (place.hasEnoughRatings) ...[
+            const SizedBox(height: AppSpace.md),
+            Wrap(
+              spacing: AppSpace.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(place.ratingAvg.toStringAsFixed(1), style: AppText.h2),
-                const SizedBox(width: AppSpace.sm),
                 StarRating(rating: place.ratingAvg, size: 18),
-                const SizedBox(width: AppSpace.sm),
                 Text(
-                  '${place.ratingCount} ביקורות',
+                  'לפי ${place.ratingCount} ביקורות',
                   style: context.text.bodyMuted,
                 ),
               ],
-            )
-          else
-            Text(
-              place.ratingCount == 0
-                  ? 'עדיין אין ביקורות. היו הראשונים לדרג.'
-                  : '${place.ratingCount == 1 ? 'יש ביקורת אחת' : 'יש ${place.ratingCount} ביקורות'}. '
-                      'נציג ממוצע מ-${Place.minRatingsToShow} ומעלה.',
-              style: context.text.bodyMuted,
             ),
+          ],
+          const SizedBox(height: AppSpace.md),
+          if (address.isNotEmpty)
+            _Detail(icon: Icons.place_outlined, text: address),
+          // The number is written out, not only behind the button: a computer
+          // has no dialler, and a number that can be read can still be dialled.
+          _Detail(
+            icon: Icons.call_outlined,
+            text: phone.isEmpty ? 'לא נרשם מספר טלפון' : phone,
+            isNumber: phone.isNotEmpty,
+          ),
+          const SizedBox(height: AppSpace.xs),
+          // Where the entry came from. Never optional: a community entry and
+          // an official one are different claims, and the name alone does
+          // not tell them apart.
+          _Chip(
+            text:
+                place.isCommunity ? 'נוסף על ידי הקהילה' : 'רשום במשרד התחבורה',
+            fg: place.isCommunity ? colors.dealerOrange : colors.agentBlue,
+            bg: place.isCommunity ? colors.dealerOrangeBg : colors.agentBlueBg,
+          ),
         ],
       ),
     );
   }
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail({
+    required this.icon,
+    required this.text,
+    this.isNumber = false,
+  });
+
+  final IconData icon;
+  final String text;
+
+  /// A phone number reads left to right even on a Hebrew page.
+  final bool isNumber;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: context.colors.textMuted),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child:
+              isNumber
+                  ? SelectableText(
+                    text,
+                    textDirection: TextDirection.ltr,
+                    textAlign:
+                        Directionality.of(context) == TextDirection.rtl
+                            ? TextAlign.right
+                            : TextAlign.left,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                  )
+                  : Text(text, style: AppText.body),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Chip extends StatelessWidget {
@@ -278,43 +303,83 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPhone = (place.phone ?? '').trim().isNotEmpty;
+    final phone = (place.phone ?? '').trim();
+    final query = [
+      place.name,
+      place.address,
+      place.city,
+    ].map((p) => p.trim()).where((p) => p.isNotEmpty).join(' ');
 
-    return Row(
+    // Offered even without coordinates, which is most community entries:
+    // `addCommunityPlace` stores 0,0 because the add screen does not capture a
+    // location. NavigateSheet sends the name and the town instead, which is
+    // what a person would have typed anyway — and it refuses to hand 0,0 to a
+    // navigation app, which would confidently drive somebody into the Atlantic.
+    void navigate() => NavigateSheet.show(
+      context,
+      lat: place.lat,
+      lng: place.lng,
+      query: query,
+      label: place.name,
+    );
+    final byName =
+        !NavigateSheet.destinationFor(
+          lat: place.lat,
+          lng: place.lng,
+          query: query,
+        ).isCoords;
+
+    const navigateIcon = Icon(Icons.navigation_outlined, size: 18);
+    final call = FilledButton.icon(
+      icon: const Icon(Icons.call_outlined, size: 18),
+      label: const Text('התקשרו'),
+      onPressed: () => _open(Uri(scheme: 'tel', path: phone)),
+    );
+    final drive = OutlinedButton.icon(
+      icon: navigateIcon,
+      label: const Text('נווטו'),
+      onPressed: navigate,
+    );
+    // Two labels do not fit side by side on a narrow phone with large text.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasPhone)
-          Expanded(
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.call_outlined, size: 18),
-              label: const Text('התקשרו'),
-              onPressed: () => _open(Uri.parse('tel:${place.phone}')),
-            ),
-          ),
-        if (hasPhone) const SizedBox(width: AppSpace.sm),
-        // Offered even without coordinates now, which is most community
-        // entries: `addCommunityPlace` stores 0,0 because the add screen does
-        // not capture a location. NavigateSheet sends the name and the town
-        // instead, which is what a person would have typed anyway — and it
-        // refuses to hand 0,0 to a navigation app, which would confidently
-        // drive somebody into the Atlantic.
-        Expanded(
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.navigation_outlined, size: 18),
+        // One filled button, and it is the call when there is a number: a
+        // garage is rung before it is driven to. Without one, the only thing
+        // left to do is go there.
+        if (phone.isEmpty)
+          FilledButton.icon(
+            icon: navigateIcon,
             label: const Text('נווטו'),
-            onPressed:
-                () => NavigateSheet.show(
-                  context,
-                  lat: place.lat,
-                  lng: place.lng,
-                  query: [
-                    place.name,
-                    place.address,
-                    place.city,
-                  ].where((p) => p.trim().isNotEmpty).join(' '),
-                  label: place.name,
-                ),
+            onPressed: navigate,
+          )
+        else ...[
+          if (largeText) ...[
+            call,
+            const SizedBox(height: AppSpace.sm),
+            drive,
+          ] else
+            Row(
+              children: [
+                Expanded(flex: 3, child: call),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(flex: 2, child: drive),
+              ],
+            ),
+        ],
+        if (byName) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            place.address.trim().isEmpty
+                ? 'לא נרשמה כתובת מדויקת, אז הניווט יחפש לפי השם והעיר. '
+                    'כדאי לוודא את היעד לפני שיוצאים.'
+                : 'הניווט יחפש לפי השם והכתובת. '
+                    'כדאי לוודא את היעד לפני שיוצאים.',
+            style: context.text.caption,
           ),
-        ),
+        ],
       ],
     );
   }
@@ -386,19 +451,18 @@ class _ReportRow extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.md,
         children: [
           if (state != null && state.count > 0)
-            Expanded(
-              child: Text(
-                state.count == 1
-                    ? 'אדם אחד דיווח שהמקום הזה לא קיים'
-                    : '${state.count} אנשים דיווחו שהמקום הזה לא קיים',
-                style: context.text.micro,
-              ),
-            )
-          else
-            const Spacer(),
+            Text(
+              state.count == 1
+                  ? 'אדם אחד דיווח שהמקום הזה לא קיים'
+                  : '${state.count} אנשים דיווחו שהמקום הזה לא קיים',
+              style: context.text.micro,
+            ),
           if (state?.mine == true)
             Text('דיווחת', style: context.text.micro)
           else
@@ -437,41 +501,97 @@ class _UsedHere extends ConsumerWidget {
       if (services == null) continue;
       records.addAll(services.where((s) => s.placeId == place.id));
     }
+    // An entry that was corrected later is the same visit written twice.
+    final replaced = {for (final r in records) r.correctsServiceId};
+    records.removeWhere((r) => replaced.contains(r.id));
     if (records.isEmpty) return const SizedBox.shrink();
 
     records.sort((a, b) => b.date.compareTo(a.date));
+    final paid = records.fold<int>(0, (sum, r) => sum + r.cost);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      padding: const EdgeInsets.only(bottom: AppSpace.xl),
       child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const IconTile(icon: Icons.directions_car_outlined, size: 30),
-                const SizedBox(width: AppSpace.sm),
-                Text(
-                  records.length == 1
-                      ? 'הייתם כאן פעם אחת'
-                      : 'הייתם כאן ${records.length} פעמים',
-                  style: AppText.subtitle,
+                const IconTile(icon: Icons.directions_car_outlined, size: 36),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        records.length == 1
+                            ? 'הייתם כאן פעם אחת'
+                            : 'הייתם כאן ${records.length} פעמים',
+                        style: AppText.title,
+                      ),
+                      Text(
+                        'מתוך הטיפולים שרשמתם. רק אתם רואים את זה.',
+                        style: context.text.caption,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              records.map((r) => r.title).take(4).join(' · '),
-              style: context.text.bodyMuted,
-            ),
+            for (final r in records.take(_shown)) ...[
+              const SizedBox(height: AppSpace.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(r.title, style: AppText.body),
+                        Text(
+                          DateFormatter.format(r.date),
+                          style: context.text.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (r.cost > 0) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    Text(
+                      MoneyFormatter.format(r.cost),
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            if (records.length > 1 && paid > 0) ...[
+              const SizedBox(height: AppSpace.md),
+              Divider(height: 1, color: context.colors.cardBorder),
+              const SizedBox(height: AppSpace.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'סך הכול שרשמתם כאן',
+                      style: context.text.bodyMuted,
+                    ),
+                  ),
+                  Text(MoneyFormatter.format(paid), style: AppText.title),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  /// The latest few. The rest are in the car's own service log.
+  static const _shown = 3;
 }
 
-class _Reviews extends StatelessWidget {
+class _Reviews extends ConsumerWidget {
   const _Reviews({
     required this.place,
     required this.reviews,
@@ -483,36 +603,160 @@ class _Reviews extends StatelessWidget {
   final String? myUid;
 
   @override
-  Widget build(BuildContext context) {
-    if (reviews.isEmpty) {
-      return AppCard(
-        child: Row(
-          children: [
-            const IconTile(icon: Icons.rate_review_outlined, size: 34),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                'אין עדיין ביקורות על המקום הזה.',
-                style: context.text.bodyMuted,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
+  Widget build(BuildContext context, WidgetRef ref) {
     // The reader's own review first, always. Everything else newest first.
     final mine = reviews.where((r) => r.uid == myUid).toList();
     final others = reviews.where((r) => r.uid != myUid).toList();
+    // The operator is sent hidden reviews as well; they count for nobody.
+    final counted = reviews.where((r) => !r.hiddenByOperator).toList();
+
+    // Their review can exist without being in the list, once it was hidden.
+    final wroteOne =
+        mine.isNotEmpty ||
+        ref.watch(myPlaceReviewProvider(place.id)).valueOrNull != null;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Row(
+          children: [
+            const Text('ביקורות', style: AppText.h3),
+            if (counted.isNotEmpty) ...[
+              const SizedBox(width: AppSpace.sm),
+              AppCountBadge(count: counted.length),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpace.md),
+        if (reviews.isEmpty) ...[
+          AppCard(
+            child: Row(
+              children: [
+                const IconTile(icon: Icons.rate_review_outlined, size: 36),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'אין עדיין ביקורות על המקום הזה.',
+                        style: AppText.subtitle,
+                      ),
+                      if (!wroteOne) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'הייתם כאן? היו הראשונים לדרג.',
+                          style: context.text.bodySmMuted,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ] else if (place.hasEnoughRatings &&
+            counted.length >= Place.minRatingsToShow) ...[
+          _Breakdown(reviews: counted),
+          const SizedBox(height: AppSpace.md),
+        ] else if (!place.hasEnoughRatings) ...[
+          Text(
+            'נציג ממוצע מ-${Place.minRatingsToShow} ביקורות ומעלה.',
+            style: context.text.bodySmMuted,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        // Once theirs is in the list, editing it sits on the review itself.
+        if (mine.isEmpty) ...[
+          OutlinedButton.icon(
+            icon: Icon(
+              wroteOne ? Icons.edit_outlined : Icons.star_outline_rounded,
+              size: 18,
+            ),
+            label: Text(wroteOne ? 'ערכו את הביקורת שלכם' : 'כתבו ביקורת'),
+            onPressed: () => _openReview(context, ref, place.id),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         for (final r in mine)
           _ReviewTile(placeId: place.id, review: r, isMine: true),
         for (final r in others)
           _ReviewTile(placeId: place.id, review: r, isMine: false),
       ],
+    );
+  }
+}
+
+/// How the ratings are spread, five stars down to one.
+///
+/// An average alone hides the difference between "everybody said four" and
+/// "half said five and half said two". Shown only where the average is.
+class _Breakdown extends StatelessWidget {
+  const _Breakdown({required this.reviews});
+
+  final List<PlaceReview> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppCard(
+      child: Column(
+        children: [
+          for (var stars = 5; stars >= 1; stars--)
+            _row(
+              context,
+              colors,
+              stars,
+              reviews.where((r) => r.rating == stars).length,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, AppPalette colors, int stars, int count) {
+    final width = MediaQuery.textScalerOf(context).scale(18);
+    return Semantics(
+      container: true,
+      label:
+          count == 1
+              ? 'ביקורת אחת בדירוג $stars מתוך 5'
+              : '$count ביקורות בדירוג $stars מתוך 5',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            SizedBox(
+              width: width,
+              child: Text('$stars', style: context.text.captionBold),
+            ),
+            Icon(Icons.star_rounded, size: 15, color: colors.warnText),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: count / reviews.length,
+                  minHeight: 8,
+                  color: colors.warnText,
+                  backgroundColor: colors.background,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            SizedBox(
+              width: width * 1.4,
+              child: Text(
+                '$count',
+                textAlign: TextAlign.end,
+                style: context.text.caption,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -608,6 +852,15 @@ class _ReviewTile extends ConsumerWidget {
                 style: context.text.micro,
               ),
             ],
+            if (isMine)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('ערכו את הביקורת'),
+                  onPressed: () => _openReview(context, ref, placeId),
+                ),
+              ),
             if (!isMine || isOperator)
               Align(
                 alignment: AlignmentDirectional.centerEnd,
