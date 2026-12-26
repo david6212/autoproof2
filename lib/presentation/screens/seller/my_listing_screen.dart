@@ -11,11 +11,12 @@ import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_text.dart';
 import '../../widgets/car_art.dart';
 import '../../widgets/registry_refresh_card.dart';
+import '../../widgets/action_row.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/service_file_row.dart';
 import '../../widgets/share_listing_button.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../widgets/error_retry.dart';
-import '../../providers/vehicle_provider.dart';
 import '../../widgets/icon_tile.dart';
 import '../../providers/listing_stats_provider.dart';
 import '../../widgets/listing_fields.dart';
@@ -198,13 +199,13 @@ class _Content extends ConsumerWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              _ActionRow(
+              ActionRow(
                 icon: Icons.visibility_outlined,
                 label: 'צפו בעמוד המודעה',
                 onTap: () => context.push('/car/${car.id}'),
               ),
               Divider(height: 1, color: context.colors.cardBorder),
-              _ActionRow(
+              ActionRow(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: 'הצ\'אטים שלי',
                 onTap: () => context.go('/chats'),
@@ -214,7 +215,7 @@ class _Content extends ConsumerWidget {
               // listing rather than only from the garage, because somebody
               // who published the ordinary way has no reason to look in the
               // garage at all.
-              _DocumentServicesButton(car: car),
+              ServiceFileRow(car: car),
             ],
           ),
         ),
@@ -276,56 +277,6 @@ class _LivePill extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// One row of the actions card: tile, label, chevron.
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.busy = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.lg,
-          vertical: AppSpace.md,
-        ),
-        child: Row(
-          children: [
-            IconTile(icon: icon, size: 36),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                label,
-                style: AppText.body.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            busy
-                ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                : Icon(
-                  Icons.chevron_right_rounded,
-                  color: context.colors.textSubtle,
-                ),
-          ],
-        ),
       ),
     );
   }
@@ -602,63 +553,6 @@ class _Empty extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Opens — creating it first if need be — the passport behind this listing.
-///
-/// A seller who published the ordinary way has no passport, so the first tap
-/// makes one for this plate and attaches it. The second tap onward just opens
-/// it. Either way they land on the services tab of a real, append-only
-/// history rather than a free-text box that would carry no weight with a buyer.
-class _DocumentServicesButton extends ConsumerStatefulWidget {
-  const _DocumentServicesButton({required this.car});
-
-  final CarModel car;
-
-  @override
-  ConsumerState<_DocumentServicesButton> createState() =>
-      _DocumentServicesButtonState();
-}
-
-class _DocumentServicesButtonState
-    extends ConsumerState<_DocumentServicesButton> {
-  bool _working = false;
-
-  Future<void> _open() async {
-    setState(() => _working = true);
-    String? vehicleId;
-    try {
-      vehicleId = await ref.read(documentListingProvider)(widget.car);
-    } catch (_) {
-      // Same message as "none": either way there is nothing to open, and the
-      // spinner must not turn forever.
-    }
-    if (!mounted) return;
-    setState(() => _working = false);
-    if (vehicleId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('לא הצלחנו לפתוח את תיק הרכב')),
-      );
-      return;
-    }
-    context.push('/vehicle/$vehicleId');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final documented = widget.car.serviceCount > 0;
-
-    // The nudge under it moved up to [_Content], below the actions card.
-    return _ActionRow(
-      icon: Icons.build_outlined,
-      label:
-          documented
-              ? 'תיק הטיפולים (${widget.car.serviceCount})'
-              : 'תעדו את הטיפולים שעשיתם',
-      busy: _working,
-      onTap: _working ? null : _open,
     );
   }
 }

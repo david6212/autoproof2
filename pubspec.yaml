@@ -2,7 +2,7 @@ name: bonnetcheck
 description: "BonnetCheck — trusted marketplace for buying used cars in Israel."
 publish_to: 'none'
 
-version: 0.9.68+82
+version: 0.9.69+83
 
 environment:
   sdk: ^3.7.2

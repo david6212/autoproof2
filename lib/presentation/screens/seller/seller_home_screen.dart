@@ -12,7 +12,12 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cars_provider.dart';
 import '../../../core/theme/app_text.dart';
 import '../../widgets/car_art.dart';
+import '../../providers/meeting_provider.dart';
+import '../../widgets/action_row.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/listing_gaps_card.dart';
+import '../../widgets/seller_waiting_card.dart';
+import '../../widgets/share_listing_button.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/icon_tile.dart';
@@ -38,7 +43,12 @@ class SellerHomeScreen extends ConsumerWidget {
               style: AppText.h1.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AppSpace.xs),
-            Text('המודעה שלכם ומה שיעזור לה', style: context.text.bodyMuted),
+            Text(
+              listingAsync.valueOrNull == null
+                  ? 'כאן מנהלים את מכירת הרכב'
+                  : 'מה קורה עם המודעה שלכם',
+              style: context.text.bodyMuted,
+            ),
             const SizedBox(height: AppSpace.xl),
             listingAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -54,55 +64,131 @@ class SellerHomeScreen extends ConsumerWidget {
               data:
                   (car) =>
                       car == null
-                          ? const _NoListing()
-                          : _ActiveListingCard(car: car),
-            ),
-            const SizedBox(height: AppSpace.xxl),
-            Text(
-              'טיפים למכירה',
-              style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: AppSpace.md),
-            // One card of rows rather than a stack of grey boxes.
-            //
-            // The wording is advice, not statistics: "מודעות עם תמונות נצפות
-            // פי 3" was a number nobody measured — the app does not count
-            // views — and "כדי לא לאבד קונים" sold the tip on fear.
-            const AppCard(
-              padding: EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Column(
-                children: [
-                  // Advice to do something the app cannot currently do is
-                  // worse than no advice: the seller goes looking for the
-                  // button.
-                  if (AppConfig.storageEnabled)
-                    _Tip(
-                      icon: Icons.photo_camera_outlined,
-                      text:
-                          'העלו לפחות 6 תמונות באור יום — מבחוץ, מבפנים ושל מד הקילומטרים.',
-                    ),
-                  _Tip(
-                    icon: Icons.description_outlined,
-                    text:
-                        'כתבו למה אתם מוכרים ומה טופל לאחרונה — קונים שואלים את זה ראשון.',
-                  ),
-                  _Tip(
-                    icon: Icons.build_outlined,
-                    text:
-                        'תעדו טיפולים וצרפו קבלות — קונה רואה את התיעוד במודעה.',
-                  ),
-                  _Tip(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    text:
-                        'ענו להודעות כשאתם יכולים — שאלה שנענתה היא צעד לפגישה.',
-                    last: true,
-                  ),
-                ],
-              ),
+                          ? const _BeforePublishing()
+                          : _WithListing(car: car),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A seller with a car on the market: who is waiting, the listing, what it
+/// still does not say, and how to meet somebody about it.
+class _WithListing extends StatelessWidget {
+  const _WithListing({required this.car});
+  final CarModel car;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 46),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SellerWaitingCard(carId: car.id),
+        _ActiveListingCard(car: car),
+        const SizedBox(height: AppSpace.md),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: buttons,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('עריכה'),
+                onPressed: () => context.push('/seller/listing/edit'),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: buttons,
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: const Text('שיתוף'),
+                onPressed: () => shareListing(context, car),
+              ),
+            ),
+          ],
+        ),
+        ListingGapsCard(car: car),
+        const _Tips(
+          title: 'כשבאים לראות את הרכב',
+          tips: [
+            if (AppConfig.meetingsEnabled)
+              _Tip(
+                icon: Icons.event_available_outlined,
+                text:
+                    'קבעו את המועד בתוך הצ\'אט. פגישה ששני הצדדים אישרו נספרת במודעה.',
+              ),
+            _Tip(
+              icon: Icons.folder_open_outlined,
+              text: 'הכינו מראש את רישיון הרכב ואת הקבלות על הטיפולים.',
+            ),
+            _Tip(
+              icon: Icons.wb_sunny_outlined,
+              text: 'היפגשו באור יום, במקום ציבורי.',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Nothing on the market: how it goes, and what to have ready.
+class _BeforePublishing extends StatelessWidget {
+  const _BeforePublishing();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _NoListing(),
+        _Tips(
+          title: 'איך זה עובד',
+          tips: [
+            _Tip(
+              icon: Icons.pin_outlined,
+              text: 'מקלידים מספר רכב, והפרטים מגיעים ממרשם הרכב.',
+            ),
+            _Tip(
+              icon: Icons.sell_outlined,
+              text: 'מוסיפים מחיר, קילומטרים וכמה מילים.',
+            ),
+            _Tip(
+              icon: Icons.chat_bubble_outline_rounded,
+              text: 'קונים כותבים לכם בצ\'אט, בלי שהטלפון שלכם מופיע במודעה.',
+            ),
+          ],
+        ),
+        // Advice, not statistics: "מודעות עם תמונות נצפות פי 3" was a number
+        // nobody measured, and selling a tip on fear is not how we talk.
+        _Tips(
+          title: 'כדאי להכין',
+          tips: [
+            // Advice to do something the app cannot currently do is worse
+            // than no advice: the seller goes looking for the button.
+            if (AppConfig.storageEnabled)
+              _Tip(
+                icon: Icons.photo_camera_outlined,
+                text:
+                    'העלו לפחות 6 תמונות באור יום — מבחוץ, מבפנים ושל מד הקילומטרים.',
+              ),
+            _Tip(
+              icon: Icons.description_outlined,
+              text: 'למה אתם מוכרים, ומה טופל לאחרונה.',
+            ),
+            _Tip(
+              icon: Icons.build_outlined,
+              text: 'קבלות על טיפולים. מה שתתעדו יופיע לקונה במודעה.',
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -167,10 +253,16 @@ class _ListingNumbers extends ConsumerWidget {
     }
     final seen = views == 1 ? 'צפייה אחת' : '$views צפיות';
     final wrote = people == 1 ? 'פנייה אחת' : '$people פניות';
+    final met = ref.watch(carMeetingsCountProvider(carId)).valueOrNull ?? 0;
+    final line = [
+      if (counting) seen,
+      wrote,
+      if (met > 0) met == 1 ? 'פגישה אחת' : '$met פגישות',
+    ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Text(
-        counting ? '$seen · $wrote' : wrote,
+        line,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: context.text.caption,
@@ -261,33 +353,49 @@ class _ActiveListingCard extends StatelessWidget {
   }
 }
 
-class _Tip extends StatelessWidget {
-  const _Tip({required this.icon, required this.text, this.last = false});
-  final IconData icon;
-  final String text;
-  final bool last;
+/// Advice under one heading, in one card.
+class _Tips extends StatelessWidget {
+  const _Tips({required this.title, required this.tips});
+  final String title;
+  final List<_Tip> tips;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.lg,
-            vertical: AppSpace.md,
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: AppSpace.md),
+          AppCard(padding: EdgeInsets.zero, child: ActionRows(rows: tips)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tip extends StatelessWidget {
+  const _Tip({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      child: Row(
+        children: [
+          IconTile(icon: icon, size: 36),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(text, style: AppText.bodySm.copyWith(height: 1.4)),
           ),
-          child: Row(
-            children: [
-              IconTile(icon: icon, size: 36),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Text(text, style: AppText.bodySm.copyWith(height: 1.4)),
-              ),
-            ],
-          ),
-        ),
-        if (!last) Divider(height: 1, color: context.colors.cardBorder),
-      ],
+        ],
+      ),
     );
   }
 }
