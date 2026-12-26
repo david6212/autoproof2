@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bonnetcheck/app/theme.dart';
+import 'package:bonnetcheck/core/constants/app_config.dart';
 import 'package:bonnetcheck/core/constants/app_strings.dart';
 import 'package:bonnetcheck/data/models/car_model.dart';
 import 'package:bonnetcheck/data/models/model_spec.dart';
@@ -15,6 +18,7 @@ import 'package:bonnetcheck/presentation/providers/analytics_consent_provider.da
 import 'package:bonnetcheck/presentation/providers/auth_provider.dart';
 import 'package:bonnetcheck/presentation/providers/cars_provider.dart';
 import 'package:bonnetcheck/presentation/screens/buyer/car_detail_screen.dart';
+import 'package:bonnetcheck/presentation/widgets/car_notes_section.dart';
 import 'package:bonnetcheck/presentation/widgets/car_photo_gallery.dart';
 
 /// The listing page (12/2026), built for real with a fake database.
@@ -154,9 +158,19 @@ void main() {
       top(find.text('המוכר מסר שהרכב שלו')),
       top(find.text('מפרט הרכב')),
       top(find.text('היסטוריית רכב רשמית')),
-      top(find.text('ממצאי מבקרים')),
+      top(find.textContaining('מסע הקנייה')),
     ];
     expect(order, [...order]..sort());
+  });
+
+  testWidgets('nobody is asked to report on the car', (t) async {
+    // Switched off on 26/12/2026, on the page and in what the site says.
+    await open(t, car());
+    expect(find.byType(CarNotesSection, skipOffstage: false), findsNothing);
+    expect(find.textContaining('ממצא מבדיקה', skipOffstage: false),
+        findsNothing);
+    final site = File('landing/index.html').readAsStringSync();
+    expect(site.contains('יכול לסמן ממצאים'), AppConfig.visitorNotesEnabled);
   });
 
   testWidgets('ownership is stated once, and the average names its source',

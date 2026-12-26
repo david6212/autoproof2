@@ -8,6 +8,7 @@ import '../../../core/utils/car_compare.dart'
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/constants/app_config.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../data/models/car_model.dart';
 import '../../../app/router.dart';
@@ -280,9 +281,11 @@ class _ContentState extends ConsumerState<_Content> {
                 reason: car.reasonForSelling.trim(),
               ),
             ],
-            const SizedBox(height: 14),
-            // Crowdsourced visitor notes for this listing.
-            CarNotesSection(carId: car.id),
+            // What visitors ticked after seeing the car.
+            if (AppConfig.visitorNotesEnabled) ...[
+              const SizedBox(height: 14),
+              CarNotesSection(carId: car.id),
+            ],
 
             // ---- LEVEL 3 · background, folded away -----------------------
             //

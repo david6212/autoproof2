@@ -109,7 +109,7 @@ class AppConfig {
   /// fails if the two drift.
   static const operatorEmail = 'davidmalede@gmail.com';
 
-  static const appVersion = '0.9.65+79';
+  static const appVersion = '0.9.66+80';
 
   /// Whether a signed-in account's view of a listing is recorded and shown.
   ///
@@ -118,4 +118,12 @@ class AppConfig {
   /// BOTH this and `viewCountingOn()` in firestore.rules, and move
   /// `viewCountingSince` to the day it happens.
   static const viewCountingEnabled = false;
+
+  /// Whether a listing carries what visitors ticked after seeing the car.
+  ///
+  /// Off since 26/12/2026, David's decision: something simpler is being
+  /// thought through instead, people saying they saw the car in person. The
+  /// notes already written stay in Firestore, unseen, and still go with their
+  /// author's account.
+  static const visitorNotesEnabled = false;
 }
