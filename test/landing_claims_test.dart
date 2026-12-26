@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bonnetcheck/core/constants/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The landing page's claims, as audited on 09/12/2026 against the code.
@@ -23,10 +24,18 @@ void main() {
     expect(page, contains('מול הקריאה הרשמית, כשיש כזו'));
   });
 
-  test('visit findings are a closed list, as the FAQ says', () {
+  test('visitors reporting on a car is claimed only while the app has it', () {
+    // Off since 26/12/2026. The seller tile went with it: that report left
+    // the app on 24/08/2026 and the page kept promising it.
     expect(page.contains('הערות עובדתיות'), isFalse);
-    expect(page, contains('סימונים מתוך רשימה סגורה'));
-    expect(page, contains('אין שדה טקסט חופשי'));
+    expect(page.contains('מי המוכר שפגשו'), isFalse);
+    expect(page, contains('היסטוריית פרסום'));
+    const on = AppConfig.visitorNotesEnabled;
+    expect(page.contains('סימונים מתוך רשימה סגורה'), on);
+    expect(page.contains('אין שדה טקסט חופשי'), on);
+    expect(page.contains('קונים שכבר היו לראות'), on);
+    expect(page.contains('קונים שכבר ראו'), on);
+    expect(page.contains('אי אפשר להוסיף הערות או תגובות למודעה'), !on);
   });
 
   test('the page does not say the marketplace is open while asking sellers to wait', () {
