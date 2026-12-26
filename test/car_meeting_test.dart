@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bonnetcheck/app/theme.dart';
+import 'package:bonnetcheck/core/constants/app_config.dart';
+import 'package:bonnetcheck/core/constants/legal_docs.dart';
 import 'package:bonnetcheck/core/utils/meeting_dates.dart';
 import 'package:bonnetcheck/data/models/car_meeting.dart';
 import 'package:bonnetcheck/data/models/car_model.dart';
@@ -297,6 +299,16 @@ void main() {
       await listing(t, car(), on: false);
       expect(nothing, findsNothing);
     });
+  });
+
+  test('while it is on, the privacy policy says a meeting is stored', () {
+    final policy = LegalDocs.byId(LegalDocs.privacy)!
+        .sections
+        .expand((s) => s.paragraphs);
+    expect(policy, contains(startsWith('בקביעת פגישה בצ\'אט:')));
+    expect(policy,
+        contains(allOf(contains('כמה אנשים קבעו'), contains('בלי שמות'))));
+    expect(AppConfig.meetingsEnabled, isTrue);
   });
 
   test('a document this version cannot read is no meeting', () {

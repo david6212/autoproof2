@@ -109,7 +109,7 @@ class AppConfig {
   /// fails if the two drift.
   static const operatorEmail = 'davidmalede@gmail.com';
 
-  static const appVersion = '0.9.66+80';
+  static const appVersion = '0.9.67+81';
 
   /// Whether a signed-in account's view of a listing is recorded and shown.
   ///
@@ -130,7 +130,8 @@ class AppConfig {
   /// Whether two people in a chat can set a meeting to see the car, and the
   /// listing says how many were set.
   ///
-  /// Needs the `meetings` rules deployed, and the privacy policy saying that
-  /// a meeting is stored and its number shown.
-  static const meetingsEnabled = false;
+  /// On since 26/12/2026, David's decision, with the `meetings` rules deployed
+  /// and the privacy policy saying that a meeting is stored and its number
+  /// shown.
+  static const meetingsEnabled = true;
 }
