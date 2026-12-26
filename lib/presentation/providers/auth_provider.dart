@@ -105,8 +105,13 @@ class PhoneAuthController extends Notifier<PhoneAuthState> {
           await _repo.signInWithCredential(credential);
           state = state.copyWith(
               loading: false, step: PhoneAuthStep.verified);
-        } catch (_) {
-          // Fall through — user can still type the code manually.
+        } catch (e) {
+          // Fall through — user can still type the code manually, unless this
+          // sign-in was the end of a deletion.
+          final leaving = leavingMessage(e);
+          if (leaving != null) {
+            state = state.copyWith(loading: false, error: leaving);
+          }
         }
       },
       onFailed: (message) {
@@ -130,8 +135,10 @@ class PhoneAuthController extends Notifier<PhoneAuthState> {
           ? 'הקוד שגוי. בדקו את הספרות ונסו שוב.'
           : 'האימות נכשל. נסו שוב.';
       state = state.copyWith(loading: false, error: msg);
-    } catch (_) {
-      state = state.copyWith(loading: false, error: 'האימות נכשל. נסו שוב.');
+    } catch (e) {
+      state = state.copyWith(
+          loading: false,
+          error: leavingMessage(e) ?? 'האימות נכשל. נסו שוב.');
     }
   }
 

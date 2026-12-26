@@ -39,11 +39,11 @@ import 'storage_repository.dart';
 /// Service records are append-only — `allow delete: if false` — so a seller
 /// cannot erase an inconvenient service while a buyer is reading the history.
 /// The right to erasure says a person may take their data with them. Both are
-/// right, and the only thing that separates them is whether the account still
-/// exists. So `users/{uid}` is deleted first, and the rules grant the erasure
-/// exception on `!exists(users/{uid})` — see `isErasingAccount()` in
-/// `firestore.rules`. Nobody launders a service history this way: it costs
-/// them the entire account, which is a far higher price than the record.
+/// right, and what separates them is whether the person is leaving. So a
+/// tombstone nobody can take back is written, `users/{uid}` is deleted next,
+/// and the rules grant the erasure exception on the two together — see
+/// `isErasingAccount()` in `firestore.rules`. Nobody launders a service
+/// history this way: it costs them the entire account.
 ///
 /// The Firebase Auth user still goes **last**. Once it is gone there is no
 /// `request.auth.uid`, and every rule in this app is written around that uid;
@@ -98,7 +98,8 @@ class AccountDeletionRepository {
   ///
   /// Throws [AccountDeletionNeedsRecentLogin] when Firebase refuses because
   /// the sign-in is old — which it does for a destructive operation, by
-  /// design. The caller signs the user in again and retries.
+  /// design. The person signs in again, and [AuthRepository] finishes the
+  /// rest on that sign-in: the tombstone tells it to.
   ///
   /// Safe to retry after a failure part-way through: every step deletes what
   /// it finds, and the two things the erasure exception keys on — the

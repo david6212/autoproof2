@@ -20,7 +20,7 @@ import {
   assertFails,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, setDoc, deleteDoc, getDocs, writeBatch, collection, collectionGroup, query, where,
+  doc, setDoc, getDoc, deleteDoc, getDocs, writeBatch, collection, collectionGroup, query, where,
   Timestamp, serverTimestamp,
 } from 'firebase/firestore';
 
@@ -162,6 +162,38 @@ await allowed('5. my review, with its rating taken out', async () => {
     b.update(d.ref.parent.parent, { ratingCount: 1, ratingSum: 3, ratingAvg: 3 });
     await b.commit();
   }
+});
+
+// ------------------------------------------- the second visit --------------
+//
+// Firebase refuses to delete a credential on an old sign-in, so the ordinary
+// deletion ends on a second one, which runs the whole sweep again over an
+// account that is already empty. One refusal here and the credential stays
+// for good.
+await allowed('again: the tombstone is seen, and not written twice', async () => {
+  if (!(await getDoc(doc(mine, 'erasures', ME))).exists()) throw new Error('no tombstone');
+});
+await allowed('again: a profile that is not there', () => deleteDoc(doc(mine, 'users', ME)));
+await allowed('again: nothing left under it', async () => {
+  for (const sub of ['saved', 'past_vehicles', 'blocked']) {
+    await getDocs(collection(mine, `users/${ME}/${sub}`));
+  }
+});
+await allowed('again: no passports and no listings', async () => {
+  await getDocs(query(collection(mine, 'vehicles'), where('ownerId', '==', ME)));
+  await getDocs(query(collection(mine, 'cars'), where('sellerId', '==', ME)));
+});
+await allowed('again: nothing on other people\'s things', async () => {
+  for (const [group, field] of [['notes', 'authorUid'], ['buyer_likes', 'uid'],
+    ['journeys', 'uid'], ['prices', 'uid'], ['reports', 'reporterUid'],
+    ['reviews', 'authorUid'], ['viewers', 'uid']]) {
+    const left = await getDocs(query(collectionGroup(mine, group), where(field, '==', ME)));
+    if (group !== 'prices' && group !== 'viewers' && !left.empty) throw new Error(`${group} remain`);
+  }
+});
+await allowed('again: a professional profile that never was', async () => {
+  await deleteDoc(doc(mine, 'escort_pros', ME));
+  await deleteDoc(doc(mine, 'pro_applications', ME));
 });
 
 // ------------------------------------------- what it may NOT reach -----------

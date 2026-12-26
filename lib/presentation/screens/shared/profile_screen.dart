@@ -493,8 +493,8 @@ class _DeletionDialogState extends ConsumerState<_DeletionDialog> {
               'המחיקה לא הושלמה, וייתכן שחלק מהמידע כבר נמחק. בדקו את '
               'החיבור לרשת ונסו שוב.'),
           _Deletion.needsSignIn => const Text(
-              'המידע נמחק. נשאר צעד אחד: כדי למחוק את החשבון עצמו צריך '
-              'להתחבר שוב, ואז ללחוץ שוב על מחיקה.'),
+              'המידע נמחק. נשאר צעד אחד: התחברו שוב, והחשבון עצמו יימחק '
+              'מיד, בלי ללחוץ שוב על מחיקה.'),
         },
         actions: switch (_state) {
           _Deletion.asking => [

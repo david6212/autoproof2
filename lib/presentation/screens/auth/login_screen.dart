@@ -9,6 +9,7 @@ import '../../../core/constants/app_config.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/constants/legal_info.dart';
 import '../../../core/utils/phone_formatter.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/seller_verification_provider.dart';
@@ -75,12 +76,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(_socialError(e.code))));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _socialLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('ההתחברות נכשלה. נסו שוב.')));
+      final leaving = leavingMessage(e);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(leaving ?? 'ההתחברות נכשלה. נסו שוב.'),
+        // The end of a deletion is worth more than four seconds.
+        duration: Duration(seconds: leaving == null ? 4 : 12),
+      ));
     }
   }
 
