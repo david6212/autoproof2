@@ -40,13 +40,15 @@ void main() {
     expect(src, contains("context.go(seen ? '/home' : '/onboarding')"));
   });
 
-  test('both exits from the slides mark them seen', () async {
-    // Finishing and skipping alike. A skip that did not mark would bring the
+  test('every exit from the slides marks them seen', () async {
+    // Finishing, skipping and signing in alike. A skip that did not mark would bring the
     // slides back on the next launch for the person who most clearly said
     // they did not want them.
     final src = File('lib/presentation/screens/auth/onboarding_screen.dart')
         .readAsStringSync();
-    expect('OnboardingSeen.mark()'.allMatches(src).length, 2);
+    expect('OnboardingSeen.mark()'.allMatches(src).length, 3);
+    expect('context.go('.allMatches(src).length, 3,
+        reason: 'an exit was added without marking the slides seen');
   });
 
   test('skipping goes to the marketplace, not to the login wall', () async {

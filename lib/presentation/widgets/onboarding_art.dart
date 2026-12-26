@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_palette.dart';
+import 'plate_scan_button.dart';
 
 /// The pictures on the three opening screens.
 ///
@@ -35,13 +36,19 @@ class OnboardingArt extends StatelessWidget {
       // somebody running Android's largest text size overflows by far more
       // than five pixels. Shrinking to fit answers every size at once, and
       // costs nothing at the default one, where nothing is scaled.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: switch (index) {
-          0 => const _PlateLookup(),
-          1 => const _Mismatch(),
-          _ => const _Passport(),
-        },
+      //
+      // The figures inside sit in boxes of a fixed width, so they are drawn at
+      // one size whatever the text setting. It is a picture: the words that
+      // have to grow are the heading and the paragraph under it.
+      child: MediaQuery.withNoTextScaling(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: switch (index) {
+            0 => const _PlateLookup(),
+            1 => const _Mismatch(),
+            _ => const _Passport(),
+          },
+        ),
       ),
     );
   }
@@ -60,27 +67,16 @@ class _PlateLookup extends StatelessWidget {
         // The yellow is the plate's own, not a palette colour: an Israeli
         // plate is recognisable before a single digit is read, and that
         // recognition is the whole point of drawing one.
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF2C438),
-            borderRadius: BorderRadius.circular(AppRadius.xs + 2),
-            border: Border.all(color: const Color(0xFF2B2B2B), width: 2),
-          ),
-          child: const Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              '12-345-67',
-              style: TextStyle(
-                color: Color(0xFF1A1A1A),
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                height: 1,
+        PlateScanButton.supported
+            // In a camera's frame, where the app can read it with one.
+            ? CustomPaint(
+              foregroundPainter: _FramePainter(colors.tealFill),
+              child: const Padding(
+                padding: EdgeInsets.all(11),
+                child: _Plate(),
               ),
-            ),
-          ),
-        ),
+            )
+            : const _Plate(),
         const SizedBox(height: AppSpace.md),
         Icon(Icons.keyboard_double_arrow_down_rounded,
             size: 22, color: colors.teal),
@@ -114,6 +110,68 @@ class _PlateLookup extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Plate extends StatelessWidget {
+  const _Plate();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF2C438),
+            borderRadius: BorderRadius.circular(AppRadius.xs + 2),
+            border: Border.all(color: const Color(0xFF2B2B2B), width: 2),
+          ),
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              '12-345-67',
+              style: TextStyle(
+                color: Color(0xFF1A1A1A),
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                height: 1,
+              ),
+            ),
+          ),
+        );
+  }
+}
+
+/// The four corners of a viewfinder.
+class _FramePainter extends CustomPainter {
+  const _FramePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const arm = 14.0;
+    final pen =
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 3;
+    for (final (x, dx) in [(0.0, arm), (size.width, -arm)]) {
+      for (final (y, dy) in [(0.0, arm), (size.height, -arm)]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x + dx, y)
+            ..lineTo(x, y)
+            ..lineTo(x, y + dy),
+          pen,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.color != color;
 }
 
 /// Slide 2 — the odometer finding, which is the app's signature check.

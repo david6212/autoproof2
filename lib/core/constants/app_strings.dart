@@ -28,25 +28,32 @@ class AppStrings {
   // The order is the actual ladder now: look up any car, see what does not
   // add up, keep a record of your own. Chat lost its slide — every
   // classifieds app has one, and it was never the reason to install this.
-  static const onboard1Title = 'כל רכב בישראל, מול משרד התחבורה';
+  static const onboard1Title = 'בדקו רכב מול משרד התחבורה';
   static const onboard1Body =
-      'מספר רישוי אחד — וק"מ בטסט האחרון, ריקולים פתוחים, שינוי '
-      'מבנה וירידה מהכביש. בלי הרשמה.';
-  static const onboard2Title = 'מה שלא מסתדר — למעלה';
+      'מקלידים מספר רישוי ורואים ק"מ בטסט האחרון, ריקולים פתוחים ועוד. '
+      'בלי הרשמה.';
+
+  /// The same slide where the camera reader exists (Android).
+  static const onboard1BodyScan =
+      'סורקים את הלוחית במצלמה או מקלידים את המספר, ורואים ק"מ בטסט '
+      'האחרון, ריקולים פתוחים ועוד. בלי הרשמה.';
+  static const onboard2Title = 'מה שלא מסתדר מופיע ראשון';
   static const onboard2Body =
-      'אם המודעה מציינת פחות ק"מ ממה שנרשם בטסט האחרון, '
-      'תראו את זה ראשון — עם המספר והתאריך.';
-  static const onboard3Title = 'לרכב שלכם יש תיק';
+      'במודעה כתוב פחות ק"מ ממה שנרשם בטסט האחרון? '
+      'תראו את זה בראש העמוד, עם המספר והתאריך.';
+  static const onboard3Title = 'התיק של הרכב שלכם';
   // The permanence clause came out on David's instruction: he wants room to
   // fix a mistake, and a promise about how the storage behaves is not what
   // sells this screen anyway. What the records ARE is unchanged — the security
   // rules still refuse update and delete, and a mistake is fixed by adding a
   // correction that leaves the original visible.
   static const onboard3Body =
-      'כל טיפול שתתעדו נשמר עם התאריך, הקילומטראז\' והמוסך. '
-      'ביום שתמכרו, זה מה שיש לכם להראות.';
+      'כל טיפול עם התאריך, הק"מ והמוסך, ותזכורות לטסט ולביטוח. '
+      'ביום שתמכרו, יהיה לכם מה להראות.';
   static const continueBtn = 'המשיכו';
   static const skip = 'דלגו';
+  static const onboardStart = 'התחילו';
+  static const onboardHaveAccount = 'כבר יש לי חשבון';
 
   // Login
   static const sendCode = 'שלחו קוד אימות';

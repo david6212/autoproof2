@@ -13,6 +13,7 @@ import 'package:bonnetcheck/core/constants/app_strings.dart';
 void main() {
   final slides = [
     (AppStrings.onboard1Title, AppStrings.onboard1Body),
+    (AppStrings.onboard1Title, AppStrings.onboard1BodyScan),
     (AppStrings.onboard2Title, AppStrings.onboard2Body),
     (AppStrings.onboard3Title, AppStrings.onboard3Body),
   ];
@@ -33,6 +34,7 @@ void main() {
     // used to be four words on the middle slide.
     expect(AppStrings.onboard1Title, contains('משרד התחבורה'));
     expect(AppStrings.onboard1Body, contains('בלי הרשמה'));
+    expect(AppStrings.onboard1BodyScan, contains('בלי הרשמה'));
   });
 
   test('every capability named is one the app actually has', () {

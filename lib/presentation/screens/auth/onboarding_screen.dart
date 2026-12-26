@@ -6,6 +6,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../providers/onboarding_seen_provider.dart';
 import '../../widgets/car_art.dart';
 import '../../widgets/onboarding_art.dart';
+import '../../widgets/plate_scan_button.dart';
 import '../../widgets/primary_button_widget.dart';
 import '../../../core/theme/app_text.dart';
 
@@ -27,18 +28,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _page = 0;
 
   // The picture for each is [OnboardingArt], drawn from the slide's index.
-  static const _slides = [
-    _Slide(AppStrings.onboard1Title, AppStrings.onboard1Body),
-    _Slide(AppStrings.onboard2Title, AppStrings.onboard2Body),
-    _Slide(AppStrings.onboard3Title, AppStrings.onboard3Body),
+  static final _slides = [
+    _Slide(
+      AppStrings.onboard1Title,
+      // The camera is offered only where the reader exists.
+      PlateScanButton.supported
+          ? AppStrings.onboard1BodyScan
+          : AppStrings.onboard1Body,
+    ),
+    const _Slide(AppStrings.onboard2Title, AppStrings.onboard2Body),
+    const _Slide(AppStrings.onboard3Title, AppStrings.onboard3Body),
   ];
 
   bool get _isLast => _page == _slides.length - 1;
 
   void _next() {
     if (_isLast) {
+      // Into the app, not to a sign-in form: the first slide has just said
+      // that checking a car needs no account.
       OnboardingSeen.mark();
-      context.go('/login');
+      context.go('/home');
     } else {
       _controller.nextPage(
         duration: const Duration(milliseconds: 300),
@@ -60,19 +69,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           children: [
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                // Skipping goes to the marketplace, not to the login wall.
-                // Someone who taps "דלג" has said they want to look around,
-                // and answering that with a sign-in form is answering a
-                // different question.
-                onPressed: () {
-                  OnboardingSeen.mark();
-                  context.go('/home');
-                },
-                child: Text(
-                  AppStrings.skip,
-                  style: TextStyle(color: context.colors.textMuted),
+              alignment: AlignmentDirectional.centerEnd,
+              // On the last slide there is nothing left to skip. The space
+              // stays, so the page does not jump.
+              child: Visibility(
+                visible: !_isLast,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: TextButton(
+                  // Skipping goes to the marketplace, not to the login wall.
+                  // Someone who taps "דלגו" has said they want to look around,
+                  // and answering that with a sign-in form is answering a
+                  // different question.
+                  onPressed: () {
+                    OnboardingSeen.mark();
+                    context.go('/home');
+                  },
+                  child: Text(
+                    AppStrings.skip,
+                    style: TextStyle(color: context.colors.textMuted),
+                  ),
                 ),
               ),
             ),
@@ -116,7 +133,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ),
                                 shape: BoxShape.circle,
                               ),
-                              child: OnboardingArt(index: i),
+                              // A made-up plate and made-up figures: nothing to
+                              // read out.
+                              child: ExcludeSemantics(
+                                child: OnboardingArt(index: i),
+                              ),
                             ),
                             const SizedBox(height: 32),
                             Text(
@@ -131,6 +152,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 16,
+                                height: 1.45,
                                 color: context.colors.textMuted,
                               ),
                             ),
@@ -142,43 +164,56 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 },
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_slides.length, (i) {
-                final active = i == _page;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: active ? 22 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color:
-                        active
-                            ? context.colors.tealFill
-                            : context.colors.cardBorder,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                );
-              }),
-            ),
-            // Sets expectations before the user ever sees a listing: what the
-            // app is a source of, and what it is not evidence of.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Text(
-                AppStrings.entryDisclaimer,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.4,
-                  color: context.colors.textSubtle,
-                ),
+            Semantics(
+              label: 'עמוד ${_page + 1} מתוך ${_slides.length}',
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_slides.length, (i) {
+                  final active = i == _page;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: active ? 22 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color:
+                          active
+                              ? context.colors.tealFill
+                              : context.colors.cardBorder,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  );
+                }),
               ),
             ),
+            // Above the button, never under it, and always the same height:
+            // what is said here changes from slide to slide, and neither the
+            // button nor the picture may move because of it.
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Visibility(
+                  visible: _page == 0,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: _disclaimer(context),
+                ),
+                if (_isLast)
+                  TextButton(
+                    onPressed: () {
+                      OnboardingSeen.mark();
+                      context.go('/login');
+                    },
+                    child: const Text(AppStrings.onboardHaveAccount),
+                  ),
+              ],
+            ),
             Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               child: PrimaryButton(
-                label: AppStrings.continueBtn,
+                label:
+                    _isLast ? AppStrings.onboardStart : AppStrings.continueBtn,
                 onPressed: _next,
               ),
             ),
@@ -187,4 +222,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
+
+  /// Sets expectations before the user ever sees a listing: what the app is a
+  /// source of, and what it is not evidence of. On the first slide, which is
+  /// the one everybody meets, including whoever skips.
+  Widget _disclaimer(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+    // Large text on a short phone: it scrolls inside a share of the screen
+    // instead of pushing the button off it.
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.25,
+      ),
+      child: SingleChildScrollView(
+        child: Text(
+          AppStrings.entryDisclaimer,
+          textAlign: TextAlign.center,
+          style: context.text.caption.copyWith(height: 1.4),
+        ),
+      ),
+    ),
+  );
 }
