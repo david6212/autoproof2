@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bonnetcheck/app/theme.dart';
+import 'package:bonnetcheck/core/constants/legal_docs.dart';
 import 'package:bonnetcheck/core/utils/plate_reader.dart';
 import 'package:bonnetcheck/data/models/gov_data_model.dart';
 import 'package:bonnetcheck/presentation/providers/gov_api_provider.dart';
@@ -218,6 +219,22 @@ void main() {
     await t.pumpAndSettle();
     expect(asked.last, '7654321');
     expect(find.textContaining('נקרא מהמצלמה'), findsNothing);
+  });
+
+  test('the privacy policy says what the camera is for and who hears of it', () {
+    // Google's terms for the component ask for this, and the scanner's own
+    // screen already says it. The two must not drift apart.
+    final policy = LegalDocs.byId(LegalDocs.privacy)!
+        .sections
+        .expand((s) => s.paragraphs)
+        .firstWhere((p) => p.startsWith('מצלמה:'));
+    for (final said in ['נקראת בטלפון', 'לא את התמונה', 'Google']) {
+      expect(policy, contains(said));
+      expect(PlateScanView.privacyLine, contains(said));
+    }
+    expect(policy, contains('אינה נשלחת ואינה נשמרת אצלנו'));
+    expect(policy, contains('ML Kit'));
+    expect(policy, contains('מזהה התקנה'));
   });
 
   test('refusing the camera is not answered by asking again', () {
