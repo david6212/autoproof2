@@ -5,6 +5,7 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../providers/onboarding_seen_provider.dart';
 import '../../widgets/car_art.dart';
+import '../../widgets/consent_note.dart';
 import '../../widgets/onboarding_art.dart';
 import '../../widgets/plate_scan_button.dart';
 import '../../widgets/primary_button_widget.dart';
@@ -192,21 +193,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Stack(
               alignment: Alignment.center,
               children: [
-                Visibility(
-                  visible: _page == 0,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: _disclaimer(context),
-                ),
-                if (_isLast)
-                  TextButton(
-                    onPressed: () {
-                      OnboardingSeen.mark();
-                      context.go('/login');
-                    },
-                    child: const Text(AppStrings.onboardHaveAccount),
+                _slot(_page == 0, _disclaimer(context)),
+                _slot(
+                  _isLast,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          OnboardingSeen.mark();
+                          context.go('/login');
+                        },
+                        child: const Text(AppStrings.onboardHaveAccount),
+                      ),
+                      // Starting from here enters the app without passing the
+                      // sign-in screen, where this line used to be met.
+                      const ConsentNote(),
+                    ],
                   ),
+                ),
               ],
             ),
             Padding(
@@ -222,6 +227,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
+
+  /// Hidden but still measured, so the slot is as tall on every slide.
+  Widget _slot(bool visible, Widget child) => Visibility(
+    visible: visible,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: child,
+  );
 
   /// Sets expectations before the user ever sees a listing: what the app is a
   /// source of, and what it is not evidence of. On the first slide, which is

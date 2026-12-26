@@ -14,6 +14,7 @@ import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/seller_verification_provider.dart';
 import '../../providers/vehicle_draft_provider.dart';
+import '../../widgets/consent_note.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/primary_button_widget.dart';
@@ -336,7 +337,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // line pointing at nothing is worse than no line.
                       if (LegalInfo.isPublished) ...[
                         const SizedBox(height: 4),
-                        const _ConsentNote(),
+                        const ConsentNote(),
                       ],
                     ],
                   ],
@@ -346,39 +347,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Consent line under the sign-in options. Deliberately one plain button
-/// rather than inline tappable spans: `TextSpan` needs a `TapGestureRecognizer`
-/// per link, which has to be disposed, and this screen rebuilds on every
-/// keystroke in the phone field.
-class _ConsentNote extends StatelessWidget {
-  const _ConsentNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          'בהתחברות או בגלישה אתם מאשרים את',
-          textAlign: TextAlign.center,
-          style: context.text.micro,
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () => context.push('/legal'),
-          child: Text(
-            'תנאי השימוש ומדיניות הפרטיות',
-            style: TextStyle(fontSize: 11.5, color: context.colors.tealText2),
-          ),
-        ),
-      ],
     );
   }
 }

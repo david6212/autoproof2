@@ -34,6 +34,7 @@ Future<void> openIntro(
             builder: (_, __) => const OnboardingScreen(),
           ),
           GoRoute(path: '/home', builder: (_, __) => stub('HOME')),
+          GoRoute(path: '/legal', builder: (_, __) => stub('LEGAL')),
           GoRoute(path: '/login', builder: (_, __) => stub('LOGIN')),
         ],
       ),
@@ -71,7 +72,10 @@ void main() {
 
   testWidgets('somebody with an account can go straight to it', (t) async {
     await openIntro(t);
-    expect(find.text(AppStrings.onboardHaveAccount), findsNothing);
+    expect(
+      find.text(AppStrings.onboardHaveAccount).hitTestable(),
+      findsNothing,
+    );
     await nextSlide(t);
     await nextSlide(t);
     await t.tap(find.text(AppStrings.onboardHaveAccount));
@@ -86,6 +90,17 @@ void main() {
     await t.tap(find.text(AppStrings.skip));
     await t.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
+  });
+
+  testWidgets('starting from here says what browsing agrees to', (t) async {
+    // The line lives on the sign-in screen, which this path no longer meets.
+    await openIntro(t);
+    await nextSlide(t);
+    await nextSlide(t);
+    expect(find.textContaining('אתם מאשרים את').hitTestable(), findsOneWidget);
+    await t.tap(find.text('תנאי השימוש ומדיניות הפרטיות'));
+    await t.pumpAndSettle();
+    expect(find.text('LEGAL'), findsOneWidget);
   });
 
   testWidgets('the button stays where the thumb is', (t) async {
