@@ -20,6 +20,7 @@ import 'package:bonnetcheck/presentation/providers/cars_provider.dart';
 import 'package:bonnetcheck/presentation/screens/buyer/car_detail_screen.dart';
 import 'package:bonnetcheck/presentation/widgets/car_notes_section.dart';
 import 'package:bonnetcheck/presentation/widgets/car_photo_gallery.dart';
+import 'package:bonnetcheck/presentation/widgets/seller_type_badge.dart';
 
 /// The listing page (12/2026), built for real with a fake database.
 class _User extends Fake implements User {
@@ -37,6 +38,8 @@ void main() {
     int? year,
     int km = 50000,
     String ownership = 'פרטי',
+    Map<String, dynamic>? gov,
+    List<Map<String, dynamic>>? past,
   }) =>
       CarModel(
         id: 'c1',
@@ -59,6 +62,9 @@ void main() {
         fuel: 'בנזין',
         color: 'אפור',
         isDemo: demo,
+        govSnapshot: gov,
+        govCheckedAt: gov == null ? null : DateTime(2026, 12, 20),
+        plateHistorySnapshot: past,
         spec: const ModelSpec(seats: 5, automatic: true, engineCc: 1998),
       );
 
@@ -147,7 +153,7 @@ void main() {
     });
   });
 
-  testWidgets('photo, then facts, then seller, then the official history',
+  testWidgets('photo and facts, then what is known, then the seller, then the spec',
       (t) async {
     await open(t, car());
     double top(Finder f) => t.getTopLeft(f).dy;
@@ -155,9 +161,12 @@ void main() {
       top(find.text('98,000 ₪')),
       top(find.byType(CarPhotoGallery)),
       top(find.text('רמת גן')),
-      top(find.text('המוכר מסר שהרכב שלו')),
-      top(find.text('מפרט הרכב')),
+      top(find.text('מה ידוע על הרכב')),
       top(find.text('היסטוריית רכב רשמית')),
+      top(find.text('המוכר מסר שהרכב שלו')),
+      top(find.text('טופל במוסך מורשה.')),
+      top(find.text('עוברים לרכב גדול יותר')),
+      top(find.text('מפרט הרכב')),
       top(find.textContaining('מסע הקנייה')),
     ];
     expect(order, [...order]..sort());
@@ -197,6 +206,65 @@ void main() {
     expect(find.textContaining('פורסם'), findsNothing);
     await open(t, car());
     expect(find.text(AppStrings.checkScopeNote), findsOneWidget);
+  });
+
+  // The registry's answer, as a listing stores it.
+  Map<String, dynamic> registry(int km) => {
+        'make': 'מאזדה',
+        'lastTestKm': km,
+        'lastTestDate': '2026-05-04',
+        'missing': <String>[],
+      };
+
+  testWidgets('the reading from the last test sits with its source',
+      (t) async {
+    await open(t, car(gov: registry(48000)));
+    expect(find.text('48,000 ק"מ'), findsOneWidget);
+    expect(find.text('תואם למודעה'), findsOneWidget);
+    expect(find.text('מקור: משרד התחבורה, טסט ב-04/05/2026.'), findsOneWidget);
+    // Said once: the separate card is for earlier listings, and has none.
+    expect(find.text('מודעות קודמות של הרכב'), findsNothing);
+    expect(find.text('בדיקת קילומטראז\' והיסטוריה'), findsNothing);
+  });
+
+  testWidgets('a higher reading is a finding, and its evidence is one tap away',
+      (t) async {
+    await open(t, car(gov: registry(80000)));
+    expect(find.text('גבוה מהמודעה'), findsOneWidget);
+    expect(find.text('תואם למודעה'), findsNothing);
+    t.view.physicalSize = const Size(780, 1300);
+    await t.pump();
+    expect(find.text('גבוה מהמודעה').hitTestable(), findsNothing);
+    await t.tap(find.text('הציגו את המקור'));
+    await t.pumpAndSettle();
+    expect(find.text('גבוה מהמודעה').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('an earlier listing of this car still gets its card', (t) async {
+    await open(
+        t,
+        car(past: [
+          {
+            'carId': 'old',
+            'km': 40000,
+            'price': 105000,
+            'sellerType': 'private',
+            'area': 'חיפה',
+            'createdAt': '2025-03-01T00:00:00',
+          }
+        ]));
+    expect(find.text('נמצאה מודעה קודמת אחת באפליקציה'), findsOneWidget);
+    expect(find.text('מודעות קודמות של הרכב'), findsOneWidget);
+  });
+
+  testWidgets('without photos, the seller badge stays off the words',
+      (t) async {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.5)]) {
+      await open(t, car(), width: width, scale: scale);
+      final words = t.getRect(find.text('לא צורפו תמונות למודעה'));
+      expect(words.overlaps(t.getRect(find.byType(SellerTypeBadge))), isFalse,
+          reason: '$width at $scale');
+    }
   });
 
   testWidgets('fits a narrow phone at large text', (t) async {

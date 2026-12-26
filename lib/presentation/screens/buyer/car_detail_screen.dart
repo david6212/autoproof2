@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +8,7 @@ import '../../../core/utils/car_compare.dart'
     show averageKmPerYear, averageKmYear, kmPerYear, kmPerYearHigh, kmPerYearLow;
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/money_formatter.dart';
+import '../../../core/utils/odometer_check.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/constants/app_config.dart';
 import '../../../core/constants/app_strings.dart';
@@ -34,7 +36,6 @@ import '../../widgets/report_listing_sheet.dart';
 import '../../widgets/car_card_widget.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text.dart';
-import '../../widgets/fact_chip.dart';
 import '../../widgets/saved_check_icon.dart';
 import '../../providers/analytics_consent_provider.dart';
 import '../../providers/listing_stats_provider.dart';
@@ -205,23 +206,29 @@ class _ContentState extends ConsumerState<_Content> {
             Text(car.title,
                 style: AppText.h1.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: AppSpace.xs),
-            Text(
-              MoneyFormatter.format(car.price),
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
-                color: context.colors.tealText2,
-              ),
+            // The price and how long it has been asked. The date wraps under it
+            // at large text.
+            Wrap(
+              spacing: AppSpace.md,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  MoneyFormatter.format(car.price),
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                    color: context.colors.tealText2,
+                  ),
+                ),
+                // Not on a demo: its date is as invented as the rest of it.
+                if (!car.isDemo && car.status == CarStatus.active)
+                  Text(
+                    CarCard.postedLabel(car.createdAt, DateTime.now()),
+                    style: context.text.caption,
+                  ),
+              ],
             ),
-            // Not on a demo: its date is as invented as the rest of it.
-            if (!car.isDemo && car.status == CarStatus.active) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                CarCard.postedLabel(car.createdAt, DateTime.now()),
-                style: context.text.caption,
-              ),
-            ],
             const SizedBox(height: AppSpace.lg),
             // The car itself, then the facts. The photo used to sit under the
             // seller card, most of a screen down; the findings still precede
@@ -232,58 +239,47 @@ class _ContentState extends ConsumerState<_Content> {
             ),
             const SizedBox(height: 14),
             _StatsRow(car: car),
-            const SizedBox(height: 14),
-            _SellerCard(car: car),
-            // Beside who is selling: how many people already came this far.
+            // How many people already came this far.
             MeetingsCountCard(car: car),
 
             // ---- LEVEL 2 · affects price and decision --------------------
             //
-            // One card, one weight, one header style, all the way down. What
-            // marks level 1 out is that it looks different, not that it looks
-            // bigger.
-            const SizedBox(height: 24),
-            if (car.fuel.isNotEmpty ||
-                car.color.isNotEmpty ||
-                car.spec != null) ...[
-              _OfficialSpecs(car: car),
-              const SizedBox(height: 14),
-            ],
-            _RegistryAsOf(car: car),
-            _RegistryUnreachableNote(car: car),
-            _ChecksPerformedNote(car: car),
-            // Beside the registry's other answers. It sat near the foot of the
-            // page, under the visitors' notes, and it is the record this app
-            // exists to show.
-            _HistoryButton(carId: car.id),
+            // What is known about THIS car, together and straight after it:
+            // how far it was driven, who it is registered to, what the
+            // registry answered. These were five separate pieces spread over
+            // two screens, with the seating capacity above them all.
             const SizedBox(height: 14),
-            _UseAndOwnership(car: car),
-            const SizedBox(height: 14),
+            KeyedSubtree(
+              key: _odometerKey,
+              child: _KnownAboutCar(car: car),
+            ),
+            // This plate's earlier listings. The test reading is in the card
+            // above, so this one is here only when there is a past to show.
+            _Spaced(PlateHistoryCard(
+              car: car,
+              showRollbackBanner: false,
+              showOfficial: false,
+            )),
             // Silent until there are 8 comparable listings, which with four
             // demo cars means silent today.
-            MarketPriceBand(car: car),
+            _Spaced(MarketPriceBand(car: car)),
+            // Who is selling, and what they say, in one place.
+            const SizedBox(height: 14),
+            _SellerCard(car: car),
             // The seller's own service log, when this listing came from a
             // passport. Renders nothing otherwise — most listings do not, and
             // saying so would read as an accusation rather than an absence.
-            DocumentedHistoryCard(car: car),
+            _Spaced(DocumentedHistoryCard(car: car)),
+            if (car.fuel.isNotEmpty ||
+                car.color.isNotEmpty ||
+                car.spec != null) ...[
+              const SizedBox(height: 24),
+              _OfficialSpecs(car: car),
+            ],
             // Bring somebody who knows engines. Off until the legal question
             // is answered, and then on every listing rather than only the
             // ones carrying a finding — see the card's own note.
-            const EscortInviteCard(),
-            // The evidence behind the odometer finding above, which links
-            // here rather than repeating itself.
-            KeyedSubtree(
-              key: _odometerKey,
-              child: PlateHistoryCard(car: car, showRollbackBanner: false),
-            ),
-            if (car.description.trim().isNotEmpty ||
-                car.reasonForSelling.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _SellerAbout(
-                text: car.description.trim(),
-                reason: car.reasonForSelling.trim(),
-              ),
-            ],
+            const _Spaced(EscortInviteCard()),
             // What visitors ticked after seeing the car.
             if (AppConfig.visitorNotesEnabled) ...[
               const SizedBox(height: 14),
@@ -418,15 +414,22 @@ class _OfficialSpecs extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(title: 'מפרט הרכב'),
-        const SizedBox(height: AppSpace.sm - 2),
         // The provenance stays attached to the specs. It used to be carried by
         // the green wash the tiles replaced, and dropping it would leave
         // official figures looking like something the seller typed in. On a
         // demo listing these figures ARE something someone typed in, and the
         // badge says which.
-        DataSourceBadge(
-          source: car.isDemo ? DataSource.demo : DataSource.official,
+        Wrap(
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('מפרט הרכב',
+                style: AppText.h3.copyWith(fontWeight: FontWeight.w800)),
+            DataSourceBadge(
+              source: car.isDemo ? DataSource.demo : DataSource.official,
+            ),
+          ],
         ),
         const SizedBox(height: AppSpace.md),
         SpecTileGrid(tiles: tiles),
@@ -435,19 +438,44 @@ class _OfficialSpecs extends StatelessWidget {
   }
 }
 
-/// How much the car was driven, and how it is registered.
+/// A gap above a card that may turn out to hold nothing, without leaving the
+/// gap behind when it does.
+class _Spaced extends SingleChildRenderObjectWidget {
+  const _Spaced(Widget child) : super(child: child);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSpaced();
+}
+
+class _RenderSpaced extends RenderShiftedBox {
+  _RenderSpaced() : super(null);
+  static const _gap = 14.0;
+
+  @override
+  void performLayout() {
+    final child = this.child!;
+    child.layout(constraints, parentUsesSize: true);
+    final gap = child.size.height > 0 ? _gap : 0.0;
+    (child.parentData! as BoxParentData).offset = Offset(0, gap);
+    size = constraints
+        .constrain(Size(child.size.width, child.size.height + gap));
+  }
+}
+
+/// What is known about this particular car: how far it was driven, how it is
+/// registered, what the registry answered, and the way into the full record.
 ///
 /// Was "תובנות שווי" — insights about VALUE, over a card that never said a
 /// thing about value — and tagged the mileage "ממוצע" without saying whose.
 /// The comparison now carries its figure and its source.
-class _UseAndOwnership extends StatelessWidget {
-  const _UseAndOwnership({required this.car});
+class _KnownAboutCar extends ConsumerWidget {
+  const _KnownAboutCar({required this.car});
   final CarModel car;
 
   static final _fmt = NumberFormat('#,###', 'en');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // A car from this year has no whole year to average over.
     final hasYears = DateTime.now().year > car.year;
     final perYear = kmPerYear(car);
@@ -468,17 +496,45 @@ class _UseAndOwnership extends StatelessWidget {
       kmFg = context.colors.warnText;
     }
 
+    // The same reading and the same rule as the finding at the top, which
+    // sends the reader here for its evidence.
+    final gov = listingGov(ref, car).valueOrNull;
+    final testKm = OdometerCheck.officialReading(gov?.lastTestKm);
+    final below =
+        OdometerCheck.belowOfficial(officialKm: testKm, currentKm: car.km);
+    final testedAt = gov?.lastTestDate;
+
     final ownership = car.ownership.trim();
     final isPrivate = car.isPrivateOwnership;
-    if (!hasYears && ownership.isEmpty) return const SizedBox.shrink();
 
-    return AppSectionCard(
-      icon: Icons.insights_outlined,
-      title: 'שימוש ובעלות',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (hasYears) ...[
+    final rows = <Widget>[
+      if (testKm != null)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _insightRow(
+              context,
+              icon: Icons.fact_check_outlined,
+              label: 'ק"מ בטסט האחרון',
+              value: '${_fmt.format(testKm)} ק"מ',
+              tag: below ? 'גבוה מהמודעה' : 'תואם למודעה',
+              tagBg: below ? context.colors.errorBg : context.colors.tealLight,
+              tagFg: below ? context.colors.errorRed : context.colors.tealText,
+            ),
+            const SizedBox(height: AppSpace.xs),
+            // Naming the source is a licence obligation, not a nicety.
+            Text(
+              testedAt == null
+                  ? 'מקור: משרד התחבורה.'
+                  : 'מקור: משרד התחבורה, טסט ב-${DateFormatter.format(testedAt)}.',
+              style: context.text.micro,
+            ),
+          ],
+        ),
+      if (hasYears)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             _insightRow(
               context,
               icon: Icons.speed,
@@ -495,19 +551,51 @@ class _UseAndOwnership extends StatelessWidget {
               style: context.text.micro,
             ),
           ],
-          if (ownership.isNotEmpty) ...[
-            if (hasYears) const SizedBox(height: AppSpace.md),
-            _insightRow(
-              context,
-              icon: Icons.badge_outlined,
-              label: 'סוג בעלות',
-              value: ownership,
-              // "פרטי" beside "פרטי" said one thing twice.
-              tag: isPrivate ? null : 'שימוש מסחרי',
-              tagBg: context.colors.warnBg,
-              tagFg: context.colors.warnText,
+        ),
+      if (ownership.isNotEmpty)
+        _insightRow(
+          context,
+          icon: Icons.badge_outlined,
+          label: 'סוג בעלות',
+          value: ownership,
+          // "פרטי" beside "פרטי" said one thing twice.
+          tag: isPrivate ? null : 'שימוש מסחרי',
+          tagBg: context.colors.warnBg,
+          tagFg: context.colors.warnText,
+        ),
+    ];
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    IconTile(icon: Icons.insights_outlined),
+                    SizedBox(width: AppSpace.sm + 2),
+                    Expanded(
+                        child: Text('מה ידוע על הרכב', style: AppText.title)),
+                  ],
+                ),
+                for (final row in rows) ...[
+                  const SizedBox(height: AppSpace.md),
+                  row,
+                ],
+                _ChecksPerformedNote(car: car),
+                _RegistryAsOf(car: car),
+                _RegistryUnreachableNote(car: car),
+              ],
             ),
-          ],
+          ),
+          Divider(height: 1, color: context.colors.cardBorder),
+          _HistoryLink(carId: car.id),
         ],
       ),
     );
@@ -565,40 +653,6 @@ class _UseAndOwnership extends StatelessWidget {
   }
 }
 
-/// The seller's free-text "a few words about the car".
-/// The seller's own words.
-///
-/// Absorbed the separate "סיבת המכירה" panel, which said the same kind of
-/// thing one card further down and counted as its own section in a page that
-/// had seventeen.
-class _SellerAbout extends StatelessWidget {
-  const _SellerAbout({required this.text, this.reason = ''});
-  final String text;
-  final String reason;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSectionCard(
-      icon: Icons.format_quote_outlined,
-      title: 'מהמוכר',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (text.isNotEmpty)
-            Text(text, style: AppText.body.copyWith(height: 1.5)),
-          if (reason.isNotEmpty) ...[
-            if (text.isNotEmpty) const SizedBox(height: AppSpace.md),
-            Text('סיבת המכירה',
-                style: AppText.bodySm.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            Text(reason, style: context.text.bodySmMuted),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _SellerCard extends StatelessWidget {
   const _SellerCard({required this.car});
   final CarModel car;
@@ -632,6 +686,8 @@ class _SellerCard extends StatelessWidget {
     // A plain card. The green fill and the shield on a second copy of the
     // label made a seller's own answer look like something we had verified,
     // right above the line saying we had not.
+    final text = car.description.trim();
+    final reason = car.reasonForSelling.trim();
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,6 +716,23 @@ class _SellerCard extends StatelessWidget {
           if (!car.isDemo) ...[
             const SizedBox(height: AppSpace.md),
             Text(AppStrings.checkScopeNote, style: context.text.micro),
+          ],
+          // Their own words, under who they are: they were two cards apart,
+          // with the registry's figures in between.
+          if (text.isNotEmpty || reason.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            Divider(height: 1, color: context.colors.cardBorder),
+          ],
+          if (text.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            Text(text, style: AppText.body.copyWith(height: 1.5)),
+          ],
+          if (reason.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            Text('סיבת המכירה',
+                style: AppText.bodySm.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(reason, style: context.text.bodySmMuted),
           ],
         ],
       ),
@@ -713,8 +786,9 @@ class _ClosedNotice extends StatelessWidget {
   }
 }
 
-class _HistoryButton extends StatelessWidget {
-  const _HistoryButton({required this.carId});
+/// The foot of the "what is known" card: the whole official record.
+class _HistoryLink extends StatelessWidget {
+  const _HistoryLink({required this.carId});
 
   /// The listing id. It used to be the plate, which put the number in the
   /// address bar of every buyer who tapped through — and in any link they
@@ -723,15 +797,38 @@ class _HistoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A record row rather than an outlined button: it goes to a page of
-    // official records, and it now sits among tiles and rows that all lead
-    // somewhere. A second full-width button here competed with the one in the
-    // action bar, which is the screen's actual primary action.
-    return RecordRow(
-      icon: Icons.assignment_outlined,
-      label: 'היסטוריית רכב רשמית',
-      value: 'ק"מ בטסט, טסט, בעלויות וריקולים',
-      onTap: () => context.push('/car/$carId/history'),
+    // A row and not a button: a second full-width button here competed with
+    // the one in the action bar, which is the screen's primary action.
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => context.push('/car/$carId/history'),
+        borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(AppRadius.xl)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg, vertical: AppSpace.md),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('היסטוריית רכב רשמית',
+                        style: AppText.bodySm.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: context.colors.tealText2)),
+                    const SizedBox(height: 2),
+                    Text('ק"מ בטסט, טסט, בעלויות וריקולים',
+                        style: context.text.caption),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: context.colors.tealText2),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -938,7 +1035,7 @@ class _RegistryAsOf extends StatelessWidget {
     final at = car.govCheckedAt;
     if (at == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: AppSpace.md),
       child: Text(
         'נתוני מרשם הרכב נבדקו ב-${DateFormatter.format(at)}. '
         'המוכר יכול לרענן אותם.',
@@ -987,7 +1084,7 @@ class _ChecksPerformedNote extends ConsumerWidget {
     if (checked.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1052,7 +1149,7 @@ class _RegistryUnreachableNote extends ConsumerWidget {
     if (!lookup.hasError) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: AppSpace.md),
       child: Container(
         padding: const EdgeInsets.all(AppSpace.md),
         decoration: BoxDecoration(

@@ -98,8 +98,11 @@ class _CarPhotoGalleryState extends State<CarPhotoGallery> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final height =
-            CarPhotoGallery.heightFor(context, constraints.maxWidth);
+        // A drawing standing in for a photo says one thing, and does not need
+        // half a screen to say it once it sits inside a page.
+        final compact = photos.isEmpty && !widget.chrome;
+        final full = CarPhotoGallery.heightFor(context, constraints.maxWidth);
+        final height = compact ? math.min(full, 200.0) : full;
 
         return Stack(
           children: [
@@ -109,6 +112,7 @@ class _CarPhotoGalleryState extends State<CarPhotoGallery> {
               child: photos.isEmpty
                   ? const _GalleryMessage(
                       label: 'לא צורפו תמונות למודעה',
+                      aboveBadge: true,
                     )
                   : Semantics(
                       container: true,
@@ -353,18 +357,23 @@ class _Dots extends StatelessWidget {
 /// No photos, or a photo that would not load. One widget, because these were
 /// two copies of the same block and only one of them ever got updated.
 class _GalleryMessage extends StatelessWidget {
-  const _GalleryMessage({this.icon, required this.label});
+  const _GalleryMessage(
+      {this.icon, required this.label, this.aboveBadge = false});
 
   /// Null draws the car: nothing went wrong, there is simply no photo.
   final IconData? icon;
   final String label;
+
+  /// Keeps clear of the seller badge in the bottom corner.
+  final bool aboveBadge;
 
   @override
   Widget build(BuildContext context) {
     return CarBackdrop(
       child: Container(
       alignment: Alignment.center,
-      padding: const EdgeInsets.all(AppSpace.lg),
+      padding: EdgeInsets.fromLTRB(
+          AppSpace.lg, AppSpace.lg, AppSpace.lg, aboveBadge ? 52 : AppSpace.lg),
       // Scaled down rather than laid out freely: as a failed image's stand-in
       // this can be handed a box of almost any size.
       child: FittedBox(

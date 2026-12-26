@@ -21,6 +21,7 @@ class PlateHistoryCard extends ConsumerWidget {
     super.key,
     required this.car,
     this.showRollbackBanner = true,
+    this.showOfficial = true,
   });
 
   /// The listing itself, because both halves of this comparison now travel
@@ -36,6 +37,10 @@ class PlateHistoryCard extends ConsumerWidget {
   /// it and this card is the evidence you scroll to. True everywhere else, so
   /// the card still stands on its own.
   final bool showRollbackBanner;
+
+  /// Whether to show the reading from the last test. False on the listing
+  /// page, where the card above this one carries it.
+  final bool showOfficial;
 
   static final _fmt = NumberFormat('#,###', 'en');
 
@@ -58,11 +63,13 @@ class PlateHistoryCard extends ConsumerWidget {
         previous: previous, currentKm: currentKm);
 
     // Nothing to show if there's neither an official reading nor prior listings.
-    if (govKm == null && previous.isEmpty) return const SizedBox.shrink();
+    if ((govKm == null || !showOfficial) && previous.isEmpty) return const SizedBox.shrink();
 
     return AppSectionCard(
       icon: Icons.speed,
-      title: 'בדיקת קילומטראז\' והיסטוריה',
+      title: showOfficial
+          ? 'בדיקת קילומטראז\' והיסטוריה'
+          : 'מודעות קודמות של הרכב',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -114,7 +121,7 @@ class PlateHistoryCard extends ConsumerWidget {
           ],
 
           // Official odometer (from the last annual test).
-          if (govKm != null)
+          if (govKm != null && showOfficial)
             _kmRow(
               context,
               icon: Icons.verified_user,
@@ -130,7 +137,7 @@ class PlateHistoryCard extends ConsumerWidget {
           // plus the direction of change gives the buyer the same signal
           // without publishing that history.
           if (previous.isNotEmpty) ...[
-            if (govKm != null) const SizedBox(height: 6),
+            if (govKm != null && showOfficial) const SizedBox(height: 6),
             const SizedBox(height: 6),
             _summaryRow(
               context,
