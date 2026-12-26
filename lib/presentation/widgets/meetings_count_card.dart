@@ -28,12 +28,13 @@ class MeetingsCountCard extends ConsumerWidget {
       ? 'אדם אחד קבע לראות את הרכב'
       : '$n אנשים קבעו לראות את הרכב';
 
-  static String standing(DateTime posted, {DateTime? now}) =>
-      switch (-DateFormatter.daysUntil(posted, now: now)) {
-        <= 0 => 'הרכב פורסם היום ועדיין למכירה.',
-        1 => 'הרכב פורסם אתמול ועדיין למכירה.',
-        final d => 'הרכב מפורסם $d ימים ועדיין למכירה.',
-      };
+  static String standing(DateTime posted, {DateTime? now}) {
+    final days = -DateFormatter.daysUntil(posted, now: now);
+    if (days <= 0) return 'הרכב פורסם היום ועדיין למכירה.';
+    return days == 1
+        ? 'הרכב פורסם אתמול ועדיין למכירה.'
+        : 'הרכב מפורסם $days ימים ועדיין למכירה.';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
