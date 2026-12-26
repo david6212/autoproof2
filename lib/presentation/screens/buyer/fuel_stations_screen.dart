@@ -33,7 +33,7 @@ const _distance = Distance();
 /// no per-station fuel price anywhere: 95 octane is price-controlled and
 /// therefore identical at every pump, and diesel is *not* controlled, so it
 /// genuinely varies — and nobody publishes it. The only official figure that
-/// exists is the refinery-gate reference shown at the top, which is a
+/// exists is the refinery-gate reference inside [_AboutPrices], which is a
 /// wholesale number before excise and VAT, roughly half of what a driver pays.
 /// It is labelled as such rather than dressed up as a pump price.
 class FuelStationsScreen extends ConsumerStatefulWidget {
@@ -68,6 +68,9 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
   /// Sort by reported price instead of distance.
   bool _byPrice = false;
 
+  /// Whether "about prices" is open.
+  bool _aboutPrices = false;
+
   /// Empty means "every company".
   final _companies = <String>{};
 
@@ -94,11 +97,7 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
     final q = _query.trim();
     return all.where((s) {
       if (_companies.isNotEmpty && !_companies.contains(s.company)) return false;
-      if (q.isEmpty) return true;
-      return s.name.contains(q) ||
-          s.city.contains(q) ||
-          s.address.contains(q) ||
-          s.company.contains(q);
+      return matchesMapSearch(q, [s.company, s.name, s.city, s.address]);
     }).toList();
   }
 
@@ -359,7 +358,7 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSpace.md),
-                _CompanyChips(
+                _FilterChips(
                   companies: _topCompanies(all),
                   selected: _companies,
                   onToggle: (c) => setState(() {
@@ -367,48 +366,45 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
                         ? _companies.remove(c)
                         : _companies.add(c);
                   }),
+                  byPrice: _byPrice,
+                  // Offered only once somebody reported a price: until then it
+                  // was a dead button at the top of every visit. Kept while it
+                  // is on, so it can always be turned off.
+                  onByPrice: medians.isEmpty && !_byPrice
+                      ? null
+                      : () => setState(() => _byPrice = !_byPrice),
                 ),
-                const SizedBox(height: AppSpace.md),
-                const _ReferencePriceCard(),
-                // Wrap, not Row. Side by side the two chips need more width
-                // than a 360dp phone has — measured at 328dp available, they
-                // overflowed by 37 — and an overflowing Row does not shrink,
-                // it clips. On a narrow screen the second chip simply moves
-                // to its own line.
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
-                  children: [
-                    MapChip(
-                      label: 'הקרובות אליי',
-                      icon: Icons.near_me_outlined,
-                      selected: !_byPrice,
-                      onTap: me == null
-                          ? null
-                          : () => setState(() => _byPrice = false),
+                if (sorted.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  MapListHeading(
+                    title: sorted.length == 1
+                        ? 'תחנה אחת'
+                        : '${sorted.length} תחנות',
+                    // Never "the cheapest diesel" — only what drivers said.
+                    order: _byPrice
+                        ? 'לפי המחיר שדיווחו נהגים'
+                        : me != null
+                            ? 'הקרובות קודם'
+                            : null,
+                    source: 'מקור: משרד האנרגיה (data.gov.il)',
+                  ),
+                  // Only for the minority of stations anyone reported.
+                  if (_byPrice)
+                    Text(
+                      reported == 0
+                          ? 'אין דיווח מ-14 הימים האחרונים לתחנות האלה'
+                          : reported == 1
+                              ? 'לתחנה אחת מהן יש דיווח מ-14 הימים האחרונים'
+                              : 'ל-$reported מהן יש דיווח מ-14 הימים האחרונים',
+                      style: context.text.captionSubtle,
                     ),
-                    MapChip(
-                      label: 'המחיר שדווח',
-                      icon: Icons.sell_outlined,
-                      selected: _byPrice,
-                      onTap: reported == 0
-                          ? null
-                          : () => setState(() => _byPrice = true),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.sm),
-                if (sorted.isNotEmpty)
-                Text(
-                  _byPrice
-                      // Never "the cheapest diesel" — only what drivers said,
-                      // and only for the minority of stations anyone reported.
-                      ? 'לפי המחיר הזול ביותר שדיווחו נהגים ב-14 הימים האחרונים · '
-                          '$reported מתוך ${sorted.length == 1 ? 'תחנה אחת' : '${sorted.length} תחנות'} עם דיווח'
-                      : '${sorted.length == 1 ? 'תחנה אחת' : '${sorted.length} תחנות'} · מקור: משרד האנרגיה (data.gov.il)'
-                          '${me != null ? ' · ממוינות לפי קרבה אליכם' : ''}',
-                  style: context.text.captionSubtle,
-                ),
+                  const SizedBox(height: AppSpace.sm),
+                  _AboutPrices(
+                    open: _aboutPrices,
+                    onToggle: () =>
+                        setState(() => _aboutPrices = !_aboutPrices),
+                  ),
+                ],
                 // Below the search, never instead of it: an empty result used
                 // to replace the whole list, search field included, and left
                 // no way to undo the search that emptied it.
@@ -429,62 +425,109 @@ class _FuelStationsScreenState extends ConsumerState<FuelStationsScreen> {
   }
 }
 
-/// The one official price that exists, stated for exactly what it is.
-class _ReferencePriceCard extends ConsumerWidget {
-  const _ReferencePriceCard();
+/// Why no pump price is printed beside each station, folded to one line.
+///
+/// It used to stand open above the list: four lines about a wholesale figure,
+/// read by everybody who only wanted the nearest station. The one official
+/// price that exists is in here, stated for exactly what it is.
+class _AboutPrices extends ConsumerWidget {
+  const _AboutPrices({required this.open, required this.onToggle});
+
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final price = ref.watch(dieselReferenceProvider).valueOrNull;
-    if (price == null) return const SizedBox.shrink();
     final c = context.colors;
 
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.md),
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: EdgeInsets.zero,
       color: c.tealLight,
       bordered: false,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      radius: AppRadius.lg,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.info_outline, size: 18, color: c.tealText2),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'סולר בשער בית הזיקוק: '
-                  '${MoneyFormatter.perLitre(price.shekelsPerLitre)} '
-                  '(${price.monthLabel})',
-                  style: AppText.bodySm.copyWith(
-                      color: c.tealText, fontWeight: FontWeight.w700),
+          Semantics(
+            button: true,
+            expanded: open,
+            child: InkWell(
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 18, color: c.tealText2),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: Text(
+                          'למה אין מחיר ליד כל תחנה?',
+                          style: AppText.bodySm.copyWith(
+                              color: c.tealText, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Icon(open ? Icons.expand_less : Icons.expand_more,
+                          size: 20, color: c.tealText2),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'מחיר סיטונאי לפני בלו ומע"מ, לא המחיר במשאבה. '
-                  'מחירי סולר בפועל אינם מפוקחים ואינם מתפרסמים לפי תחנה.',
-                  style: context.text.caption.copyWith(color: c.tealText2),
-                ),
-              ],
+              ),
             ),
           ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.md, 0, AppSpace.md, AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'מחירי סולר אינם מפוקחים ואינם מתפרסמים לפי תחנה. '
+                    'מחיר מופיע כאן רק כשנהגים דיווחו עליו, ואנחנו לא בודקים '
+                    'את הדיווחים.',
+                    style: AppText.bodySm.copyWith(color: c.tealText),
+                  ),
+                  if (price != null) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      'סולר בשער בית הזיקוק: '
+                      '${MoneyFormatter.perLitre(price.shekelsPerLitre)} '
+                      '(${price.monthLabel}). '
+                      'זה מחיר סיטונאי לפני בלו ומע"מ, לא המחיר במשאבה.',
+                      style: AppText.bodySm.copyWith(color: c.tealText),
+                    ),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CompanyChips extends StatelessWidget {
-  const _CompanyChips({
+/// One scrolling row: the price order, when there is one, then the companies.
+class _FilterChips extends StatelessWidget {
+  const _FilterChips({
     required this.companies,
     required this.selected,
     required this.onToggle,
+    required this.byPrice,
+    required this.onByPrice,
   });
 
   final List<String> companies;
   final Set<String> selected;
   final ValueChanged<String> onToggle;
+  final bool byPrice;
+
+  /// Null while nobody has reported a price.
+  final VoidCallback? onByPrice;
 
   @override
   Widget build(BuildContext context) {
@@ -494,6 +537,15 @@ class _CompanyChips extends StatelessWidget {
       clipBehavior: Clip.none,
       child: Row(
         children: [
+          if (onByPrice != null) ...[
+            MapChip(
+              label: 'המחיר שדווח',
+              icon: Icons.sell_outlined,
+              selected: byPrice,
+              onTap: onByPrice,
+            ),
+            const SizedBox(width: AppSpace.sm),
+          ],
           for (final (i, company) in companies.indexed) ...[
             if (i > 0) const SizedBox(width: AppSpace.sm),
             MapChip(
@@ -569,8 +621,12 @@ class _StationCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpace.md),
-          _DieselLine(tally: tally),
-          const SizedBox(height: AppSpace.md),
+          // No report is the normal case, and "no report" on card after card
+          // said nothing the button below does not.
+          if (tally?.newestAt != null) ...[
+            _DieselLine(tally: tally!),
+            const SizedBox(height: AppSpace.md),
+          ],
           Row(
             children: [
               // Navigating is what most people came for; reporting a price is a
@@ -619,19 +675,19 @@ class _StationCard extends ConsumerWidget {
   }
 }
 
-/// What the crowd says about diesel here — or an honest blank.
+/// What the crowd says about diesel here, or that it is too old to repeat.
 ///
 /// The price is never stated on its own. It always carries how many drivers
 /// reported it and when, because a bare number reads as something the app is
 /// vouching for, and the app checked nothing.
 class _DieselLine extends StatelessWidget {
   const _DieselLine({required this.tally});
-  final FuelPriceTally? tally;
+  final FuelPriceTally tally;
 
   @override
   Widget build(BuildContext context) {
     final t = tally;
-    final headline = t?.headline;
+    final headline = t.headline;
 
     if (headline == null) {
       return Row(
@@ -640,9 +696,7 @@ class _DieselLine extends StatelessWidget {
           const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Text(
-              t?.newestAt == null
-                  ? 'אין דיווח על מחיר סולר בתחנה הזו'
-                  : 'הדיווח האחרון כאן ישן מדי (${t!.ageLabel})',
+              'הדיווח האחרון על מחיר סולר ישן מדי (${t.ageLabel})',
               style: context.text.captionSubtle,
             ),
           ),
@@ -670,7 +724,7 @@ class _DieselLine extends StatelessWidget {
                   fontWeight: FontWeight.w600),
             ),
           ),
-          if (t != null && !t.isConfident)
+          if (!t.isConfident)
             Tooltip(
               message: 'מעט דיווחים — ייתכן שאינו מייצג',
               child: Icon(Icons.info_outline,

@@ -64,6 +64,57 @@ class MapSearchField extends StatelessWidget {
   }
 }
 
+/// Whether a place answers a typed search: every word has to appear, each in
+/// whichever field it belongs to.
+///
+/// The whole phrase used to be looked for inside one field, so "פז חיפה" — a
+/// company and a town, the way people actually type it — found nothing.
+bool matchesMapSearch(String query, List<String> fields) {
+  final words = query.split(RegExp(r'[\s,]+')).where((w) => w.isNotEmpty);
+  return words.every((w) => fields.any((f) => f.contains(w)));
+}
+
+/// What the list is and in what order, in one short line, with the source
+/// under it.
+class MapListHeading extends StatelessWidget {
+  const MapListHeading({
+    super.key,
+    required this.title,
+    required this.source,
+    this.order,
+  });
+
+  final String title;
+
+  /// "הקרובות קודם" — absent when the list is in no particular order.
+  final String? order;
+
+  /// The register the list came from. Its licence asks for the credit.
+  final String source;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: title,
+              style: AppText.title,
+              children: [
+                if (order != null)
+                  TextSpan(
+                    text: ' · $order',
+                    style: context.text.bodyMuted
+                        .copyWith(fontWeight: FontWeight.normal),
+                  ),
+              ],
+            ),
+          ),
+          Text(source, style: context.text.captionSubtle),
+        ],
+      );
+}
+
 /// A filter or sort pill. Disabled rather than hidden when it cannot apply,
 /// so the option is discoverable before there is data behind it.
 class MapChip extends StatelessWidget {
@@ -132,8 +183,15 @@ class MapChip extends StatelessWidget {
 
 /// How far away, on the trailing edge of a card.
 class DistancePill extends StatelessWidget {
-  const DistancePill({super.key, required this.meters});
+  const DistancePill({
+    super.key,
+    required this.meters,
+    this.approximate = false,
+  });
   final double meters;
+
+  /// Measured to the town centre, because the exact address was not placed.
+  final bool approximate;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +202,7 @@ class DistancePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
-        fmtDistance(meters),
+        approximate ? 'בערך ${fmtDistance(meters)}' : fmtDistance(meters),
         style:
             context.text.captionBold.copyWith(color: context.colors.tealText),
       ),

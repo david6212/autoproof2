@@ -152,10 +152,7 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
     final q = _query.trim();
     if (q.isEmpty) return all;
     return all
-        .where((c) =>
-            c.name.contains(q) ||
-            c.city.contains(q) ||
-            c.address.contains(q))
+        .where((c) => matchesMapSearch(q, [c.name, c.city, c.address]))
         .toList();
   }
 
@@ -475,10 +472,12 @@ class _InspectorsScreenState extends ConsumerState<InspectorsScreen> {
         if (sorted.isNotEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-          child: Text(
-            '${sorted.length == 1 ? 'מכון מורשה אחד' : '${sorted.length} מכונים מורשים'} · מקור: משרד התחבורה (data.gov.il)'
-            '${me != null ? ' · ממוינים לפי קרבה אליכם' : ''}',
-            style: context.text.captionSubtle,
+          child: MapListHeading(
+            title: sorted.length == 1
+                ? 'מכון מורשה אחד'
+                : '${sorted.length} מכונים מורשים',
+            order: me != null ? 'הקרובים קודם' : null,
+            source: 'מקור: משרד התחבורה (data.gov.il)',
           ),
         ),
       ],
@@ -569,6 +568,17 @@ class _CenterCard extends StatelessWidget {
   /// pinned card can be cleared without hunting for the map again.
   final VoidCallback? onDismiss;
 
+  /// A town-centre pin is never handed over as a destination. One centre in
+  /// five is placed that way, and the driver would be taken, confidently, to
+  /// the middle of town instead of to the address printed on this card.
+  void _navigate(BuildContext context) => NavigateSheet.show(
+        context,
+        lat: center.isExact ? center.lat : null,
+        lng: center.isExact ? center.lng : null,
+        query: center.mapsQuery,
+        label: center.name,
+      );
+
   Future<void> _launch(BuildContext context, Uri uri) async {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
@@ -600,17 +610,20 @@ class _CenterCard extends StatelessWidget {
                             .copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
                     Text(center.fullAddress, style: context.text.bodySmMuted),
-                    if (center.hasCoords && !center.isExact) ...[
-                      const SizedBox(height: 3),
-                      Text('הסיכה במרכז העיר — התקשרו כדי לקבל את הכתובת המדויקת',
-                          style: context.text.captionSubtle),
+                    if (center.hasPhone) ...[
+                      const SizedBox(height: 2),
+                      // Written out as well as behind the button: a computer
+                      // has no dialler.
+                      Text(center.phone,
+                          textDirection: TextDirection.ltr,
+                          style: context.text.bodySmMuted),
                     ],
                   ],
                 ),
               ),
               if (distance != null) ...[
                 const SizedBox(width: AppSpace.sm),
-                DistancePill(meters: distance!),
+                DistancePill(meters: distance!, approximate: !center.isExact),
               ],
               if (onDismiss != null)
                 IconButton(
@@ -625,7 +638,7 @@ class _CenterCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              if (center.hasPhone)
+              if (center.hasPhone) ...[
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -636,22 +649,24 @@ class _CenterCard extends StatelessWidget {
                         context, Uri.parse('tel:${center.phoneDigits}')),
                   ),
                 ),
-              if (center.hasPhone) const SizedBox(width: 10),
+                const SizedBox(width: 10),
+              ],
               Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                  ),
-                  icon: const Icon(Icons.directions_outlined, size: 18),
-                  label: const Text('ניווט'),
-                  onPressed: () => NavigateSheet.show(
-                    context,
-                    lat: center.lat,
-                    lng: center.lng,
-                    query: center.mapsQuery,
-                    label: center.name,
-                  ),
-                ),
+                child: center.hasPhone
+                    ? OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44)),
+                        icon: const Icon(Icons.directions_outlined, size: 18),
+                        label: const Text('ניווט'),
+                        onPressed: () => _navigate(context),
+                      )
+                    : FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44)),
+                        icon: const Icon(Icons.directions_outlined, size: 18),
+                        label: const Text('ניווט'),
+                        onPressed: () => _navigate(context),
+                      ),
               ),
             ],
           ),

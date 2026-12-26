@@ -20,6 +20,7 @@ import 'package:bonnetcheck/presentation/screens/buyer/fuel_stations_screen.dart
 import 'package:bonnetcheck/presentation/screens/buyer/inspectors_screen.dart';
 import 'package:bonnetcheck/presentation/widgets/fuel_report_sheet.dart';
 import 'package:bonnetcheck/presentation/widgets/map_parts.dart';
+import 'package:bonnetcheck/presentation/widgets/navigate_sheet.dart';
 
 /// Redesign pass 8 — the two map screens, driven rather than read.
 void main() {
@@ -42,7 +43,8 @@ void main() {
     // Beside the first, so something is still grouped and the hint shows.
     InspectionCenter(
         id: '3', name: 'מכון ג', city: 'תל אביב', address: 'א 3',
-        phone: '031234567', lat: 32.067, lng: 34.784),
+        phone: '031234567', lat: 32.067, lng: 34.784,
+        accuracy: 'street'),
   ];
 
   Future<void> settle(WidgetTester t) async {
@@ -52,7 +54,11 @@ void main() {
   }
 
   Future<void> open(WidgetTester t, Widget screen,
-      {LatLng? location = me, Size size = const Size(390, 800)}) async {
+      {LatLng? location = me,
+      Size size = const Size(390, 800),
+      Map<String, int> medians = const {},
+      Map<String, FuelPriceTally> tallies = const {},
+      FuelReference? reference}) async {
     t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
@@ -71,10 +77,11 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 200));
           return centers;
         }),
-        dieselReferenceProvider.overrideWith((_) async => null),
-        fuelMediansProvider.overrideWith((_) async => const {}),
+        dieselReferenceProvider.overrideWith((_) async => reference),
+        fuelMediansProvider.overrideWith((_) async => medians),
         fuelTallyProvider
-            .overrideWith((_, __) => Stream.value(const FuelPriceTally())),
+            .overrideWith((_, id) =>
+                Stream.value(tallies[id] ?? const FuelPriceTally())),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -148,12 +155,108 @@ void main() {
         expect(t.getTopLeft(hint).dy, greaterThan(credit));
       });
 
+      testWidgets('the words of a search may sit in different fields',
+          (t) async {
+        await open(t, screen);
+        // A name and a town, which no single field holds together.
+        await t.enterText(find.byType(TextField),
+            name == 'fuel' ? 'פז תל אביב' : 'מכון חולון');
+        await settle(t);
+        expect(
+            find.textContaining(
+                name == 'fuel' ? 'תחנה אחת' : 'מכון מורשה אחד'),
+            findsOneWidget);
+      });
+
+      testWidgets('a card and its button are on screen when it opens',
+          (t) async {
+        await open(t, screen);
+        expect(find.text('ניווט').hitTestable(), findsWidgets);
+      });
+
       testWidgets('fits a 320dp phone', (t) async {
         await open(t, screen, size: const Size(320, 640));
         expect(t.takeException(), isNull);
       });
     });
   }
+
+  group('fuel prices', () {
+    FuelPriceTally tally(int daysOld) => FuelPriceTally(reports: [
+          FuelReport(
+              uid: 'a',
+              agorot: 712,
+              at: DateTime.now().subtract(Duration(days: daysOld))),
+        ]);
+
+    testWidgets('no dead price button while nobody has reported', (t) async {
+      await open(t, const FuelStationsScreen());
+      expect(find.text('המחיר שדווח'), findsNothing);
+      expect(find.textContaining('הקרובות קודם'), findsOneWidget);
+      expect(find.textContaining('ישן מדי'), findsNothing);
+    });
+
+    testWidgets('ordering by price is said, and can be undone', (t) async {
+      await open(t, const FuelStationsScreen(),
+          medians: {'2': 712}, tallies: {'2': tally(1)});
+      await t.tap(find.text('המחיר שדווח'));
+      await settle(t);
+      expect(find.textContaining('לפי המחיר שדיווחו נהגים'), findsOneWidget);
+      expect(find.textContaining('לתחנה אחת מהן יש דיווח'), findsOneWidget);
+      expect(find.textContaining('דיווח אחד'), findsOneWidget);
+      await t.tap(find.text('המחיר שדווח'));
+      await settle(t);
+      expect(find.textContaining('הקרובות קודם'), findsOneWidget);
+    });
+
+    testWidgets('an old report is said to be old, without its figure',
+        (t) async {
+      await open(t, const FuelStationsScreen(), tallies: {'1': tally(40)});
+      expect(find.textContaining('ישן מדי'), findsOneWidget);
+      expect(find.textContaining('7.12'), findsNothing);
+    });
+
+    testWidgets('the wholesale figure is folded, and never without its label',
+        (t) async {
+      await open(t, const FuelStationsScreen(),
+          reference: FuelReference(
+              product: 'סולר',
+              shekelsPerLitre: 3.43,
+              date: DateTime(2026, 12)));
+      expect(find.textContaining('בית הזיקוק'), findsNothing);
+      await t.tap(find.text('למה אין מחיר ליד כל תחנה?'));
+      await settle(t);
+      final line =
+          t.widget<Text>(find.textContaining('בית הזיקוק')).data!;
+      expect(line, contains('סיטונאי'));
+      expect(line, contains('לא המחיר במשאבה'));
+    });
+  });
+
+  group('a centre placed only by its town', () {
+    Future<NavigateSheet> navigateTo(WidgetTester t, String name) async {
+      await open(t, const InspectorsScreen(carId: 'x'));
+      await t.enterText(find.byType(TextField), name);
+      await settle(t);
+      await t.ensureVisible(find.text('ניווט').first);
+      await t.tap(find.text('ניווט').first);
+      await settle(t);
+      return t.widget<NavigateSheet>(find.byType(NavigateSheet));
+    }
+
+    testWidgets('is an estimate, and is navigated to by address', (t) async {
+      final sheet = await navigateTo(t, 'מכון א 1');
+      expect(find.textContaining('בערך'), findsWidgets);
+      expect(sheet.isCoords, isFalse);
+      expect(sheet.destination, 'מכון א א 1 תל אביב');
+    });
+
+    testWidgets('an exact one still goes by its coordinates', (t) async {
+      final sheet = await navigateTo(t, 'מכון ג');
+      expect(find.textContaining('בערך'), findsNothing);
+      expect(sheet.destination, '32.067,34.784');
+    });
+  });
 
   testWidgets('the zoom hint does not run under the location buttons',
       (t) async {

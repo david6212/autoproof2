@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bonnetcheck/app/theme.dart';
 import 'package:bonnetcheck/data/models/fuel_station.dart';
+import 'package:bonnetcheck/presentation/providers/fuel_report_provider.dart';
 import 'package:bonnetcheck/presentation/providers/gov_api_provider.dart';
 import 'package:bonnetcheck/presentation/screens/buyer/fuel_stations_screen.dart';
 import 'package:bonnetcheck/presentation/widgets/map_attribution.dart';
@@ -50,6 +51,7 @@ void main() {
         overrides: [
           fuelStationsProvider.overrideWith((ref) async => stations),
           dieselReferenceProvider.overrideWith((ref) async => null),
+          fuelMediansProvider.overrideWith((ref) async => const {'1': 712}),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -84,9 +86,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(tester.takeException(), isNull);
-    // Both sort controls are still reachable, on whatever line they land.
-    expect(find.text('הקרובות אליי'), findsOneWidget);
-    expect(find.text('המחיר שדווח'), findsOneWidget);
+    // Both orders are still reachable. One toggle switches between them, so
+    // it is pressed both ways rather than only looked for.
+    // The reports are asked for once the stations are in, a frame later.
+    await tester.pump(const Duration(milliseconds: 300));
+    final byPrice = find.text('המחיר שדווח');
+    expect(byPrice.hitTestable(), findsOneWidget);
+    await tester.tap(byPrice);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('לפי המחיר שדיווחו נהגים'), findsOneWidget);
+    expect(byPrice.hitTestable(), findsOneWidget);
+    await tester.tap(byPrice);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('לפי המחיר שדיווחו נהגים'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the tile layer hands over headers a library may write to',
